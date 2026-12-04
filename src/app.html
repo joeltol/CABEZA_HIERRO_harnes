@@ -1535,7 +1535,7 @@
       distanceMeters: 42,
       gpsActive: false,
       gpsAccuracy: null,
-      gpsWatchId: null,
+      gpsWatch: null,
       pushTriggered30m: false,
       unlockedPulse: false,
       reviewModalOpen: false,
@@ -1566,12 +1566,24 @@
       load() {
         try {
           const saved = JSON.parse(localStorage.getItem(this.key));
-          if (saved) Object.assign(state, saved, { history: [], reviewModalOpen: false });
+          if (saved) {
+            delete saved.gpsWatchId;
+            // GPS er levende tilstand: en lagret posisjon kan ikke gjenopptas uten en ny watch.
+            Object.assign(state, saved, {
+              history: [],
+              reviewModalOpen: false,
+              gpsActive: false,
+              gpsWatch: null,
+              gpsAccuracy: null
+            });
+          }
         } catch {}
       },
       save() {
         try {
-          const { history, reviewModalOpen, ...clean } = state;
+          const wasGpsActive = state.gpsActive;
+          const { history, reviewModalOpen, gpsActive, gpsWatch, gpsAccuracy, ...clean } = state;
+          if (wasGpsActive) delete clean.distanceMeters;
           localStorage.setItem(this.key, JSON.stringify(clean));
         } catch {}
       }
@@ -1866,8 +1878,42 @@
       if (gpsVal) gpsVal.textContent = `${dist} m`;
     }
 
-    // ---------- GPS real (navigator.geolocation.watchPosition) ----------
+    // ---------- GPS real: adaptador web + nativo (@capacitor/geolocation) ----------
+    // I nettleseren brukes navigator.geolocation; i appen (Capacitor) plugin-en, slik at
+    // systemtillatelser og posisjon håndteres riktig på iOS/Android.
     const GPS_OPTIONS = { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 };
+    const GPS_WEAK_ACCURACY = 25; // over denne regnes posisjonen som usikker
+
+    const NativeGeolocation = (() => {
+      const cap = typeof window !== 'undefined' ? window.Capacitor : null;
+      const native = cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform();
+      return native && cap.Plugins && cap.Plugins.Geolocation ? cap.Plugins.Geolocation : null;
+    })();
+
+    const GeoAdapter = {
+      isNative: Boolean(NativeGeolocation),
+      async request() {
+        if (!NativeGeolocation) return true;
+        const status = await NativeGeolocation.requestPermissions();
+        return status.location === 'granted' || status.coarseLocation === 'granted';
+      },
+      async watch(onFix, onError) {
+        if (NativeGeolocation) {
+          const id = await NativeGeolocation.watchPosition(GPS_OPTIONS, (pos, err) => {
+            if (err) onError(err);
+            else if (pos) onFix(pos);
+          });
+          return { native: true, id };
+        }
+        const id = navigator.geolocation.watchPosition(onFix, onError, GPS_OPTIONS);
+        return { native: false, id };
+      },
+      async clear(handle) {
+        if (!handle) return;
+        if (handle.native) await NativeGeolocation.clearWatch({ id: handle.id });
+        else navigator.geolocation.clearWatch(handle.id);
+      }
+    };
 
     function haversineMeters(lat1, lon1, lat2, lon2) {
       const R = 6371000;
@@ -1879,6 +1925,15 @@
       return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
+    // Lett medianfiltrering: GPS-hopp på noen meter skal ikke få avstanden til å blinke.
+    let gpsRecent = [];
+    function smoothGpsDistance(meters) {
+      gpsRecent.push(meters);
+      if (gpsRecent.length > 3) gpsRecent.shift();
+      const sorted = [...gpsRecent].sort((a, b) => a - b);
+      return sorted[Math.floor(sorted.length / 2)];
+    }
+
     function syncGpsButton() {
       const btn = document.getElementById('gps-toggle');
       if (btn) {
@@ -1888,61 +1943,105 @@
       }
       const line = document.getElementById('gps-status');
       if (line) {
-        if (state.gpsActive) {
-          line.hidden = false;
-          line.textContent = state.gpsAccuracy == null
-            ? 'Henter GPS-posisjon …'
-            : `GPS ±${state.gpsAccuracy} m · oppdateres automatisk`;
-        } else {
+        if (!state.gpsActive) {
           line.hidden = true;
           line.textContent = '';
+        } else {
+          line.hidden = false;
+          if (state.gpsAccuracy == null) {
+            line.textContent = 'Henter GPS-posisjon …';
+          } else if (state.gpsAccuracy > GPS_WEAK_ACCURACY) {
+            line.textContent = `GPS ±${state.gpsAccuracy} m · svakt signal, gå ut i åpent terreng`;
+          } else {
+            line.textContent = `GPS ±${state.gpsAccuracy} m · oppdateres automatisk`;
+          }
+        }
+      }
+      // Simulatoren er bare demo: den forsvinner når GPS overtar, og kommer tilbake
+      // synkronisert med siste kjente avstand når GPS slås av.
+      const tester = document.getElementById('gps-tester');
+      if (tester) {
+        tester.hidden = state.screen !== 'underveis' || state.gpsActive;
+        if (!tester.hidden) {
+          const slider = document.getElementById('distance-sim-slider');
+          if (slider) slider.value = state.distanceMeters;
         }
       }
     }
 
     function stopGpsWatch(silent) {
-      if (state.gpsWatchId != null && 'geolocation' in navigator) {
-        navigator.geolocation.clearWatch(state.gpsWatchId);
-      }
-      state.gpsWatchId = null;
+      const handle = state.gpsWatch;
+      state.gpsWatch = null;
       state.gpsActive = false;
       state.gpsAccuracy = null;
+      gpsRecent = [];
+      if (handle) GeoAdapter.clear(handle).catch(() => {});
       syncGpsButton();
       if (!silent) showToast('GPS er slått av');
     }
 
     function gpsError(error) {
       stopGpsWatch(true);
-      const denied = error && error.code === 1;
+      const code = error && error.code;
+      const message = String((error && error.message) || '');
+      const denied = code === 1 || code === '1' || /denied|permission|avslag/i.test(message);
+      const timedOut = code === 3 || code === '3' || /timeout|timed out|tidsavbrudd/i.test(message);
       showToast(denied
-        ? 'GPS ble avslått. Tillat posisjon i nettleseren for å bruke GPS.'
-        : 'Kunne ikke hente GPS. Sjekk at posisjon er på, eller bruk simulatoren.');
+        ? 'GPS ble avslått. Tillat posisjon for appen og prøv igjen.'
+        : timedOut
+          ? 'GPS svarte ikke. Gå ut i åpent terreng og prøv igjen.'
+          : 'Kunne ikke hente GPS. Sjekk at posisjon er på, eller bruk simulatoren.');
     }
 
-    function startGpsWatch() {
-      if (!('geolocation' in navigator)) {
+    function onGpsFix(position) {
+      if (!state.gpsActive) return; // fiks som kommer etter at GPS ble slått av
+      const trail = getSelectedTrail();
+      const target = trail && trail.lat != null ? trail : { lat: 58.302, lng: 6.652 };
+      const meters = haversineMeters(
+        position.coords.latitude,
+        position.coords.longitude,
+        target.lat,
+        target.lng
+      );
+      state.gpsAccuracy = Math.round(position.coords.accuracy || 0);
+      updateProximity(Math.max(0, Math.round(smoothGpsDistance(meters))));
+      syncProximityUI();
+      syncGpsButton();
+    }
+
+    let gpsStarting = false;
+    async function startGpsWatch() {
+      if (gpsStarting) return;
+      if (!GeoAdapter.isNative && !('geolocation' in navigator)) {
         showToast('Nettleseren støtter ikke GPS. Bruk simulatoren.');
         return;
       }
+      gpsStarting = true;
       stopGpsWatch(true);
       state.gpsActive = true;
+      state.gpsAccuracy = null;
+      gpsRecent = [];
       syncGpsButton();
       showToast('Slår på GPS …');
-
-      state.gpsWatchId = navigator.geolocation.watchPosition((position) => {
-        const trail = getSelectedTrail();
-        const target = trail && trail.lat != null ? trail : { lat: 58.302, lng: 6.652 };
-        const meters = haversineMeters(
-          position.coords.latitude,
-          position.coords.longitude,
-          target.lat,
-          target.lng
-        );
-        state.gpsAccuracy = Math.round(position.coords.accuracy || 0);
-        updateProximity(Math.max(0, Math.round(meters)));
-        syncProximityUI();
-        syncGpsButton();
-      }, gpsError, GPS_OPTIONS);
+      try {
+        const granted = await GeoAdapter.request();
+        if (!granted) {
+          stopGpsWatch(true);
+          showToast('GPS ble avslått. Tillat posisjon for appen.');
+          return;
+        }
+        if (!state.gpsActive) return; // slått av mens tillatelsen ble hentet
+        const handle = await GeoAdapter.watch(onGpsFix, gpsError);
+        if (!state.gpsActive) {
+          await GeoAdapter.clear(handle);
+          return;
+        }
+        state.gpsWatch = handle;
+      } catch (error) {
+        gpsError(error);
+      } finally {
+        gpsStarting = false;
+      }
     }
 
     function toggleGps() {
@@ -2353,7 +2452,7 @@
                   <div>
                     <b style="font-size:17px">Se deg rundt</b>
                     <p class="xs muted mt-2" id="proximity-status" style="color:${canRegister ? 'var(--accent)' : 'var(--forest)'};font-weight:700">${statusLabel}</p>
-                    <p class="xs muted" id="gps-status" style="margin-top:4px" ${state.gpsActive ? '' : 'hidden'}></p>
+                    <p class="xs muted" id="gps-status" role="status" aria-live="polite" style="margin-top:4px" ${state.gpsActive ? '' : 'hidden'}></p>
                   </div>
                   <button class="chip" id="toggle-hike-hint">${state.showHintInHike ? 'Skjul hint' : 'Vis hint'}</button>
                 </div>
@@ -2933,7 +3032,7 @@
       const gpsVal = document.getElementById('gps-tester-val');
       const gpsSlider = document.getElementById('distance-sim-slider');
       if (gpsTester) {
-        gpsTester.hidden = state.screen !== 'underveis';
+        gpsTester.hidden = state.screen !== 'underveis' || state.gpsActive;
         if (gpsVal) gpsVal.textContent = `${state.distanceMeters} m`;
         if (gpsSlider) gpsSlider.value = state.distanceMeters;
       }
@@ -3279,6 +3378,7 @@
 
     document.addEventListener('input', e => {
       if (e.target.id === 'distance-sim-slider') {
+        if (state.gpsActive) return; // GPS overtar; simulatoren er skjult
         updateProximity(Number(e.target.value));
         syncProximityUI();
         const nextSlider = document.getElementById('distance-sim-slider');

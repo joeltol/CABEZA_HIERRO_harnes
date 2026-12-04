@@ -28,7 +28,9 @@ python -m http.server 8080
 npm run build:app   # minifica JS/CSS y genera app.html + app.css
 ```
 
-La app ya usa **GPS real** (`navigator.geolocation.watchPosition`) con el slider del inspector como simulador de respaldo.
+La app ya usa **GPS real** con un adaptador único: `navigator.geolocation` en el navegador y
+`@capacitor/geolocation` en la app nativa (permisos y estados de error incluidos). El slider
+del inspector queda como simulador de respaldo y se oculta mientras el GPS está activo.
 
 ## Contexto para agentes / desarrollo
 

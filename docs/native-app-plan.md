@@ -41,13 +41,15 @@ Principio: **todo lo que ya se interactúa debe poder ejecutarse de verdad en la
 Siguiendo `ponytail-arch`, añadir un adaptador por capacidad y usarlo desde los handlers actuales:
 
 ```js
-// gps.js
-export async function watchProximity(onMeters) {
-  const id = await Geolocation.watchPosition({ enableHighAccuracy: true, timeout: 10000 }, (pos, err) => {
-    if (!err) onMeters(haversineMeters(pos.coords, head));
-  });
-  return () => Geolocation.clearWatch({ id });
-}
+// GeoAdapter (implementado en src/app.html): web + nativo con la misma llamada
+const GeoAdapter = {
+  isNative: Boolean(window.Capacitor?.Plugins?.Geolocation),
+  request: () => …,                    // permisos del sistema (nativo) / true (web)
+  watch: (onFix, onError) => …,        // watchPosition nativo o navigator.geolocation
+  clear: (handle) => …                 // clearWatch nativo o del navegador
+};
+// La distancia se calcula con haversine a las coordenadas de la cabeza y se filtra
+// con una mediana de 3 fijaciones para que el número no parpadee.
 ```
 - `AppStorage` → capa que decide `localStorage` (web) vs `@capacitor/preferences`/SQLite (nativa).
 - `shareGuide()` → `Share.share({ title, text, url })`, con `execCommand` de respaldo.
@@ -69,6 +71,8 @@ Estos adaptadores se cargan dinámicamente (`Capacitor.isNativePlatform()`) para
    ```
 2. **WebView**: `app.html` se sirve igual; `index.html`/`web.html` quedan fuera de la app (o se excluyen en un build futuro).
 3. **Geolocalización real** (#1): reemplazar el slider del inspector por `watchPosition`; mantener el slider solo como *modo demo*.
+   Hecho en `src/app.html`: `GeoAdapter` usa `navigator.geolocation` en web y `@capacitor/geolocation`
+   en la app nativa (permisos del sistema incluidos), y el slider se oculta mientras el GPS está activo.
 4. **Haptics + notificación local** (#2): disparar al entrar en 30 m y al cruzar 5 m.
 5. **Compartir** (#9) y **persistencia** (#12): adaptadores.
 6. **Cámara/QR** (#11) para el registro en campo.
@@ -101,9 +105,12 @@ Estos adaptadores se cargan dinámicamente (`Capacitor.isNativePlatform()`) para
 ## 6. Checklist de aceptación (“es real de crearla”)
 
 - [x] GPS real sustituye al slider (con el slider conservado solo como demo).
-  Implementado en `app.html` con `navigator.geolocation.watchPosition`: botón «Bruk GPS» en 07 Underveis,
-  haversine a las coordenadas de la cabeza, precisión mostrada y desbloqueo 30 m / 5 m.
-  En la app nativa se cambiará al plugin `@capacitor/geolocation` para permisos del sistema.
+  Implementado en `app.html` con un adaptador (`GeoAdapter`): `navigator.geolocation.watchPosition`
+  en el navegador y `@capacitor/geolocation` en la app nativa, con permisos, estado «henting»
+  y errores diferenciados (denegado / sin respuesta). Botón «Bruk GPS» en 07 Underveis,
+  haversine a las coordenadas de la cabeza, mediana de 3 fijaciones, precisión mostrada
+  (±N m, aviso si supera 25 m) y desbloqueo 30 m / 5 m. El estado GPS no se guarda en
+  `localStorage`, así que tras recargar nunca queda un «GPS på» fantasma.
 - [ ] Notificación local + haptics al cruzar 30 m y 5 m.
 - [ ] Compartir usa la hoja nativa del sistema.
 - [ ] Registro con cámara y QR en campo.
