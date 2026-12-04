@@ -1,0 +1,91 @@
+/* ============================================================================
+   Jernhoder Flekkefjord · Design tokens oficiales
+   Fuente: Manual de Identidad Corporativa (references/brandbook.html)
+   Uso: copiar/importar como base literal de variables CSS del proyecto.
+   ========================================================================== */
+
+:root {
+  /* --- Color: paleta oficial --------------------------------------------- */
+  --jh-forest: #243D31;        /* Skoggrønn · primario, acción, encontrado · RAL 6005 */
+  --jh-forest-light: #2F4F40;  /* hover del primario */
+  --jh-rust: #A44C2D;          /* Jernrust · acento, radar, alertas · RAL 8004 */
+  --jh-rust-soft: #F0DFD5;     /* fondos de acento suaves */
+  --jh-paper: #F5F3ED;         /* Svaberg Papir · lienzo base */
+  --jh-paper-dark: #EAE7DE;    /* superficies secundarias / papel impreso */
+  --jh-ink: #202C28;           /* Granitt Blekk · texto principal · RAL 7021 */
+  --jh-muted: #58625C;         /* texto secundario aprobado */
+  --jh-surface: #FFFFFF;
+  --jh-line: rgba(32, 44, 40, 0.12);
+  --jh-line-soft: rgba(32, 44, 40, 0.06);
+  --jh-negative-sub: #F5B99E;  /* descriptor en versión negativa */
+
+  /* --- Tipografía --------------------------------------------------------- */
+  --jh-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --jh-weight-regular: 400;
+  --jh-weight-medium: 500;
+  --jh-weight-semibold: 600;
+  --jh-weight-bold: 700;
+  --jh-weight-extrabold: 800;
+  --jh-weight-black: 900;
+
+  --jh-tracking-display: -0.04em; /* portada / display */
+  --jh-tracking-title: -0.03em;   /* títulos de pantalla */
+  --jh-tracking-label: 0.12em;    /* etiquetas de ubicación en mayúsculas */
+  --jh-leading-body: 1.5;
+
+  /* --- Geometría y superficies -------------------------------------------- */
+  --jh-radius-card: 16px;
+  --jh-radius-panel: 22px;
+  --jh-radius-button: 14px;
+  --jh-radius-chip: 999px;
+
+  --jh-glass-bg: rgba(245, 243, 237, 0.86);
+  --jh-glass-blur: blur(20px) saturate(160%);
+
+  /* --- Movimiento --------------------------------------------------------- */
+  --jh-ease-ios: cubic-bezier(0.25, 1, 0.35, 1);
+  --jh-ease-spring: cubic-bezier(0.22, 1.35, 0.36, 1);
+
+  /* --- Distribución / impresión ------------------------------------------ */
+  --jh-paper-stock: 'Munken Polar Rough 120–170 g';
+}
+
+/* Cifras tabulares obligatorias en distancias, altitudes y contadores. */
+.jh-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Patrón de cristal aprobado para paneles sobre mapas Kartverket. */
+.jh-glass {
+  background: var(--jh-glass-bg);
+  -webkit-backdrop-filter: var(--jh-glass-blur);
+  backdrop-filter: var(--jh-glass-blur);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+}
+
+/* Escala tipográfica de referencia.
+   Display 900 · −4 %  |  Título 800 · −3 %  |  Cuerpo 400/500 · 1.5  |  Etiqueta 700 · +12 % */
+.jh-display {
+  font-family: var(--jh-font);
+  font-weight: var(--jh-weight-black);
+  letter-spacing: var(--jh-tracking-display);
+  line-height: 1.05;
+}
+.jh-title {
+  font-family: var(--jh-font);
+  font-weight: var(--jh-weight-extrabold);
+  letter-spacing: var(--jh-tracking-title);
+  line-height: 1.15;
+}
+.jh-body {
+  font-family: var(--jh-font);
+  font-weight: var(--jh-weight-regular);
+  line-height: var(--jh-leading-body);
+  color: var(--jh-ink);
+}
+.jh-label {
+  font-family: var(--jh-font);
+  font-weight: var(--jh-weight-bold);
+  letter-spacing: var(--jh-tracking-label);
+  text-transform: uppercase;
+}

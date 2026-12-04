@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brandbook Oficial · Jernhoder Flekkefjord</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #f5f3ed;
+      --paper-dark: #eae7de;
+      --surface: #ffffff;
+      --ink: #202c28;
+      --muted: #58625c;
+      --forest: #243d31;
+      --forest-light: #2f4f40;
+      --accent: #a44c2d;
+      --accent-soft: #f0dfd5;
+      --line: rgba(32, 44, 40, 0.12);
+      --line-soft: rgba(32, 44, 40, 0.06);
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: #e3e0d6;
+      color: var(--ink);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Presentation Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(245, 243, 237, 0.9);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 900;
+      font-size: 15px;
+      letter-spacing: -0.03em;
+    }
+    .topbar-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    .topbar-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .topbar-nav a {
+      color: var(--muted);
+      text-decoration: none;
+      transition: color 180ms ease;
+    }
+    .topbar-nav a:hover { color: var(--ink); }
+
+    .print-btn {
+      background: var(--forest);
+      color: #fff;
+      border: 0;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 4px 12px rgba(36, 61, 49, 0.2);
+    }
+    .print-btn:hover { background: var(--forest-light); }
+
+    /* Editorial Book Pages */
+    .book {
+      max-width: 1120px;
+      margin: 28px auto 64px;
+      padding: 0 20px;
+      display: grid;
+      gap: 28px;
+    }
+
+    .sheet {
+      background: var(--paper);
+      border-radius: 28px;
+      padding: clamp(28px, 5vw, 54px);
+      box-shadow: 0 18px 48px rgba(24, 42, 34, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .sheet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 14px;
+      margin-bottom: 32px;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* Cover Sheet */
+    .cover-sheet {
+      background: var(--forest);
+      color: #fff;
+      min-height: 540px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .cover-grid-bg {
+      position: absolute;
+      inset: 0;
+      background-image:
+        radial-gradient(circle at 82% 24%, rgba(164, 76, 45, 0.36) 0%, transparent 48%),
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+      pointer-events: none;
+    }
+    .cover-tag {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .cover-title {
+      font-size: clamp(38px, 6vw, 68px);
+      font-weight: 900;
+      letter-spacing: -0.045em;
+      line-height: 1.02;
+      margin: 22px 0 16px;
+    }
+    .cover-sub {
+      font-size: clamp(16px, 2vw, 20px);
+      color: rgba(255, 255, 255, 0.8);
+      max-width: 620px;
+      line-height: 1.5;
+      margin: 0;
+    }
+    .cover-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+      padding-top: 22px;
+      margin-top: 48px;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    /* Section Headings */
+    h2.sec-title {
+      font-size: clamp(26px, 3.5vw, 36px);
+      font-weight: 900;
+      letter-spacing: -0.035em;
+      margin: 0 0 10px;
+      line-height: 1.1;
+    }
+    p.sec-lead {
+      font-size: 15.5px;
+      color: var(--muted);
+      max-width: 680px;
+      line-height: 1.6;
+      margin: 0 0 32px;
+    }
+
+    /* 1. Brand Pillars */
+    .pillars-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+    }
+    .pillar-card {
+      background: var(--surface);
+      border: 1px solid var(--line-soft);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 4px 16px rgba(24, 42, 34, 0.04);
+    }
+    .pillar-num {
+      font-size: 12px;
+      font-weight: 900;
+      color: var(--accent);
+      margin-bottom: 10px;
+      display: block;
+    }
+    .pillar-card h3 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      font-weight: 800;
+    }
+    .pillar-card p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    /* 2. Color Swatches */
+    .swatches-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 18px;
+    }
+    .swatch-card {
+      background: var(--surface);
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      cursor: pointer;
+      transition: transform 220ms cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 220ms ease;
+    }
+    .swatch-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 14px 28px rgba(24, 42, 34, 0.1);
+    }
+    .swatch-color {
+      height: 136px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .swatch-body {
+      padding: 16px 18px;
+    }
+    .swatch-body b {
+      display: block;
+      font-size: 15px;
+      margin-bottom: 4px;
+    }
+    .swatch-codes {
+      display: grid;
+      gap: 3px;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--line-soft);
+    }
+
+    /* 3. Typography Showcase */
+    .type-showcase {
+      display: grid;
+      grid-template-columns: 1fr 1.3fr;
+      gap: 28px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .type-showcase { grid-template-columns: 1fr; }
+    }
+    .type-specimen-box {
+      background: var(--surface);
+      border-radius: 22px;
+      padding: 28px;
+      border: 1px solid var(--line-soft);
+    }
+    .type-aa {
+      font-size: 84px;
+      font-weight: 900;
+      letter-spacing: -0.05em;
+      line-height: 0.95;
+      color: var(--forest);
+    }
+    .type-rows {
+      display: grid;
+      gap: 14px;
+    }
+    .type-row {
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 16px 20px;
+      border: 1px solid var(--line-soft);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    /* 4. Logo Lockups & Safe Zone */
+    .logo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+    }
+    .logo-box {
+      border-radius: 22px;
+      padding: 36px 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 210px;
+      position: relative;
+      border: 1px solid var(--line);
+    }
+    .logo-safe {
+      border: 1.5px dashed rgba(164, 76, 45, 0.55);
+      padding: 18px 26px;
+      border-radius: 12px;
+      text-align: center;
+    }
+    .wordmark-main {
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: -0.045em;
+      line-height: 1;
+    }
+    .wordmark-sub {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      margin-top: 6px;
+      opacity: 0.78;
+    }
+
+    /* 5. Real Print & Physical Mockups */
+    .mockups-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 22px;
+    }
+    .mockup-card {
+      background: var(--surface);
+      border-radius: 22px;
+      padding: 22px;
+      border: 1px solid var(--line-soft);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    /* Trail Corten Plaque Mockup */
+    .plaque-visual {
+      background: linear-gradient(145deg, #243d31 0%, #192b22 100%);
+      color: #f5f3ed;
+      border-radius: 16px;
+      padding: 22px;
+      position: relative;
+      box-shadow: 0 12px 26px rgba(24, 42, 34, 0.22);
+      border: 2px solid #a44c2d;
+    }
+    .plaque-screw {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.28);
+    }
+    /* Brochure / Postcard Mockup */
+    .brochure-visual {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.06);
+    }
+    .brochure-band {
+      background: var(--accent);
+      color: #fff;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 5px 10px;
+      border-radius: 6px;
+      display: inline-block;
+    }
+
+    /* 6. Do & Don't Rules */
+    .rules-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 720px) {
+      .rules-grid { grid-template-columns: 1fr; }
+    }
+    .rule-box {
+      background: var(--surface);
+      border-radius: 20px;
+      padding: 22px;
+      border: 1px solid var(--line-soft);
+    }
+    .rule-box.do { border-top: 5px solid var(--forest); }
+    .rule-box.dont { border-top: 5px solid var(--accent); }
+    .rule-list {
+      margin: 12px 0 0;
+      padding-left: 18px;
+      display: grid;
+      gap: 9px;
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    /* Copy Toast */
+    .copy-toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--ink);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 260ms cubic-bezier(0.22, 1.35, 0.36, 1);
+      box-shadow: 0 10px 26px rgba(0,0,0,0.22);
+      z-index: 100;
+    }
+    .copy-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Print / PDF Export Styles */
+    @media print {
+      body { background: #fff; }
+      .topbar, .copy-toast { display: none !important; }
+      .book { margin: 0; padding: 0; gap: 0; max-width: 100%; }
+      .sheet {
+        border-radius: 0;
+        box-shadow: none;
+        border: 0;
+        page-break-after: always;
+        padding: 32px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Sticky Presentation Navigation -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="topbar-dot"></span>
+      <span>JERNHODER · BRAND SYSTEM</span>
+    </div>
+    <nav class="topbar-nav" aria-label="Secciones del manual">
+      <a href="#esencia">01 Esencia</a>
+      <a href="#colores">02 Color</a>
+      <a href="#tipografia">03 Tipografía</a>
+      <a href="#marca">04 Marca</a>
+      <a href="#aplicaciones">05 Digital & Print</a>
+      <a href="#reglas">06 Reglas</a>
+    </nav>
+    <button class="print-btn" onclick="window.print()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      Guardar / Imprimir PDF
+    </button>
+  </header>
+
+  <main class="book">
+    <!-- COVER PAGE -->
+    <section class="sheet cover-sheet">
+      <div class="cover-grid-bg"></div>
+      <div style="position:relative;z-index:2">
+        <span class="cover-tag">Manual de Identidad Corporativa · Digital & Print</span>
+        <h1 class="cover-title">Jernhoder<br>Flekkefjord</h1>
+        <p class="cover-sub">Sistema visual, editorial y arquitectónico para el proyecto artístico de las 107 esculturas de Christian Sunde en el paisaje costero y montañoso de Agder.</p>
+      </div>
+      <div class="cover-footer" style="position:relative;z-index:2">
+        <div>
+          <strong style="color:#fff;display:block">Alcance del Sistema</strong>
+          <span>App Móvil · Web Planificador · Señalética en Senderos · Material Impreso</span>
+        </div>
+        <div style="text-align:right">
+          <strong style="color:#fff;display:block">Extensión Regional</strong>
+          <span>Flekkefjord (107) · Knaben · Åseral</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 01 BRAND ESSENCE -->
+    <section class="sheet" id="esencia">
+      <div class="sheet-header">
+        <span>01 · Posicionamiento y Personalidad</span>
+        <span>Jernhoder Brandbook</span>
+      </div>
+      <h2 class="sec-title">Curiosidad tranquila en la naturaleza</h2>
+      <p class="sec-lead">A diferencia de las aplicaciones deportivas o folletos turísticos ruidosos, Jernhoder invita a bajar el ritmo, observar la roca y descubrir arte integrado en el entorno.</p>
+
+      <div class="pillars-grid">
+        <article class="pillar-card">
+          <span class="pillar-num">PILAR 01</span>
+          <h3>Contemplativo, no competitivo</h3>
+          <p>Sin rankings públicos ni cronómetros. El progreso es personal (24 / 107) y fomenta caminar en familia o en grupo.</p>
+        </article>
+        <article class="pillar-card">
+          <span class="pillar-num">PILAR 02</span>
+          <h3>Materia y territorio</h3>
+          <p>La estética nace del encuentro entre el hierro fundido oxidado (corten), el musgo del bosque y el granito del fiordo.</p>
+        </article>
+        <article class="pillar-card">
+          <span class="pillar-num">PILAR 03</span>
+          <h3>Claridad nórdica</h3>
+          <p>Tipografía limpia, márgenes generosos y alto contraste para leerse tanto en pantalla bajo el sol como en un cartel de madera.</p>
+        </article>
+        <article class="pillar-card">
+          <span class="pillar-num">PILAR 04</span>
+          <h3>Respeto institucional</h3>
+          <p>Patrocinadores locales (Flekkefjord Sparebank) integrados con elegancia editorial, nunca como publicidad invasiva.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 02 COLOR PALETTE -->
+    <section class="sheet" id="colores">
+      <div class="sheet-header">
+        <span>02 · Sistema Cromático Oficial</span>
+        <span>Haz clic en cualquier color para copiar su código HEX</span>
+      </div>
+      <h2 class="sec-title">Paleta del paisaje de Flekkefjord</h2>
+      <p class="sec-lead">Cuatro colores principales calibrados para pantallas OLED/LCD y reproducción fiel en imprenta offset (CMYK) y señalética exterior (RAL).</p>
+
+      <div class="swatches-grid">
+        <div class="swatch-card" onclick="copyHex('#243D31', 'Skoggrønn')">
+          <div class="swatch-color" style="background:#243d31;color:#fff">
+            <span>PRIMARIO · ACCIÓN</span>
+            <span>AA / AAA Contrast</span>
+          </div>
+          <div class="swatch-body">
+            <b>Skoggrønn (Verde Bosque)</b>
+            <span style="font-size:12.5px;color:var(--muted)">Botones principales, estados encontrados y encabezados institucionales.</span>
+            <div class="swatch-codes">
+              <span>HEX: <strong>#243D31</strong></span>
+              <span>RGB: 36, 61, 49</span>
+              <span>CMYK: 78 / 45 / 72 / 58</span>
+              <span>RAL: 6005 Moss Green</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="swatch-card" onclick="copyHex('#A44C2D', 'Jernrust')">
+          <div class="swatch-color" style="background:#a44c2d;color:#fff">
+            <span>ACENTO · ESCULTURA</span>
+            <span>Hierro Fundido</span>
+          </div>
+          <div class="swatch-body">
+            <b>Jernrust (Óxido de Hierro)</b>
+            <span style="font-size:12.5px;color:var(--muted)">Representa el material de las obras. Radar GPS, progreso y alertas de hallazgo.</span>
+            <div class="swatch-codes">
+              <span>HEX: <strong>#A44C2D</strong></span>
+              <span>RGB: 164, 76, 45</span>
+              <span>CMYK: 22 / 78 / 85 / 15</span>
+              <span>RAL: 8004 Copper Brown</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="swatch-card" onclick="copyHex('#F5F3ED', 'Svaberg Papir')">
+          <div class="swatch-color" style="background:#f5f3ed;color:#202c28;border-bottom:1px solid var(--line)">
+            <span>FONDO · LIENZO</span>
+            <span>Cálido sin reflejos</span>
+          </div>
+          <div class="swatch-body">
+            <b>Svaberg Papir (Papel Piedra)</b>
+            <span style="font-size:12.5px;color:var(--muted)">Lienzo base de la app, web y papel recomendado para folletos impresos (120–170 g).</span>
+            <div class="swatch-codes">
+              <span>HEX: <strong>#F5F3ED</strong></span>
+              <span>RGB: 245, 243, 237</span>
+              <span>CMYK: 4 / 4 / 8 / 0</span>
+              <span>Papel: Munken Polar Rough</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="swatch-card" onclick="copyHex('#202C28', 'Granitt Blekk')">
+          <div class="swatch-color" style="background:#202c28;color:#fff">
+            <span>TEXTO · LECTURA</span>
+            <span>Contraste 13.4:1</span>
+          </div>
+          <div class="swatch-body">
+            <b>Granitt Blekk (Tinta Granito)</b>
+            <span style="font-size:12.5px;color:var(--muted)">Reemplaza al negro puro para una lectura más orgánica y descansada.</span>
+            <div class="swatch-codes">
+              <span>HEX: <strong>#202C28</strong></span>
+              <span>RGB: 32, 44, 40</span>
+              <span>CMYK: 76 / 58 / 65 / 72</span>
+              <span>RAL: 7021 Black Grey</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 TYPOGRAPHY -->
+    <section class="sheet" id="tipografia">
+      <div class="sheet-header">
+        <span>03 · Sistema Tipográfico</span>
+        <span>Familia Oficial: Inter (Google Fonts / Sistema)</span>
+      </div>
+      <h2 class="sec-title">Tipografía geométrica y humanista</h2>
+      <p class="sec-lead">Se utiliza exclusivamente la familia <strong>Inter</strong> en todo el ecosistema (digital e impreso), aprovechando sus cifras tabulares (<code>tabular-nums</code>) para distancias, altitudes y contadores.</p>
+
+      <div class="type-showcase">
+        <div class="type-specimen-box">
+          <div class="type-aa">Aa</div>
+          <p style="font-weight:800;font-size:18px;margin:14px 0 6px">Inter · Æ Ø Å æ ø å</p>
+          <p style="font-size:13.5px;color:var(--muted);line-height:1.5">Soporte completo para caracteres noruegos (Æ, Ø, Å), excelente legibilidad en tamaños pequeños (11 px) y gran contundencia en titulares de señalética exterior.</p>
+          <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;font-weight:800;font-size:22px;color:var(--accent)">
+            24 / 107 · 2,0 km · ↑ 120 m
+          </div>
+        </div>
+
+        <div class="type-rows">
+          <div class="type-row">
+            <div>
+              <span style="font-size:11px;font-weight:700;color:var(--muted);display:block">DISPLAY / PORTADA · BLACK 900</span>
+              <span style="font-size:28px;font-weight:900;letter-spacing:-0.04em">Oppdag historiene rundt deg.</span>
+            </div>
+            <span style="font-size:12px;color:var(--muted)">Tracking -4%</span>
+          </div>
+
+          <div class="type-row">
+            <div>
+              <span style="font-size:11px;font-weight:700;color:var(--muted);display:block">TÍTULO DE PANTALLA · EXTRABOLD 800</span>
+              <span style="font-size:22px;font-weight:800;letter-spacing:-0.03em">Blant stein og skog</span>
+            </div>
+            <span style="font-size:12px;color:var(--muted)">Tracking -3%</span>
+          </div>
+
+          <div class="type-row">
+            <div>
+              <span style="font-size:11px;font-weight:700;color:var(--muted);display:block">CUERPO EDITORIAL · REGULAR 400 / MEDIUM 500</span>
+              <span style="font-size:14.5px;color:var(--muted)">Christian Sundes støpejernshode blir først synlig når blikket søker inn i detaljene i fjellet.</span>
+            </div>
+            <span style="font-size:12px;color:var(--muted)">Interlineado 1.5</span>
+          </div>
+
+          <div class="type-row">
+            <div>
+              <span style="font-size:11px;font-weight:700;color:var(--muted);display:block">ETIQUETA DE UBICACIÓN · BOLD 700 UPPERCASE</span>
+              <span style="font-size:12px;font-weight:800;letter-spacing:0.12em;color:var(--accent)">FLEKKEFJORD · #FINNHODET</span>
+            </div>
+            <span style="font-size:12px;color:var(--muted)">Tracking +12%</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 LOGO & LOCKUPS -->
+    <section class="sheet" id="marca">
+      <div class="sheet-header">
+        <span>04 · Identidad Verbal y Marca</span>
+        <span>Versiones oficiales y área de respeto</span>
+      </div>
+      <h2 class="sec-title">Construcción del logotipo y co-branding</h2>
+      <p class="sec-lead">El identificador principal combina el nombre del proyecto en peso Black (900) con el descriptor territorial. Siempre debe respetarse un margen libre mínimo equivalente a la altura de la letra «J».</p>
+
+      <div class="logo-grid">
+        <div class="logo-box" style="background:var(--surface)">
+          <div class="logo-safe">
+            <div class="wordmark-main" style="color:var(--forest)">Jernhoder</div>
+            <div class="wordmark-sub" style="color:var(--accent)">FLEKKEFJORD · 107</div>
+          </div>
+          <span style="font-size:11.5px;color:var(--muted);margin-top:16px">Versión Principal (Fondo Claro / Papel)</span>
+        </div>
+
+        <div class="logo-box" style="background:var(--forest)">
+          <div class="logo-safe" style="border-color:rgba(255,255,255,0.35)">
+            <div class="wordmark-main" style="color:#ffffff">Jernhoder</div>
+            <div class="wordmark-sub" style="color:#f5b99e">FLEKKEFJORD · 107</div>
+          </div>
+          <span style="font-size:11.5px;color:rgba(255,255,255,0.75);margin-top:16px">Versión Negativa (Señalética / Portadas)</span>
+        </div>
+
+        <div class="logo-box" style="background:var(--paper-dark)">
+          <div style="text-align:center">
+            <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:var(--muted);margin-bottom:8px">ET PROSJEKT AV CHRISTIAN SUNDE</div>
+            <div class="wordmark-main" style="font-size:26px;color:var(--ink)">Jernhoder</div>
+            <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:11px;font-weight:700;color:var(--forest)">
+              Støttet av Flekkefjord Sparebank
+            </div>
+          </div>
+          <span style="font-size:11.5px;color:var(--muted);margin-top:16px">Jerarquía Institucional (Cartelería y Web)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 DIGITAL & PRINT APPLICATIONS -->
+    <section class="sheet" id="aplicaciones">
+      <div class="sheet-header">
+        <span>05 · Aplicaciones Digitales e Impresas (Print)</span>
+        <span>Coherencia entre pantalla y territorio</span>
+      </div>
+      <h2 class="sec-title">Del teléfono al sendero físico</h2>
+      <p class="sec-lead">El mismo lenguaje visual gobierna la app móvil, el planificador web de escritorio y las piezas físicas instaladas en Flekkefjord.</p>
+
+      <div class="mockups-grid">
+        <!-- Mockup 1: Physical Trail Plaque -->
+        <div class="mockup-card">
+          <div>
+            <span style="font-size:11px;font-weight:800;color:var(--accent);letter-spacing:0.06em">PRINT · SEÑALÉTICA EXTERIOR</span>
+            <h3 style="margin:6px 0 14px;font-size:18px">Placa de inicio de sendero (15 × 20 cm)</h3>
+            <div class="plaque-visual">
+              <span class="plaque-screw" style="top:10px;left:10px"></span>
+              <span class="plaque-screw" style="top:10px;right:10px"></span>
+              <span class="plaque-screw" style="bottom:10px;left:10px"></span>
+              <span class="plaque-screw" style="bottom:10px;right:10px"></span>
+
+              <div style="font-size:10px;font-weight:800;letter-spacing:0.12em;color:#f5b99e">JERNHODER · FLEKKEFJORD</div>
+              <div style="font-size:21px;font-weight:900;letter-spacing:-0.03em;margin:6px 0">Blant stein og skog</div>
+              <p style="font-size:12px;color:rgba(245,243,237,0.82);line-height:1.45;margin:0 0 14px">2,0 km · Lett tur · Se etter ansiktet i fjellet langs stien.</p>
+              <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid rgba(255,255,255,0.16);padding-top:10px;font-size:11px;font-weight:700">
+                <span>Skann QR for kart</span>
+                <span style="background:#a44c2d;padding:3px 8px;border-radius:6px">#finnhodet</span>
+              </div>
+            </div>
+          </div>
+          <p style="font-size:12.5px;color:var(--muted);margin:14px 0 0">Aluminio anodizado mate o acero corten con tipografía Inter en blanco roto.</p>
+        </div>
+
+        <!-- Mockup 2: Tourist Brochure / Map -->
+        <div class="mockup-card">
+          <div>
+            <span style="font-size:11px;font-weight:800;color:var(--forest);letter-spacing:0.06em">PRINT · FOLLETO TURÍSTICO (A5 / TRÍPTICO)</span>
+            <h3 style="margin:6px 0 14px;font-size:18px">Guía de bolsillo para visitantes</h3>
+            <div class="brochure-visual">
+              <span class="brochure-band">107 SKULPTURER I LANDSKAPET</span>
+              <h4 style="font-size:20px;font-weight:900;letter-spacing:-0.03em;margin:10px 0 6px">Oppdag historiene rundt deg.</h4>
+              <p style="font-size:12.5px;color:var(--muted);line-height:1.48;margin:0 0 14px">En vandring gjennom skog, svaberg og byrom i Flekkefjord. Kunstverk av Christian Sunde.</p>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#fff;padding:10px;border-radius:10px;border:1px solid var(--line-soft);font-size:11.5px;font-variant-numeric:tabular-nums">
+                <div><strong style="display:block;color:var(--forest)">107</strong><span style="color:var(--muted)">Jernhoder</span></div>
+                <div><strong style="display:block;color:var(--forest)">Gratis</strong><span style="color:var(--muted)">Åpent hele året</span></div>
+                <div><strong style="display:block;color:var(--accent)">#finnhodet</strong><span style="color:var(--muted)">Del opplevelsen</span></div>
+              </div>
+            </div>
+          </div>
+          <p style="font-size:12.5px;color:var(--muted);margin:14px 0 0">Impresión en papel no estucado cálido (Munken Polar 150 g) para evitar brillos.</p>
+        </div>
+
+        <!-- Mockup 3: Digital UI Component Spec -->
+        <div class="mockup-card">
+          <div>
+            <span style="font-size:11px;font-weight:800;color:var(--accent);letter-spacing:0.06em">DIGITAL · COMPONENTES UI</span>
+            <h3 style="margin:6px 0 14px;font-size:18px">Geometría y superficies</h3>
+            <div style="background:var(--paper);border-radius:16px;padding:18px;border:1px solid var(--line);display:grid;gap:12px">
+              <div style="background:#fff;padding:12px 14px;border-radius:14px;border:1px solid var(--line-soft);display:flex;justify-content:space-between;align-items:center">
+                <span style="font-size:13px;font-weight:800">Tarjetas principales</span>
+                <span style="font-size:11.5px;font-weight:700;color:var(--accent)">radius: 16px</span>
+              </div>
+              <div style="background:var(--forest);color:#fff;padding:12px 16px;border-radius:14px;font-size:13px;font-weight:700;text-align:center">
+                Botón primario (radius: 14px)
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <span style="background:var(--accent-soft);color:#7b331c;font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px">Chip activo</span>
+                <span style="background:#fff;border:1px solid var(--line);font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px">Filtro</span>
+                <span style="background:rgba(36,61,49,0.1);color:var(--forest);font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px">✓ Funnet</span>
+              </div>
+            </div>
+          </div>
+          <p style="font-size:12.5px;color:var(--muted);margin:14px 0 0">Bordes suavizados (14–24 px) y efectos de cristal translúcido sobre mapas topográficos.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06 DO & DON'T -->
+    <section class="sheet" id="reglas">
+      <div class="sheet-header">
+        <span>06 · Control de Calidad y Gobernanza</span>
+        <span>Checklist obligatorio para diseñadores y proveedores</span>
+      </div>
+      <h2 class="sec-title">Qué hacer y qué evitar</h2>
+      <p class="sec-lead">Cualquier nueva pantalla web, actualización de la app o pieza impresa debe superar estas seis reglas antes de aprobarse.</p>
+
+      <div class="rules-grid">
+        <div class="rule-box do">
+          <strong style="color:var(--forest);font-size:15px">✓ Siempre hacer (Estándar Jernhoder)</strong>
+          <ul class="rule-list">
+            <li>Usar el fondo <strong>Svaberg Papir (#F5F3ED)</strong> como base cálida en lugar de blanco clínico puro.</li>
+            <li>Priorizar <strong>fotografía real de las esculturas en su entorno</strong> (musgo, roca, fiordo) frente a ilustraciones genéricas.</li>
+            <li>Mantener el tono editorial sereno en noruego Bokmål (<em>«Oppdag historiene rundt deg»</em>).</li>
+            <li>Acreditar siempre al artista <strong>Christian Sunde</strong> y el hashtag oficial <strong>#finnhodet</strong>.</li>
+            <li>Separar claramente Flekkefjord (107) de las extensiones regionales en <strong>Knaben</strong> y <strong>Åseral</strong>.</li>
+          </ul>
+        </div>
+
+        <div class="rule-box dont">
+          <strong style="color:var(--accent);font-size:15px">✕ Nunca hacer (Prohibido)</strong>
+          <ul class="rule-list">
+            <li>No introducir neones, degradados sintéticos ni colores fuera de la paleta oficial.</li>
+            <li>No añadir tablas de clasificación competitiva (<em>leaderboards</em>) ni gamificación agresiva.</li>
+            <li>No colocar banners publicitarios ni logotipos comerciales encima del mapa topográfico.</li>
+            <li>No obligar al usuario a crear cuenta o iniciar sesión para explorar rutas o ver el mapa.</li>
+            <li>No usar tipografías decorativas ni mezclar más de una familia tipográfica en una misma pieza.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="copy-toast" id="copy-toast" role="status" aria-live="polite"></div>
+
+  <script>
+    function copyHex(hex, name) {
+      const temp = document.createElement('textarea');
+      temp.value = hex;
+      document.body.appendChild(temp);
+      temp.select();
+      try { document.execCommand('copy'); } catch {}
+      document.body.removeChild(temp);
+
+      const toast = document.getElementById('copy-toast');
+      toast.textContent = `Copiado: ${name} (${hex})`;
+      toast.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => toast.classList.remove('show'), 2000);
+    }
+  </script>
+</body>
+</html>

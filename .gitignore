@@ -1,0 +1,21 @@
+# Dependencias y artefactos locales
+node_modules/
+.npm-cache/
+
+# Respaldos y contextos generados (no van al repo público)
+_backups/
+public/
+project-context.json
+project-context.compressed.json
+context-app.json
+context-web.json
+context-admin.json
+.tmp*
+
+# Sistema
+.DS_Store
+Thumbs.db
+*.log
+
+# Versión antigua del cascarón de la app
+appold.html

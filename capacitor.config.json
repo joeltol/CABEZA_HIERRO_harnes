@@ -1,0 +1,16 @@
+{
+  "appId": "no.jernhoder.flekkefjord",
+  "appName": "Jernhoder",
+  "webDir": ".",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    },
+    "SplashScreen": {
+      "launchShowDuration": 300
+    }
+  }
+}

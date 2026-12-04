@@ -1,0 +1,27 @@
+{
+  "output": {
+    "filePath": "project-context.json",
+    "style": "json"
+  },
+  "ignore": {
+    "customPatterns": [
+      "_backups/**",
+      "assets/**",
+      ".agents/**",
+      "vendor/**",
+      "node_modules/**",
+      ".npm-cache/**",
+      ".tmp*",
+      "appold.html",
+      "package-lock.json",
+      "project-context.json",
+      "project-context.compressed.json",
+      "context-app.json",
+      "context-web.json",
+      "context-admin.json"
+    ]
+  },
+  "git": {
+    "sortByChanges": false
+  }
+}

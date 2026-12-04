@@ -1,0 +1,1308 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f3ed">
+  <title>Jernhoder · Turplanlegger for PC og Mac</title>
+  <meta name="description" content="Planlegg turen til jernhodene i Flekkefjord, Knaben og Åseral. Kart fra Kartverket, høydeprofil, reiseliste og lokale tips.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="./vendor/leaflet.css">
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f3ed;
+      --paper-2: #eeece3;
+      --glass: rgba(250, 249, 244, 0.82);
+      --glass-strong: rgba(252, 251, 247, 0.94);
+      --surface: #ffffff;
+      --ink: #1d2a24;
+      --muted: #55605a;
+      --line: rgba(32, 44, 40, 0.13);
+      --line-soft: rgba(32, 44, 40, 0.08);
+      --forest: #243d31;
+      --forest-light: #2f4f40;
+      --accent: #a44c2d;
+      --accent-soft: #f0dfd5;
+      --focus: #0b57d0;
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      --ease-ios: cubic-bezier(0.25, 1, 0.35, 1);
+      --ease-spring: cubic-bezier(0.22, 1.35, 0.36, 1);
+      --shadow-panel: 0 24px 60px rgba(20, 33, 27, 0.18), 0 2px 8px rgba(20, 33, 27, 0.06);
+      --shadow-soft: 0 8px 24px rgba(20, 33, 27, 0.12);
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 14.5px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    .visually-hidden {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+
+    .skip-link {
+      position: fixed; top: 10px; left: 50%; transform: translate(-50%, -170%);
+      z-index: 300; background: var(--forest); color: #fff; padding: 10px 18px;
+      border-radius: 999px; font-weight: 700; text-decoration: none;
+      transition: transform 180ms var(--ease-ios);
+    }
+    .skip-link:focus { transform: translate(-50%, 0); }
+
+    :where(a, button, input, select, textarea):focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+      border-radius: 10px;
+    }
+
+    /* ---------- Top bar (floating over the map) ---------- */
+    .topbar {
+      position: fixed;
+      inset: 0 0 auto 0;
+      height: 64px;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 0 18px;
+      background: var(--glass);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      backdrop-filter: blur(20px) saturate(160%);
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -0.02em; text-decoration: none; color: var(--ink); white-space: nowrap; }
+    .brand-mark { width: 28px; height: 28px; border-radius: 9px; background: var(--forest); color: #f7f5ee; display: grid; place-items: center; font-size: 11px; font-weight: 800; }
+    .brand small { color: var(--muted); font-weight: 600; }
+
+    .nav-tabs { display: flex; align-items: center; gap: 3px; margin: 0; padding: 0; list-style: none; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+    .nav-tabs::-webkit-scrollbar { display: none; }
+    .nav-tab {
+      appearance: none; border: 1px solid transparent; background: transparent; color: var(--muted);
+      font: inherit; font-size: 13px; font-weight: 650; padding: 8px 12px; border-radius: 999px;
+      cursor: pointer; white-space: nowrap;
+      transition: background-color 160ms var(--ease-ios), color 160ms var(--ease-ios), transform 120ms var(--ease-spring);
+    }
+    .nav-tab:hover { background: rgba(36, 61, 49, 0.07); color: var(--ink); }
+    .nav-tab[aria-selected="true"] { background: var(--forest); color: #fff; }
+    .nav-tab:active { transform: scale(0.97); }
+
+    .topbar-link {
+      margin-left: auto; display: inline-flex; align-items: center; gap: 6px;
+      font-size: 13px; font-weight: 700; text-decoration: none; color: var(--forest);
+      padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.62); white-space: nowrap; min-height: 36px;
+    }
+    .topbar-link:hover { background: #fff; }
+
+    /* ---------- Map hero ---------- */
+    .map-shell { position: fixed; inset: 64px 0 0 0; isolation: isolate; }
+    /* Leaflet-paneler har z-index 200–800. Uten denne egne stacking context-en
+       maler kartflisene OVER de flytende panelene (planner, detaljkort, kontroller). */
+    #map { position: absolute; inset: 0; z-index: 0; background: #dfe6d8; }
+    .map-shell::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(180deg, rgba(245, 243, 237, 0.16) 0%, rgba(245, 243, 237, 0) 22%);
+    }
+
+    /* ---------- Floating planner panel ---------- */
+    .planner {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      bottom: 16px;
+      width: clamp(330px, 25vw, 408px);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--glass);
+      -webkit-backdrop-filter: blur(22px) saturate(165%);
+      backdrop-filter: blur(22px) saturate(165%);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-panel);
+      overflow: hidden;
+    }
+
+    .planner-head { padding: 16px 16px 12px; display: grid; gap: 10px; flex: none; }
+    .planner-eyebrow { font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+    .planner-head h1 { font-size: 20px; letter-spacing: -0.03em; line-height: 1.15; }
+    .planner-head .sub { font-size: 12px; color: var(--muted); }
+
+    .search { position: relative; }
+    .search input {
+      width: 100%; font: inherit; font-size: 13.5px; color: var(--ink);
+      background: rgba(255, 255, 255, 0.85); border: 1px solid var(--line);
+      border-radius: 12px; padding: 9px 12px 9px 34px; min-height: 40px;
+    }
+    .search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--muted); }
+
+    .filters { padding: 0 16px 12px; display: grid; gap: 8px; flex: none; border-bottom: 1px solid var(--line-soft); }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip {
+      font: inherit; font-size: 11.5px; font-weight: 650; color: var(--ink);
+      background: rgba(255, 255, 255, 0.8); border: 1px solid var(--line);
+      border-radius: 999px; padding: 5px 9px; min-height: 28px; cursor: pointer;
+      transition: background-color 150ms var(--ease-ios), color 150ms var(--ease-ios), transform 110ms var(--ease-spring);
+    }
+    .chip:hover { border-color: rgba(36, 61, 49, 0.32); }
+    .chip:active { transform: scale(0.95); }
+    .chip[aria-pressed="true"] { background: var(--forest); border-color: var(--forest); color: #fff; }
+
+    .range-line { display: flex; align-items: center; gap: 10px; }
+    .range-line label { font-size: 11.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+    .range-line output { font-size: 11.5px; font-weight: 800; color: var(--accent); white-space: nowrap; }
+    input[type="range"] { flex: 1; accent-color: var(--forest); min-height: 24px; }
+
+    .list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 12px 16px 6px; flex: none; }
+    .list-head h2 { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .list-head .count { font-size: 12px; color: var(--muted); }
+
+    .route-list { list-style: none; margin: 0; padding: 0 10px 10px; overflow-y: auto; flex: 1; min-height: 0; display: grid; gap: 4px; align-content: start; scrollbar-width: thin; }
+
+    .route-row {
+      display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
+      background: transparent; border: 1px solid transparent; border-radius: 14px;
+      padding: 8px; cursor: pointer; font: inherit; color: var(--ink);
+      transition: background-color 150ms var(--ease-ios), border-color 150ms var(--ease-ios), transform 120ms var(--ease-spring);
+    }
+    .route-row:hover { background: rgba(255, 255, 255, 0.75); border-color: var(--line-soft); }
+    .route-row:active { transform: scale(0.99); }
+    .route-row[aria-current="true"] {
+      background: #fff; border-color: rgba(36, 61, 49, 0.35);
+      box-shadow: 0 4px 16px rgba(20, 33, 27, 0.1);
+    }
+    .route-row img { width: 62px; height: 54px; border-radius: 10px; object-fit: cover; flex: none; background: #dfe3da; }
+    .route-row .row-body { flex: 1; min-width: 0; }
+    .route-row .row-body b { display: block; font-size: 13.5px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .route-row .row-body span { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .route-row .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+    .route-row .dot[data-found="true"] { background: var(--forest); }
+
+    .planner-foot {
+      flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px; border-top: 1px solid var(--line-soft);
+      background: rgba(255, 255, 255, 0.45);
+    }
+    .planner-foot img { height: 22px; width: auto; display: block; }
+    .linkish {
+      border: 0; background: none; font: inherit; font-size: 12px; font-weight: 700;
+      color: var(--forest); cursor: pointer; padding: 6px 4px; border-radius: 8px;
+    }
+    .linkish:hover { background: rgba(36, 61, 49, 0.07); }
+
+    /* ---------- Detail card ---------- */
+    .detail {
+      position: absolute;
+      right: 16px;
+      bottom: 44px;
+      width: clamp(310px, 24vw, 372px);
+      z-index: 30;
+      background: var(--glass-strong);
+      -webkit-backdrop-filter: blur(22px) saturate(170%);
+      backdrop-filter: blur(22px) saturate(170%);
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-panel);
+      overflow: hidden;
+      transition: transform 320ms var(--ease-ios), opacity 220ms var(--ease-ios);
+    }
+    .detail[hidden] { display: none; }
+    .detail-photo { position: relative; height: 128px; background: #dfe3da; }
+    .detail-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .detail-photo .badge {
+      position: absolute; top: 10px; left: 10px; background: rgba(255, 255, 255, 0.92);
+      color: var(--forest); font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em;
+      text-transform: uppercase; padding: 4px 8px; border-radius: 999px;
+    }
+    .detail-body { padding: 12px 14px 14px; }
+    .detail-body h2 { font-size: 17px; letter-spacing: -0.025em; line-height: 1.2; }
+    .detail-body .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .metrics { display: flex; gap: 14px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+    .metrics b { color: var(--ink); font-weight: 750; }
+
+    .elev { margin-top: 8px; }
+    .elev svg { width: 100%; height: 62px; display: block; }
+    .elev-axis { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+
+    .consensus-line { margin-top: 8px; font-size: 11.5px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
+    .consensus-line b { color: var(--ink); }
+
+    .detail-actions { display: flex; gap: 7px; margin-top: 12px; }
+    .btn {
+      appearance: none; font: inherit; font-size: 12.5px; font-weight: 700;
+      border-radius: 11px; padding: 9px 12px; min-height: 38px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: 1px solid transparent; white-space: nowrap;
+      transition: transform 120ms var(--ease-spring), background-color 160ms var(--ease-ios);
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--forest); color: #fff; }
+    .btn-primary:hover { background: var(--forest-light); }
+    .btn-secondary { background: #fff; color: var(--ink); border-color: var(--line); }
+    .btn-secondary:hover { background: #fbfaf4; }
+    .btn-quiet { background: rgba(255,255,255,0.6); color: var(--forest); border-color: var(--line); }
+    .detail-actions .btn { flex: 1; }
+
+    /* ---------- Map controls ---------- */
+    .map-controls {
+      position: absolute; top: 16px; right: 16px; z-index: 30;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+    }
+    .control-group {
+      display: flex; gap: 4px; padding: 4px; border-radius: 999px;
+      background: var(--glass-strong); border: 1px solid rgba(255,255,255,0.7);
+      box-shadow: var(--shadow-soft);
+    }
+    .control-chip {
+      font: inherit; font-size: 11.5px; font-weight: 700; color: var(--muted);
+      border: 0; background: transparent; border-radius: 999px; padding: 6px 11px;
+      min-height: 30px; cursor: pointer;
+    }
+    .control-chip[aria-pressed="true"] { background: var(--forest); color: #fff; }
+    .map-btn {
+      width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.7);
+      background: var(--glass-strong); color: var(--ink); font-size: 15px; cursor: pointer;
+      box-shadow: var(--shadow-soft); display: grid; place-items: center;
+    }
+    .map-btn:hover { background: #fff; }
+    .map-zoom { display: grid; gap: 6px; }
+
+    .leaflet-control-attribution {
+      font-size: 10px;
+      background: rgba(255, 255, 255, 0.82);
+      color: var(--muted);
+      padding: 2px 7px;
+      border-radius: 8px 0 0 0;
+    }
+    .leaflet-control-attribution a { color: var(--forest); }
+
+    .map-only-toggle {
+      position: absolute; top: 16px; left: 16px; z-index: 31; display: none;
+    }
+    body[data-mode="map"] .planner,
+    body[data-mode="map"] .detail { display: none; }
+    body[data-mode="map"] .map-only-toggle { display: inline-flex; }
+
+    /* ---------- Overlays (Samling / Region) ---------- */
+    .overlay {
+      position: absolute; inset: 0; z-index: 40;
+      display: flex; align-items: flex-start; justify-content: flex-start;
+      padding: 16px;
+      background: rgba(20, 33, 27, 0.18);
+      -webkit-backdrop-filter: blur(2px);
+      backdrop-filter: blur(2px);
+      overflow-y: auto;
+    }
+    .overlay[hidden] { display: none; }
+    .overlay-panel {
+      background: var(--glass-strong);
+      -webkit-backdrop-filter: blur(24px) saturate(170%);
+      backdrop-filter: blur(24px) saturate(170%);
+      border: 1px solid rgba(255,255,255,0.75);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-panel);
+      width: min(760px, calc(100vw - 32px));
+      max-height: calc(100dvh - 96px);
+      overflow-y: auto;
+      padding: 22px;
+    }
+    .overlay-panel header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .overlay-panel h2 { font-size: 22px; letter-spacing: -0.03em; }
+    .overlay-panel .sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .overlay-close {
+      width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line);
+      background: #fff; color: var(--ink); cursor: pointer; font-size: 15px; flex: none;
+    }
+
+    .stat-row { display: flex; gap: 26px; margin-bottom: 16px; }
+    .stat-row div { font-size: 12px; color: var(--muted); }
+    .stat-row b { display: block; font-size: 24px; color: var(--ink); letter-spacing: -0.02em; }
+
+    .bucket-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .bucket-item {
+      display: flex; align-items: center; gap: 12px; background: #fff;
+      border: 1px solid var(--line-soft); border-radius: 13px; padding: 11px 13px;
+    }
+    .bucket-item[data-done="true"] { opacity: 0.72; }
+    .bucket-item[data-done="true"] .bucket-title { text-decoration: line-through; }
+    .bucket-check {
+      width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line);
+      background: #fff; color: var(--forest); font-weight: 800; cursor: pointer; flex: none;
+    }
+    .bucket-check[aria-pressed="true"] { background: var(--forest); color: #fff; border-color: var(--forest); }
+    .bucket-main { flex: 1; min-width: 0; }
+    .bucket-title { font-weight: 700; font-size: 14px; }
+    .bucket-meta { font-size: 12px; color: var(--muted); }
+
+    .add-row { display: flex; gap: 8px; margin-top: 12px; }
+    .add-row input {
+      flex: 1; min-width: 0; font: inherit; font-size: 13.5px; padding: 10px 12px;
+      border-radius: 11px; border: 1px solid var(--line); background: #fff; min-height: 40px;
+    }
+
+    .collection-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-top: 16px; }
+    .collection-item { position: relative; border-radius: 12px; overflow: hidden; aspect-ratio: 4 / 3; background: #dfe3da; }
+    .collection-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .collection-item[data-found="false"] img { filter: grayscale(1); opacity: 0.7; }
+    .collection-item .check {
+      position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%;
+      background: var(--forest); color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center;
+    }
+    .collection-item .missing { background: rgba(255,255,255,0.86); color: var(--forest); }
+
+    .region-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .region-card {
+      display: flex; flex-direction: column; gap: 6px; background: #fff;
+      border: 1px solid var(--line-soft); border-radius: 16px; padding: 16px;
+      text-decoration: none; color: var(--ink);
+      transition: transform 180ms var(--ease-spring), box-shadow 180ms var(--ease-ios);
+    }
+    .region-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-soft); }
+    .region-card .kicker { font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+    .region-card h3 { font-size: 16px; letter-spacing: -0.02em; }
+    .region-card p { font-size: 12.5px; color: var(--muted); }
+    .region-card .go { margin-top: auto; font-size: 12.5px; font-weight: 750; color: var(--forest); padding-top: 8px; }
+
+    /* ---------- Drawer (full route) ---------- */
+    dialog.drawer {
+      width: min(720px, 94vw); max-height: 88vh; border: 0; border-radius: 22px;
+      padding: 0; background: var(--surface); color: var(--ink);
+      box-shadow: 0 30px 90px rgba(20, 33, 27, 0.35); overflow: hidden;
+    }
+    dialog.drawer[open] { display: flex; flex-direction: column; }
+    dialog.drawer::backdrop { background: rgba(20, 33, 27, 0.45); backdrop-filter: blur(6px); }
+    .drawer-head { display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px; border-bottom: 1px solid var(--line-soft); background: var(--glass-strong); }
+    .drawer-head h2 { font-size: 20px; letter-spacing: -0.025em; }
+    .drawer-head p { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+    .icon-btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: #fff; cursor: pointer; flex: none; font-size: 15px; }
+    .drawer-body { overflow-y: auto; padding: 18px; display: grid; gap: 18px; }
+    .drawer-photo { border-radius: 14px; overflow: hidden; }
+    .drawer-photo img { width: 100%; height: 230px; object-fit: cover; display: block; }
+    .drawer-section h3 { font-size: 11.5px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+    .drawer-story { font-size: 14px; line-height: 1.6; }
+    .review-list { display: grid; gap: 8px; }
+    .review { background: var(--paper); border-radius: 12px; padding: 10px 12px; }
+    .review .row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
+    .review p { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+    .guest-entry { border-left: 2px solid var(--accent-soft); padding-left: 10px; font-size: 12.5px; color: var(--muted); }
+    .guest-entry b { color: var(--ink); }
+    .drawer-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--line-soft); background: #fff; }
+    .drawer-actions .btn { flex: 1 1 auto; }
+
+    /* ---------- Toast ---------- */
+    .toast {
+      position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 18px);
+      background: var(--forest); color: #fff; padding: 11px 18px; border-radius: 999px;
+      font-size: 13px; font-weight: 650; box-shadow: var(--shadow-panel);
+      opacity: 0; pointer-events: none; z-index: 200;
+      transition: opacity 180ms var(--ease-ios), transform 220ms var(--ease-spring);
+    }
+    .toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 1020px) {
+      .planner { width: clamp(300px, 44vw, 360px); }
+      .detail { display: none; }
+    }
+    @media (max-width: 760px) {
+      .topbar { gap: 10px; padding: 0 12px; }
+      .brand small { display: none; }
+      .nav-tab { font-size: 12px; padding: 7px 9px; }
+      .topbar-link { padding: 7px 9px; }
+      .planner {
+        top: auto; left: 8px; right: 8px; bottom: 8px; width: auto;
+        max-height: 58dvh;
+      }
+      .planner-head { padding: 12px 14px 8px; }
+      .planner-head h1 { font-size: 17px; }
+      .detail { display: none; }
+      .map-controls { top: 10px; right: 10px; }
+      .map-controls .control-group { display: none; }
+      .map-only-toggle { top: 10px; left: 10px; }
+      .overlay { padding: 8px; }
+      .overlay-panel { max-height: calc(100dvh - 88px); padding: 16px; }
+      .region-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+      }
+    }
+
+    @media print {
+      .topbar, .planner, .detail, .map-controls, .toast { display: none !important; }
+      body { overflow: visible; background: #fff; }
+      .map-shell { position: static; }
+    }
+  </style>
+</head>
+<body data-mode="plan" data-overlay="none">
+  <a class="skip-link" href="#map">Hopp til kartet</a>
+
+  <header class="topbar">
+    <a class="brand" href="web.html">
+      <span class="brand-mark" aria-hidden="true">JH</span>
+      <span>Jernhoder <small>· Flekkefjord</small></span>
+    </a>
+
+    <ul class="nav-tabs" role="tablist" aria-label="Hovedseksjoner">
+      <li role="presentation"><button class="nav-tab" role="tab" id="tab-utforsk" aria-controls="map-shell" aria-selected="true" data-view="utforsk">Utforsk turer</button></li>
+      <li role="presentation"><button class="nav-tab" role="tab" id="tab-kart" aria-controls="map-shell" aria-selected="false" tabindex="-1" data-view="kart">Stort turkart</button></li>
+      <li role="presentation"><button class="nav-tab" role="tab" id="tab-samling" aria-controls="panel-samling" aria-selected="false" tabindex="-1" data-view="samling">Min samling &amp; Reiseliste</button></li>
+      <li role="presentation"><button class="nav-tab" role="tab" id="tab-region" aria-controls="panel-region" aria-selected="false" tabindex="-1" data-view="region">Regionen: Knaben &amp; Åseral</button></li>
+    </ul>
+
+    <a class="topbar-link" href="app.html">Mobilapp <span aria-hidden="true">→</span></a>
+  </header>
+
+  <main class="map-shell" id="map-shell" tabindex="-1">
+    <div id="map" role="region" aria-label="Topografisk kart over Flekkefjord. Velg en rute i listen for å se hvor jernhodet står."></div>
+
+    <button class="btn btn-secondary map-only-toggle" type="button" id="show-planner">Vis turer</button>
+
+    <aside class="planner" id="planner" aria-label="Planlegger">
+      <div class="planner-head">
+        <p class="planner-eyebrow">Turplanlegger · PC og Mac</p>
+        <h1>Hvor vil du gå?</h1>
+        <p class="sub">Fem turer rundt Flekkefjord. Velg en rute for kart og høydeprofil.</p>
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <label class="visually-hidden" for="search">Søk etter tur</label>
+          <input type="search" id="search" placeholder="Søk tur, sted eller hode …" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="filters">
+        <div class="chip-row" id="filter-area" role="group" aria-label="Område">
+          <button class="chip" type="button" data-area="Alle" aria-pressed="true">Alle</button>
+          <button class="chip" type="button" data-area="Fjell" aria-pressed="false">Fjell</button>
+          <button class="chip" type="button" data-area="Ved sjøen" aria-pressed="false">Ved sjøen</button>
+        </div>
+        <div class="chip-row" id="filter-diff" role="group" aria-label="Vanskelighetsgrad">
+          <button class="chip" type="button" data-diff="Alle" aria-pressed="true">Alle nivåer</button>
+          <button class="chip" type="button" data-diff="Lett" aria-pressed="false">Lett</button>
+          <button class="chip" type="button" data-diff="Middels" aria-pressed="false">Middels</button>
+        </div>
+        <div class="range-line">
+          <label for="km-range">Maks km</label>
+          <input type="range" id="km-range" min="1" max="5" step="0.5" value="5">
+          <output id="km-value" for="km-range">5,0</output>
+        </div>
+        <div class="range-line">
+          <label for="filter-acc">Tilgjengelighet</label>
+          <select id="filter-acc" style="flex:1;font:inherit;font-size:12px;padding:6px 8px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,0.85);min-height:32px">
+            <option value="Alle">Alle</option>
+            <option value="Barnevennlig">Barnevennlig</option>
+            <option value="Barnevogn">Barnevogn</option>
+            <option value="Rullestol">Rullestol</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="list-head">
+        <h2>Turer</h2>
+        <span class="count tabular" id="results-count">5 turer</span>
+      </div>
+      <ul class="route-list" id="route-grid" aria-label="Turer"></ul>
+
+      <div class="planner-foot">
+        <img src="./assets/flekkefjord-sparebank.svg" alt="Flekkefjord Sparebank" width="200" height="60">
+        <button class="linkish" type="button" id="reset-filters">Nullstill filtre</button>
+      </div>
+    </aside>
+
+    <section class="detail" id="detail" aria-labelledby="detail-title">
+      <div class="detail-photo">
+        <img id="detail-photo" src="./assets/14.webp" alt="" width="740" height="256">
+        <span class="badge" id="detail-badge">Fjell</span>
+      </div>
+      <div class="detail-body">
+        <h2 id="detail-title">Blant stein og skog</h2>
+        <p class="sub" id="detail-sub">Et ansikt i fjellet · Christian Sunde</p>
+        <div class="metrics tabular">
+          <span><b id="m-km">2,0 km</b> lengde</span>
+          <span><b id="m-ascent">120 m</b> opp</span>
+          <span><b id="m-min">45 min</b></span>
+        </div>
+        <div class="elev">
+          <svg id="elev-svg" viewBox="0 0 240 62" role="img" aria-label="Høydeprofil for valgt rute">
+            <line x1="8" y1="10" x2="232" y2="10" stroke="#e3e6de" stroke-dasharray="3 3"></line>
+            <line x1="8" y1="32" x2="232" y2="32" stroke="#e3e6de" stroke-dasharray="3 3"></line>
+            <line x1="8" y1="54" x2="232" y2="54" stroke="#d9dcd3"></line>
+            <path id="elev-area" d="" fill="var(--accent-soft)"></path>
+            <path id="elev-line" d="" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+          <div class="elev-axis"><span>Start</span><span>Midtveis</span><span id="elev-length">2,0 km</span></div>
+        </div>
+        <p class="consensus-line"><span><b id="c-dry">75 %</b> tørt føre</span><span><b id="c-kid">100 %</b> barnevennlig</span></p>
+        <div class="detail-actions">
+          <button class="btn btn-primary" type="button" id="open-route">Åpne rute</button>
+          <button class="btn btn-quiet" type="button" id="add-route">+ Reiseliste</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="map-controls">
+      <div class="control-group" role="group" aria-label="Kartlag">
+        <button class="control-chip" type="button" id="layer-topo" aria-pressed="true">Topo</button>
+        <button class="control-chip" type="button" id="layer-grey" aria-pressed="false">Gråtone</button>
+      </div>
+      <div class="map-zoom">
+        <button class="map-btn" type="button" id="zoom-in" aria-label="Zoom inn">+</button>
+        <button class="map-btn" type="button" id="zoom-out" aria-label="Zoom ut">−</button>
+      </div>
+      <button class="map-btn" type="button" id="center-map" aria-label="Sentrer kartet på Flekkefjord" title="Sentrer">⌖</button>
+    </div>
+
+    <!-- Samling overlay -->
+    <section class="overlay" id="panel-samling" role="dialog" aria-modal="true" aria-labelledby="samling-title" hidden>
+      <div class="overlay-panel">
+        <header>
+          <div>
+            <h2 id="samling-title">Min samling &amp; reiseliste</h2>
+            <p class="sub">Fremdrift og planlagte mål — samme data som mobilappen, lagret lokalt.</p>
+          </div>
+          <button class="overlay-close" type="button" data-close-overlay aria-label="Lukk samling">✕</button>
+        </header>
+
+        <div class="stat-row">
+          <div><b class="tabular" id="stat-found">24</b>Jernhoder funnet</div>
+          <div><b class="tabular" id="stat-total">107</b>Totalt</div>
+          <div><b class="tabular" id="stat-planned">2</b>Planlagte mål</div>
+        </div>
+
+        <ul class="bucket-list" id="bucket-list"></ul>
+
+        <div class="add-row">
+          <label class="visually-hidden" for="new-goal">Nytt reisemål</label>
+          <input id="new-goal" type="text" placeholder="Legg til tur eller mål (f.eks. Hidra) …" autocomplete="off">
+          <button class="btn btn-primary" type="button" id="add-goal">Legg til</button>
+        </div>
+
+        <div class="collection-grid" id="collection-grid" aria-label="Jernhoder funnet så langt"></div>
+
+        <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+          <button class="btn btn-secondary" type="button" id="copy-bucket">Kopier listen</button>
+          <a class="btn btn-secondary" href="app.html">Åpne i mobilappen</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Region overlay -->
+    <section class="overlay" id="panel-region" role="dialog" aria-modal="true" aria-labelledby="region-title" hidden>
+      <div class="overlay-panel">
+        <header>
+          <div>
+            <h2 id="region-title">Regionen: Knaben &amp; Åseral</h2>
+            <p class="sub">Prosjektet vokser ut over Flekkefjord. Her er de offisielle sidene.</p>
+          </div>
+          <button class="overlay-close" type="button" data-close-overlay aria-label="Lukk regionen">✕</button>
+        </header>
+
+        <div class="region-grid">
+          <a class="region-card" href="https://www.flekkefjord.kommune.no/tjenester/kultur-idrett-og-fritid/kultur/offentlig-kunst/jernhodene/" target="_blank" rel="noopener noreferrer">
+            <span class="kicker">Flekkefjord</span>
+            <h3>107 Jernhoder</h3>
+            <p>Hovedprosjektet: jernhoder i terrenget rundt Flekkefjord.</p>
+            <span class="go">Åpne kommunens side ↗</span>
+          </a>
+          <a class="region-card" href="https://www.visitsorlandet.com/listing/hodejakt-p%C3%A5-knaben/711783306/" target="_blank" rel="noopener noreferrer">
+            <span class="kicker">Knaben · Kvinesdal</span>
+            <h3>Hiddenheads 2022</h3>
+            <p>Hodejakt blant gruvehistorien på Knaben.</p>
+            <span class="go">Se på Visit Sørlandet ↗</span>
+          </a>
+          <a class="region-card" href="https://christiansunde.no/finnhodet" target="_blank" rel="noopener noreferrer">
+            <span class="kicker">Åseral</span>
+            <h3>Hiddenheads 2024</h3>
+            <p>Kunst, natur og nye opplevelser i Åseral.</p>
+            <span class="go">Åpne christiansunde.no ↗</span>
+          </a>
+          <a class="region-card" href="https://www.instagram.com/christiansunde.kunst/" target="_blank" rel="noopener noreferrer">
+            <span class="kicker">Kunstneren</span>
+            <h3>Christian Sunde · #finnhodet</h3>
+            <p>Følg prosessen og nye funn på Instagram.</p>
+            <span class="go">Følg på Instagram ↗</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="drawer" id="route-drawer" aria-labelledby="drawer-title">
+    <div class="drawer-head">
+      <div style="flex:1;min-width:0">
+        <h2 id="drawer-title">Rute</h2>
+        <p id="drawer-sub">Detaljer</p>
+      </div>
+      <button class="icon-btn" type="button" id="close-drawer" aria-label="Lukk rutedetaljer">✕</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+    <div class="drawer-actions">
+      <button class="btn btn-primary" type="button" id="drawer-add">+ Legg i reiseliste</button>
+      <button class="btn btn-secondary" type="button" id="drawer-print">Skriv ut / PDF</button>
+      <button class="btn btn-quiet" type="button" id="drawer-copy">Kopier guide</button>
+    </div>
+  </dialog>
+
+  <div class="toast" role="status" aria-live="polite" id="toast"></div>
+
+  <script src="./vendor/leaflet.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_KEY = 'jernhoder_app_v3';
+
+      var PHOTOS = {
+        1: './assets/14.webp',
+        2: './assets/16.webp',
+        3: './assets/15.webp',
+        4: './assets/21.webp',
+        5: './assets/22.webp'
+      };
+
+      var TRAILS = [
+        {
+          id: 'stein-og-skog', title: 'Blant stein og skog', area: 'Fjell', difficulty: 'Lett',
+          km: 2.0, ascent: 120, minutes: 45, accessibility: ['Barnevennlig'],
+          headTitle: 'Et ansikt i fjellet', artist: 'Christian Sunde', artVariant: 1, found: true,
+          lat: 58.3039, lng: 6.6653,
+          hint: 'Se etter det lille ansiktet mellom steinene og mosen langs stien.',
+          story: 'Stien stiger jevnt gjennom skog og berg. Christian Sundes støpejernshode blir først synlig når blikket søker inn i detaljene i fjellet.',
+          elevation: [24, 38, 62, 78, 95, 118, 120, 102, 74, 48],
+          guestbook: [
+            { author: 'Familien Solberg', date: 'I går', text: 'Fant det på første forsøk! Nydelig lys mellom trærne.' },
+            { author: 'Marte K.', date: '3 dager siden', text: 'Hilsen fra Flekkefjord – fin søndagstur.' }
+          ],
+          reviews: [
+            { author: 'Marte K.', surface: 'Tørt og fint', kidFriendly: true, perceivedDiff: 'Lett', note: 'Fin søndagstur med barn på 6 og 9 år. Tydelig sti.' },
+            { author: 'Anders L.', surface: 'Tørt og fint', kidFriendly: true, perceivedDiff: 'Lett', note: 'Gøy å lete etter hodet blant steinene!' },
+            { author: 'Siri H.', surface: 'Noe glatt', kidFriendly: true, perceivedDiff: 'Middels', note: 'Litt bratt siste stykket etter regn, men overkommelig.' },
+            { author: 'Jonas B.', surface: 'Tørt og fint', kidFriendly: true, perceivedDiff: 'Lett', note: 'Veldig fin utsikt på toppen.' }
+          ]
+        },
+        {
+          id: 'svaberg-fjord', title: 'Langs fjorden og svaberg', area: 'Ved sjøen', difficulty: 'Lett',
+          km: 1.4, ascent: 45, minutes: 30, accessibility: ['Barnevennlig', 'Barnevogn'],
+          headTitle: 'Skulptur ved vannkanten', artist: 'Christian Sunde', artVariant: 2, found: true,
+          lat: 58.2925, lng: 6.6395,
+          hint: 'Se mot berget like over vannlinjen der svaberget møter sjøen.',
+          story: 'Et rolig kyststrekk med utsikt over fjorden. Skulpturen sitter diskret i fjellet og inviterer til å stoppe opp uten hastverk.',
+          elevation: [12, 18, 26, 22, 35, 41, 29, 19, 14, 8],
+          guestbook: [{ author: 'Kari & Theo', date: '2 dager siden', text: 'Utrolig flott utsikt over fjorden herfra.' }],
+          reviews: [
+            { author: 'Kari S.', surface: 'Tørt og fint', kidFriendly: true, perceivedDiff: 'Lett', note: 'Fungerte fint med sportsvogn helt frem til utsiktspunktet.' },
+            { author: 'Henrik T.', surface: 'Tørt og fint', kidFriendly: true, perceivedDiff: 'Lett', note: 'Kort og nydelig kveldstur langs fjorden.' },
+            { author: 'Lene M.', surface: 'Tørt og fint', kidFriendly: true, perceivedDiff: 'Lett', note: 'Perfekt første møte med jernhodene.' }
+          ]
+        },
+        {
+          id: 'hoyde-utsikt', title: 'Åpen hei og utsyn', area: 'Fjell', difficulty: 'Middels',
+          km: 3.4, ascent: 210, minutes: 75, accessibility: ['Barnevennlig'],
+          headTitle: 'Vokter i høyden', artist: 'Christian Sunde', artVariant: 3, found: false,
+          lat: 58.315, lng: 6.688,
+          hint: 'Følg ryggen mot det åpne partiet der vinden tar litt mer tak.',
+          story: 'En tur for deg som vil ha litt mer høyde og vid horisont over landskapet rundt Flekkefjord.',
+          elevation: [40, 68, 96, 134, 165, 192, 210, 175, 120, 82],
+          guestbook: [{ author: 'Olav R.', date: '1 uke siden', text: 'Frisk vind på toppen, vel verdt turen!' }],
+          reviews: [
+            { author: 'Olav R.', surface: 'Tørt og fint', kidFriendly: true, perceivedDiff: 'Middels', note: 'God stigning, men fantastisk utsyn over fjorden.' },
+            { author: 'Ingrid V.', surface: 'Noe glatt', kidFriendly: false, perceivedDiff: 'Middels', note: 'Anbefaler gode tursko; ikke egnet for vogn.' }
+          ]
+        },
+        {
+          id: 'bynaer-promenade', title: 'Rolig rundtur ved vannet', area: 'Ved sjøen', difficulty: 'Lett',
+          km: 1.1, ascent: 18, minutes: 25, accessibility: ['Barnevennlig', 'Barnevogn', 'Rullestol'],
+          headTitle: 'Ansikt ved bryggekanten', artist: 'Christian Sunde', artVariant: 4, found: false,
+          lat: 58.298, lng: 6.656,
+          hint: 'Hold blikket lavt langs mur og stein der vannet beveger seg rolig.',
+          story: 'Tilrettelagt for en kort og tilgjengelig tur der flere kan delta sammen på egne premisser.',
+          elevation: [4, 6, 9, 12, 15, 18, 14, 10, 7, 5],
+          guestbook: [{ author: 'Torill N.', date: '4 dager siden', text: 'Veldig tilgjengelig og fin liten runde.' }],
+          reviews: [
+            { author: 'Torill N.', surface: 'Tørt og fint', kidFriendly: true, perceivedDiff: 'Lett', note: 'Jevnt dekke hele veien, veldig tilgjengelig for alle.' },
+            { author: 'Espen G.', surface: 'Tørt og fint', kidFriendly: true, perceivedDiff: 'Lett', note: 'Fin liten runde med besteforeldre og barnebarn.' }
+          ]
+        },
+        {
+          id: 'kyststi-utsikt', title: 'Kyststi mot utsiktspunktet', area: 'Ved sjøen', difficulty: 'Lett',
+          km: 2.4, ascent: 70, minutes: 55, accessibility: ['Barnevennlig'],
+          headTitle: 'Hodet over fjordkanten', artist: 'Christian Sunde', artVariant: 5, found: false,
+          lat: 58.309, lng: 6.624,
+          hint: 'Følg stien til svingen der fjorden åpner seg, og se opp mot berget.',
+          story: 'En rolig kyststi med utsikt over fjorden og plass til å stoppe for en pause.',
+          elevation: [8, 14, 22, 31, 44, 58, 70, 62, 40, 20],
+          guestbook: [{ author: 'Eksempeldata', date: 'I dag', text: 'Ny rute — gjestebok åpner når turen er registrert.' }],
+          reviews: [
+            { author: 'Eksempeldata', surface: 'Tørt og fint', kidFriendly: true, perceivedDiff: 'Lett', note: 'Rolig sti med fin utsikt.' }
+          ]
+        }
+      ];
+
+      var state = {
+        view: 'utforsk',
+        area: 'Alle',
+        difficulty: 'Alle',
+        acc: 'Alle',
+        maxKm: 5,
+        query: '',
+        selectedId: 'stein-og-skog',
+        mapStyle: 'topo',
+        foundCount: 24,
+        totalHeads: 107,
+        bucketlist: [
+          { id: 'b1', trailId: 'hoyde-utsikt', title: 'Åpen hei og utsyn', meta: '3,4 km · Fjell', done: false },
+          { id: 'b2', trailId: 'svaberg-fjord', title: 'Solnedgang ved svabergene', meta: '1,4 km · Ved sjøen', done: true },
+          { id: 'b3', trailId: null, title: 'Besøke Knaben og gruveområdet', meta: 'Kvinesdal · Regionstur', done: false }
+        ]
+      };
+
+      /* ---------- Shared storage ---------- */
+      function readStored() {
+        try { var raw = localStorage.getItem(STORAGE_KEY); return raw ? JSON.parse(raw) : null; }
+        catch (e) { return null; }
+      }
+
+      function loadShared() {
+        var saved = readStored();
+        if (!saved) return;
+        if (typeof saved.foundCount === 'number') state.foundCount = saved.foundCount;
+        if (typeof saved.totalHeads === 'number') state.totalHeads = saved.totalHeads;
+        if (Array.isArray(saved.bucketlist)) state.bucketlist = saved.bucketlist;
+        if (Array.isArray(saved.trails)) {
+          saved.trails.forEach(function (t) {
+            var local = TRAILS.find(function (x) { return x.id === t.id; });
+            if (local && typeof t.found === 'boolean') local.found = t.found;
+          });
+        }
+      }
+
+      function saveShared() {
+        try {
+          var raw = readStored() || {};
+          raw.foundCount = state.foundCount;
+          raw.totalHeads = state.totalHeads;
+          raw.bucketlist = state.bucketlist;
+          raw.trails = TRAILS.map(function (t) {
+            return {
+              id: t.id, title: t.title, area: t.area, difficulty: t.difficulty, km: t.km,
+              ascent: t.ascent, minutes: t.minutes, accessibility: t.accessibility,
+              headTitle: t.headTitle, artist: t.artist, artVariant: t.artVariant, found: t.found
+            };
+          });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
+        } catch (e) { /* ignore */ }
+      }
+
+      /* ---------- Helpers ---------- */
+      function byId(id) { return document.getElementById(id); }
+      function fmtKm(v) { return v.toFixed(1).replace('.', ',') + ' km'; }
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      function toast(message) {
+        var el = byId('toast');
+        el.textContent = message;
+        el.classList.add('is-visible');
+        clearTimeout(el._t);
+        el._t = setTimeout(function () { el.classList.remove('is-visible'); }, 2400);
+      }
+
+      function consensus(trail) {
+        var list = trail.reviews || [];
+        var total = list.length;
+        if (!total) return { total: 0, dryPct: 100, kidPct: 100, matchDiffPct: 100, summaryLine: 'Ingen tilbakemeldinger registrert ennå.' };
+        var dry = list.filter(function (r) { return r.surface === 'Tørt og fint'; }).length;
+        var kid = list.filter(function (r) { return r.kidFriendly; }).length;
+        var diff = list.filter(function (r) { return r.perceivedDiff === trail.difficulty; }).length;
+        var dryPct = Math.round((dry / total) * 100);
+        var kidPct = Math.round((kid / total) * 100);
+        var matchDiffPct = Math.round((diff / total) * 100);
+        var surfaceVerdict = dryPct >= 65 ? 'tørt og fint underlag' : 'stedvis glatt eller vått føre';
+        var familyVerdict = kidPct >= 75 ? 'bekreftes som barnevennlig' : 'best egnet for litt eldre barn';
+        return {
+          total: total, dryPct: dryPct, kidPct: kidPct, matchDiffPct: matchDiffPct,
+          summaryLine: 'Basert på ' + total + ' tilbakemeldinger: ' + surfaceVerdict + ' (' + dryPct + ' %) og ' + familyVerdict + ' (' + kidPct + ' %).'
+        };
+      }
+
+      function selectedTrail() {
+        return TRAILS.find(function (t) { return t.id === state.selectedId; }) || TRAILS[0];
+      }
+
+      function filteredTrails() {
+        var q = state.query.trim().toLowerCase();
+        return TRAILS.filter(function (t) {
+          var okArea = state.area === 'Alle' || t.area === state.area;
+          var okDiff = state.difficulty === 'Alle' || t.difficulty === state.difficulty;
+          var okAcc = state.acc === 'Alle' || t.accessibility.indexOf(state.acc) !== -1;
+          var okKm = t.km <= state.maxKm;
+          var okQuery = !q || t.title.toLowerCase().indexOf(q) !== -1 || t.headTitle.toLowerCase().indexOf(q) !== -1 || t.area.toLowerCase().indexOf(q) !== -1;
+          return okArea && okDiff && okAcc && okKm && okQuery;
+        });
+      }
+
+      /* ---------- List ---------- */
+      function rowMarkup(t) {
+        var photo = PHOTOS[t.artVariant] || PHOTOS[1];
+        var active = t.id === state.selectedId;
+        return '<li>' +
+          '<button class="route-row" type="button" data-select="' + t.id + '" aria-current="' + String(active) + '">' +
+            '<img src="' + photo + '" alt="" width="62" height="54" loading="lazy">' +
+            '<span class="row-body">' +
+              '<b>' + esc(t.title) + '</b>' +
+              '<span class="tabular">' + fmtKm(t.km) + ' · ' + t.minutes + ' min · ' + esc(t.difficulty) + '</span>' +
+            '</span>' +
+            '<span class="dot" data-found="' + String(Boolean(t.found)) + '" aria-hidden="true"></span>' +
+          '</button>' +
+        '</li>';
+      }
+
+      function renderList() {
+        var list = filteredTrails();
+        var wrap = byId('route-grid');
+        wrap.innerHTML = list.map(rowMarkup).join('');
+        byId('results-count').textContent = list.length + (list.length === 1 ? ' tur' : ' turer');
+        if (!list.some(function (t) { return t.id === state.selectedId; }) && list.length) {
+          selectTrail(list[0].id, false);
+        }
+      }
+
+      /* ---------- Detail card ---------- */
+      function renderDetail() {
+        var t = selectedTrail();
+        var c = consensus(t);
+        var photo = PHOTOS[t.artVariant] || PHOTOS[1];
+
+        byId('detail-title').textContent = t.title;
+        byId('detail-sub').textContent = t.headTitle + ' · ' + t.artist;
+        byId('detail-badge').textContent = t.area;
+        byId('detail-photo').src = photo;
+        byId('detail-photo').alt = 'Jernhode ved ' + t.title;
+        byId('m-km').textContent = fmtKm(t.km);
+        byId('m-ascent').textContent = t.ascent + ' m';
+        byId('m-min').textContent = t.minutes + ' min';
+        byId('elev-length').textContent = fmtKm(t.km);
+        byId('c-dry').textContent = c.dryPct + ' %';
+        byId('c-kid').textContent = c.kidPct + ' %';
+
+        var maxVal = Math.max.apply(null, t.elevation.concat([10]));
+        var coords = t.elevation.map(function (val, idx) {
+          var x = 8 + (idx / (t.elevation.length - 1)) * 224;
+          var y = 50 - (val / maxVal) * 40;
+          return x.toFixed(1) + ',' + y.toFixed(1);
+        });
+        var line = 'M ' + coords.join(' L ');
+        byId('elev-line').setAttribute('d', line);
+        byId('elev-area').setAttribute('d', line + ' L 232,54 L 8,54 Z');
+        byId('elev-svg').setAttribute('aria-label', 'Høydeprofil for ' + t.title);
+      }
+
+      /* ---------- Map ---------- */
+      var map = null;
+      var markers = {};
+
+      function tileUrl() {
+        return 'https://cache.kartverket.no/v1/wmts/1.0.0/' + state.mapStyle + '/default/webmercator/{z}/{y}/{x}.png';
+      }
+
+      function initMap() {
+        if (!window.L) return;
+        map = L.map('map', { zoomControl: false, attributionControl: true }).setView([58.302, 6.652], 13);
+        L.tileLayer(tileUrl(), { maxZoom: 18 }).addTo(map);
+
+        TRAILS.forEach(function (t) {
+          var marker = L.circleMarker([t.lat, t.lng], {
+            radius: 7, color: '#243d31', weight: 2, fillColor: '#a44c2d', fillOpacity: 0.9
+          }).addTo(map);
+          marker.bindTooltip(t.title, { direction: 'top' });
+          marker.on('click', function () { selectTrail(t.id, false); });
+          markers[t.id] = marker;
+        });
+
+        if (window.ResizeObserver) {
+          new ResizeObserver(function () { if (map) map.invalidateSize(); }).observe(byId('map'));
+        }
+      }
+
+      function updateMapSelection() {
+        var t = selectedTrail();
+        if (!map) return;
+        map.panTo([t.lat, t.lng], { animate: true, duration: 0.5 });
+      }
+
+      function setLayer(style) {
+        state.mapStyle = style;
+        byId('layer-topo').setAttribute('aria-pressed', String(style === 'topo'));
+        byId('layer-grey').setAttribute('aria-pressed', String(style === 'topograatone'));
+        if (!map) return;
+        map.eachLayer(function (layer) {
+          if (layer instanceof L.TileLayer) layer.setUrl(tileUrl());
+        });
+      }
+
+      /* ---------- Selection ---------- */
+      function selectTrail(id, focusRow) {
+        state.selectedId = id;
+        document.querySelectorAll('.route-row').forEach(function (row) {
+          row.setAttribute('aria-current', String(row.getAttribute('data-select') === id));
+        });
+        renderDetail();
+        updateMapSelection();
+        if (focusRow) {
+          var row = document.querySelector('.route-row[data-select="' + id + '"]');
+          if (row) row.focus();
+        }
+      }
+
+      /* ---------- Drawer ---------- */
+      var drawer = byId('route-drawer');
+      var lastFocused = null;
+
+      function drawerMarkup(t) {
+        var c = consensus(t);
+        var photo = PHOTOS[t.artVariant] || PHOTOS[1];
+        return '' +
+          '<div class="drawer-photo"><img src="' + photo + '" alt="Jernhode ved ' + esc(t.title) + '" width="900" height="460"></div>' +
+          '<section class="drawer-section"><h3>Historien</h3><p class="drawer-story">' + esc(t.story) + '</p>' +
+            '<p class="sub" style="margin-top:8px;font-size:12.5px;color:var(--muted)"><b>Hint:</b> ' + esc(t.hint) + '</p></section>' +
+          '<section class="drawer-section"><h3>Hva turgåere sier</h3><p class="sub" style="font-size:12.5px;color:var(--muted)">' + esc(c.summaryLine) + '</p>' +
+            '<div class="review-list" style="margin-top:10px">' +
+              t.reviews.map(function (r) {
+                return '<div class="review"><div class="row"><b>' + esc(r.author) + '</b><span>' + esc(r.surface) + ' · ' + esc(r.perceivedDiff) + '</span></div><p>' + esc(r.note) + '</p></div>';
+              }).join('') +
+            '</div></section>' +
+          '<section class="drawer-section"><h3>Gjestebok</h3>' +
+            t.guestbook.map(function (g) { return '<p class="guest-entry"><b>' + esc(g.author) + '</b> · ' + esc(g.date) + '<br>' + esc(g.text) + '</p>'; }).join('') +
+          '</section>';
+      }
+
+      function openDrawer(id) {
+        var t = TRAILS.find(function (x) { return x.id === id; }) || selectedTrail();
+        lastFocused = document.activeElement;
+        byId('drawer-title').textContent = t.title;
+        byId('drawer-sub').textContent = t.headTitle + ' · ' + fmtKm(t.km) + ' · ' + t.minutes + ' min';
+        byId('drawer-body').innerHTML = drawerMarkup(t);
+        drawer.showModal();
+        byId('close-drawer').focus();
+        selectTrail(t.id, false);
+      }
+
+      function closeDrawer() {
+        if (drawer.open) drawer.close();
+        if (lastFocused && lastFocused.focus) lastFocused.focus();
+      }
+
+      /* ---------- Bucketlist ---------- */
+      function renderBucket() {
+        byId('bucket-list').innerHTML = state.bucketlist.map(function (b) {
+          return '<li class="bucket-item" data-done="' + String(b.done) + '">' +
+            '<button class="bucket-check" type="button" aria-pressed="' + String(b.done) + '" data-toggle="' + b.id + '" aria-label="Marker ' + esc(b.title) + ' som fullført">' + (b.done ? '✓' : '') + '</button>' +
+            '<div class="bucket-main"><div class="bucket-title">' + esc(b.title) + '</div><div class="bucket-meta">' + esc(b.meta) + '</div></div>' +
+            '<button class="icon-btn" type="button" data-remove="' + b.id + '" aria-label="Fjern ' + esc(b.title) + '" style="width:30px;height:30px;font-size:12px">✕</button>' +
+          '</li>';
+        }).join('');
+
+        byId('stat-found').textContent = state.foundCount;
+        byId('stat-total').textContent = state.totalHeads;
+        byId('stat-planned').textContent = state.bucketlist.filter(function (b) { return !b.done; }).length;
+
+        byId('collection-grid').innerHTML = TRAILS.map(function (t) {
+          var photo = PHOTOS[t.artVariant] || PHOTOS[1];
+          return '<div class="collection-item" data-found="' + String(Boolean(t.found)) + '">' +
+            '<img src="' + photo + '" alt="' + (t.found ? 'Funnet: ' : 'Mangler: ') + esc(t.title) + '" width="300" height="225" loading="lazy">' +
+            (t.found ? '<span class="check">✓</span>' : '<span class="check missing">?</span>') +
+          '</div>';
+        }).join('');
+      }
+
+      function addToBucket(trail) {
+        if (state.bucketlist.some(function (b) { return b.trailId === trail.id; })) {
+          toast('Allerede i reiselisten');
+          return;
+        }
+        state.bucketlist.unshift({
+          id: 'b_' + Date.now(), trailId: trail.id, title: trail.title,
+          meta: fmtKm(trail.km) + ' · ' + trail.area, done: false
+        });
+        saveShared();
+        renderBucket();
+        toast('Lagt til i reiselisten');
+      }
+
+      /* ---------- Guide ---------- */
+      function guideText(t) {
+        var c = consensus(t);
+        return 'Jernhoder · ' + t.title + '\n' + t.headTitle + ' · ' + t.artist + '\n' +
+          fmtKm(t.km) + ' · ' + t.ascent + ' m stigning · ' + t.minutes + ' min · ' + t.difficulty + '\n' +
+          'Område: ' + t.area + '\n\n' + t.story + '\n\nHint: ' + t.hint + '\n\n' + c.summaryLine + '\n\nKart: Kartverket.';
+      }
+
+      function copyGuide() {
+        var text = guideText(selectedTrail());
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { toast('Guiden er kopiert'); }, function () { legacyCopy(text); });
+        } else { legacyCopy(text); }
+      }
+
+      function legacyCopy(text) {
+        var area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.top = '-1000px';
+        document.body.appendChild(area);
+        area.select();
+        try { document.execCommand('copy'); toast('Guiden er kopiert'); } catch (e) { toast('Kunne ikke kopiere'); }
+        document.body.removeChild(area);
+      }
+
+      /* ---------- Views ---------- */
+      function setOverlay(name) {
+        document.body.setAttribute('data-overlay', name);
+        byId('panel-samling').hidden = name !== 'samling';
+        byId('panel-region').hidden = name !== 'region';
+
+        var background = ['planner', 'detail', 'map'];
+        background.forEach(function (id) {
+          var el = byId(id);
+          if (!el) return;
+          if (name === 'none') el.removeAttribute('inert');
+          else el.setAttribute('inert', '');
+        });
+        document.querySelectorAll('.map-controls, .map-only-toggle').forEach(function (el) {
+          if (name === 'none') el.removeAttribute('inert');
+          else el.setAttribute('inert', '');
+        });
+
+        if (name === 'samling' || name === 'region') {
+          var panel = byId('panel-' + name);
+          var closeBtn = panel.querySelector('.overlay-close');
+          if (closeBtn) setTimeout(function () { closeBtn.focus(); }, 0);
+        }
+      }
+
+      function showView(name) {
+        var wasOverlay = state.view === 'samling' || state.view === 'region';
+        state.view = name;
+        var tabs = { utforsk: 'utforsk', kart: 'kart', samling: 'samling', region: 'region' };
+        document.querySelectorAll('.nav-tab').forEach(function (tab) {
+          var active = tab.dataset.view === tabs[name];
+          tab.setAttribute('aria-selected', String(active));
+          tab.tabIndex = active ? 0 : -1;
+        });
+
+        document.body.setAttribute('data-mode', name === 'kart' ? 'map' : 'plan');
+        setOverlay(name === 'samling' || name === 'region' ? name : 'none');
+
+        if (wasOverlay && (name === 'utforsk' || name === 'kart')) {
+          byId('tab-' + name).focus();
+        }
+
+        try {
+          if (window.history && window.history.replaceState) window.history.replaceState(null, '', '#' + name);
+        } catch (e) { /* file:// */ }
+
+        if (name === 'samling') renderBucket();
+        if (name === 'kart' && map) setTimeout(function () { map.invalidateSize(); }, 60);
+      }
+
+      /* ---------- Events ---------- */
+      document.querySelectorAll('.nav-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () { showView(tab.dataset.view); });
+        tab.addEventListener('keydown', function (e) {
+          var tabs = Array.prototype.slice.call(document.querySelectorAll('.nav-tab'));
+          var i = tabs.indexOf(tab);
+          if (e.key === 'ArrowRight') { e.preventDefault(); var n = tabs[(i + 1) % tabs.length]; n.focus(); n.click(); }
+          if (e.key === 'ArrowLeft') { e.preventDefault(); var p = tabs[(i - 1 + tabs.length) % tabs.length]; p.focus(); p.click(); }
+          if (e.key === 'Home') { e.preventDefault(); tabs[0].focus(); tabs[0].click(); }
+          if (e.key === 'End') { e.preventDefault(); tabs[tabs.length - 1].focus(); tabs[tabs.length - 1].click(); }
+        });
+      });
+
+      byId('show-planner').addEventListener('click', function () { showView('utforsk'); });
+
+      byId('search').addEventListener('input', function (e) {
+        state.query = e.target.value;
+        renderList();
+      });
+
+      function syncChips(containerId, attr, value) {
+        byId(containerId).querySelectorAll('button').forEach(function (b) {
+          b.setAttribute('aria-pressed', String(b.getAttribute(attr) === value));
+        });
+      }
+
+      byId('filter-area').addEventListener('click', function (e) {
+        var b = e.target.closest('button');
+        if (!b) return;
+        state.area = b.dataset.area;
+        syncChips('filter-area', 'data-area', state.area);
+        renderList();
+      });
+
+      byId('filter-diff').addEventListener('click', function (e) {
+        var b = e.target.closest('button');
+        if (!b) return;
+        state.difficulty = b.dataset.diff;
+        syncChips('filter-diff', 'data-diff', state.difficulty);
+        renderList();
+      });
+
+      byId('km-range').addEventListener('input', function (e) {
+        state.maxKm = Number(e.target.value);
+        byId('km-value').textContent = (state.maxKm).toFixed(1).replace('.', ',');
+        renderList();
+      });
+
+      byId('filter-acc').addEventListener('change', function (e) {
+        state.acc = e.target.value;
+        renderList();
+      });
+
+      byId('reset-filters').addEventListener('click', function () {
+        state.area = 'Alle'; state.difficulty = 'Alle'; state.acc = 'Alle'; state.maxKm = 5; state.query = '';
+        byId('search').value = '';
+        byId('filter-acc').value = 'Alle';
+        byId('km-range').value = '5';
+        byId('km-value').textContent = '5,0';
+        syncChips('filter-area', 'data-area', 'Alle');
+        syncChips('filter-diff', 'data-diff', 'Alle');
+        renderList();
+        toast('Filtre nullstilt');
+      });
+
+      byId('route-grid').addEventListener('click', function (e) {
+        var row = e.target.closest('[data-select]');
+        if (row) selectTrail(row.getAttribute('data-select'), false);
+      });
+
+      byId('open-route').addEventListener('click', function () { openDrawer(state.selectedId); });
+      byId('add-route').addEventListener('click', function () { addToBucket(selectedTrail()); });
+
+      byId('layer-topo').addEventListener('click', function () { setLayer('topo'); });
+      byId('layer-grey').addEventListener('click', function () { setLayer('topograatone'); });
+      byId('center-map').addEventListener('click', function () {
+        if (!map) return;
+        map.setView([58.302, 6.652], 13, { animate: true });
+      });
+
+      byId('zoom-in').addEventListener('click', function () { if (map) map.zoomIn(); });
+      byId('zoom-out').addEventListener('click', function () { if (map) map.zoomOut(); });
+
+      byId('close-drawer').addEventListener('click', closeDrawer);
+      drawer.addEventListener('click', function (e) { if (e.target === drawer) closeDrawer(); });
+      drawer.addEventListener('cancel', function (e) { e.preventDefault(); closeDrawer(); });
+
+      byId('drawer-add').addEventListener('click', function () {
+        addToBucket(selectedTrail());
+        byId('drawer-body').innerHTML = drawerMarkup(selectedTrail());
+      });
+      byId('drawer-copy').addEventListener('click', copyGuide);
+      byId('drawer-print').addEventListener('click', function () { window.print(); });
+
+      byId('bucket-list').addEventListener('click', function (e) {
+        var toggle = e.target.closest('[data-toggle]');
+        if (toggle) {
+          var item = state.bucketlist.find(function (b) { return b.id === toggle.dataset.toggle; });
+          if (item) { item.done = !item.done; saveShared(); renderBucket(); }
+          return;
+        }
+        var remove = e.target.closest('[data-remove]');
+        if (remove) {
+          state.bucketlist = state.bucketlist.filter(function (b) { return b.id !== remove.dataset.remove; });
+          saveShared(); renderBucket(); toast('Fjernet fra reiselisten');
+        }
+      });
+
+      byId('add-goal').addEventListener('click', function () {
+        var input = byId('new-goal');
+        var value = input.value.trim();
+        if (!value) { input.focus(); return; }
+        state.bucketlist.unshift({ id: 'b_' + Date.now(), trailId: null, title: value, meta: 'Eget reisemål · Flekkefjord', done: false });
+        input.value = '';
+        saveShared();
+        renderBucket();
+        toast('Mål lagt til');
+      });
+
+      byId('new-goal').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); byId('add-goal').click(); }
+      });
+
+      byId('copy-bucket').addEventListener('click', function () {
+        var lines = state.bucketlist.map(function (b) { return (b.done ? '[x] ' : '[ ] ') + b.title + ' (' + b.meta + ')'; }).join('\n');
+        legacyCopy('Min reiseliste · Jernhoder Flekkefjord\n\n' + lines);
+      });
+
+      document.querySelectorAll('[data-close-overlay]').forEach(function (btn) {
+        btn.addEventListener('click', function () { showView('utforsk'); });
+      });
+
+      document.addEventListener('keydown', function (e) {
+        var overlayOpen = state.view === 'samling' || state.view === 'region';
+        if (overlayOpen && e.key === 'Tab') {
+          var panel = document.querySelector('.overlay:not([hidden]) .overlay-panel');
+          if (panel) {
+            var focusables = panel.querySelectorAll('a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])');
+            if (focusables.length) {
+              var first = focusables[0];
+              var last = focusables[focusables.length - 1];
+              if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+              else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+            }
+          }
+        }
+        if (e.key === 'Escape' && overlayOpen) showView('utforsk');
+      });
+
+      /* ---------- Boot ---------- */
+      loadShared();
+      renderList();
+      renderDetail();
+      renderBucket();
+      if (window.L) {
+        initMap();
+        setTimeout(function () { if (map) map.invalidateSize(); }, 80);
+      } else {
+        byId('map').innerHTML = '<p style="padding:18px;color:#55605a;font-size:13px">Kartet kunne ikke lastes. Åpne siden via en lokal webserver.</p>';
+      }
+
+      var initial = (window.location.hash || '').replace('#', '');
+      showView(['utforsk', 'kart', 'samling', 'region'].indexOf(initial) !== -1 ? initial : 'utforsk');
+
+      if (window.addEventListener) {
+        window.addEventListener('hashchange', function () {
+          var next = (window.location.hash || '').replace('#', '');
+          if (next && next !== state.view) showView(next);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

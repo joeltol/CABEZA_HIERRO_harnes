@@ -1,0 +1,557 @@
+﻿<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16261f">
+  <title>Jernhoder Â· LÃ¥st skjerm (design)</title>
+  <meta name="description" content="Designforslag: Jernhoder pÃ¥ lÃ¥st skjerm med push-varsel og Live Activity-widget, inspirert av Now Playing pÃ¥ iOS.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap">
+  <style>
+    :root {
+      color-scheme: dark;
+      --paper: #f5f3ed;
+      --paper-2: #eae7de;
+      --forest: #243d31;
+      --forest-deep: #16261f;
+      --accent: #a44c2d;
+      --accent-soft: #f0dfd5;
+      --ink: #202c28;
+      --muted: #58625c;
+      --focus: #9cc3ff;
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      --ease-ios: cubic-bezier(0.25, 1, 0.35, 1);
+      --ease-spring: cubic-bezier(0.22, 1.35, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(900px 600px at 18% -10%, #2c4a3b 0%, rgba(44, 74, 59, 0) 60%),
+        radial-gradient(1000px 700px at 92% 110%, #3a2b22 0%, rgba(58, 43, 34, 0) 55%),
+        linear-gradient(160deg, #1b2f26 0%, #142019 60%, #101a15 100%);
+      color: var(--paper);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 26px 18px 54px;
+    }
+
+    h1, h2, p { margin: 0; }
+
+    .visually-hidden {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+
+    :where(button, a):focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
+      border-radius: 12px;
+    }
+
+    /* ---------- Presentation header ---------- */
+    .show-head {
+      width: min(980px, 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .show-brand { display: flex; align-items: center; gap: 11px; font-weight: 800; letter-spacing: -0.02em; }
+    .show-mark {
+      width: 32px; height: 32px; border-radius: 10px;
+      background: var(--paper); color: var(--forest);
+      display: grid; place-items: center; font-size: 11px; font-weight: 900;
+    }
+    .show-brand small { display: block; font-weight: 500; font-size: 11.5px; color: rgba(245, 243, 237, 0.62); letter-spacing: 0.02em; }
+    .show-note {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+      color: #f5b99e; border: 1px solid rgba(245, 185, 158, 0.35);
+      background: rgba(164, 76, 45, 0.16); padding: 5px 10px; border-radius: 999px;
+    }
+
+    .state-bar {
+      display: flex; align-items: center; gap: 4px; padding: 4px;
+      background: rgba(245, 243, 237, 0.08);
+      border: 1px solid rgba(245, 243, 237, 0.14);
+      border-radius: 999px;
+      margin-bottom: 26px;
+    }
+    .state-btn {
+      appearance: none; border: 0; background: transparent; color: rgba(245, 243, 237, 0.72);
+      font: inherit; font-size: 12.5px; font-weight: 650; padding: 8px 14px; border-radius: 999px;
+      cursor: pointer; min-height: 36px; white-space: nowrap;
+      transition: background-color 180ms var(--ease-ios), color 180ms var(--ease-ios), transform 120ms var(--ease-spring);
+    }
+    .state-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.07); }
+    .state-btn:active { transform: scale(0.97); }
+    .state-btn[aria-pressed="true"] { background: var(--paper); color: var(--forest); }
+
+    /* ---------- Phone ---------- */
+    .phone-stage { display: grid; place-items: center; }
+
+    .phone {
+      position: relative;
+      width: 393px;
+      height: 852px;
+      border-radius: 58px;
+      padding: 12px;
+      background: linear-gradient(150deg, #3a3a40 0%, #1d1d21 38%, #2c2c31 70%, #19191c 100%);
+      box-shadow:
+        0 60px 120px rgba(0, 0, 0, 0.55),
+        0 0 0 1px rgba(255, 255, 255, 0.08),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    }
+    .phone::before,
+    .phone::after {
+      content: '';
+      position: absolute;
+      right: -2px;
+      width: 2px;
+      border-radius: 0 2px 2px 0;
+      background: linear-gradient(180deg, #4a4a50, #26262a);
+    }
+    .phone::before { top: 168px; height: 62px; }
+    .phone::after { top: 246px; height: 96px; }
+
+    .screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 47px;
+      overflow: hidden;
+      background: #0d1512;
+      isolation: isolate;
+    }
+
+    .wallpaper {
+      position: absolute;
+      inset: 0;
+      background-image: url('../assets/22.webp');
+      background-size: cover;
+      background-position: 52% 42%;
+      transform: scale(1.04);
+      filter: saturate(0.85) contrast(1.02);
+    }
+    .wallpaper::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(180deg, rgba(13, 21, 18, 0.42) 0%, rgba(13, 21, 18, 0.05) 26%, rgba(13, 21, 18, 0.12) 52%, rgba(13, 21, 18, 0.78) 100%),
+        radial-gradient(70% 40% at 50% 100%, rgba(36, 61, 49, 0.55) 0%, rgba(36, 61, 49, 0) 70%);
+    }
+
+    .screen-content {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      padding: 14px 20px 26px;
+      display: flex;
+      flex-direction: column;
+      color: #fff;
+    }
+
+    /* Status bar + island */
+    .statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 12px 0;
+      font-size: 13.5px;
+      font-weight: 650;
+      letter-spacing: 0.01em;
+    }
+    .status-icons { display: flex; align-items: center; gap: 5px; opacity: 0.95; }
+    .dynamic-island {
+      position: absolute;
+      top: 11px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 118px;
+      height: 34px;
+      border-radius: 999px;
+      background: #000;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 12px;
+    }
+    .island-dot { width: 9px; height: 9px; border-radius: 50%; background: #0f2a1f; box-shadow: inset 0 0 0 1px rgba(120, 255, 200, 0.35); }
+
+    /* Lock content */
+    .lock-meta { margin-top: 46px; text-align: center; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.25); }
+    .lock-date { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; color: rgba(255, 255, 255, 0.86); }
+    .lock-time { font-size: 82px; font-weight: 300; letter-spacing: -0.045em; line-height: 1; margin-top: 2px; }
+
+    .notif-area { margin-top: 24px; display: grid; gap: 8px; }
+
+    .notif-stack { position: relative; }
+    .notif-stack::before {
+      content: '';
+      position: absolute;
+      left: 12px; right: 12px; bottom: -7px; height: 26px;
+      border-radius: 18px;
+      background: rgba(245, 243, 237, 0.42);
+      -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+      transform: scale(0.97);
+      transition: opacity 260ms var(--ease-ios);
+    }
+    .phone[data-state="idle"] .notif-stack { display: none; }
+
+    .notif {
+      position: relative;
+      display: flex;
+      gap: 11px;
+      padding: 12px 13px;
+      border-radius: 19px;
+      background: rgba(250, 249, 244, 0.9);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
+      color: var(--ink);
+      transition: transform 420ms var(--ease-spring), box-shadow 300ms var(--ease-ios);
+    }
+    .phone[data-state="unlocked"] .notif {
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.26), 0 0 0 1px rgba(36, 61, 49, 0.14);
+    }
+
+    .notif-icon {
+      width: 36px; height: 36px; border-radius: 10px; flex: none;
+      background: var(--forest);
+      color: #f7f5ee; display: grid; place-items: center;
+      font-size: 11px; font-weight: 900; letter-spacing: -0.02em;
+      transition: background 300ms var(--ease-ios);
+    }
+    .phone[data-state="unlocked"] .notif-icon { background: var(--accent); }
+
+    .notif-body { flex: 1; min-width: 0; display: grid; gap: 2px; }
+    .notif-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .notif-app { font-size: 9px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+    .notif-time { font-size: 10px; color: var(--muted); }
+    .notif-title { font-size: 12.5px; font-weight: 800; letter-spacing: -0.01em; }
+    .notif-text { font-size: 11px; line-height: 1.35; color: var(--muted); }
+    .notif-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 3px; }
+    .notif-badge {
+      font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 999px;
+      background: var(--accent-soft); color: #7b331c; font-variant-numeric: tabular-nums;
+    }
+    .phone[data-state="unlocked"] .notif-badge { background: rgba(36, 61, 49, 0.12); color: var(--forest); }
+    .notif-action { font-size: 10.5px; font-weight: 800; color: var(--forest); }
+
+    /* Live Activity widget (Now Playing-style) */
+    .widget {
+      margin-top: auto;
+      border-radius: 24px;
+      padding: 13px;
+      background: rgba(250, 249, 244, 0.82);
+      -webkit-backdrop-filter: blur(26px) saturate(175%);
+      backdrop-filter: blur(26px) saturate(175%);
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.26);
+      color: var(--ink);
+    }
+    .widget-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+    .widget-live {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 8.5px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent);
+    }
+    .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgba(164, 76, 45, 0.18); }
+    .phone[data-state="unlocked"] .widget-live { color: var(--forest); }
+    .phone[data-state="unlocked"] .live-dot { background: var(--forest); box-shadow: 0 0 0 3px rgba(36, 61, 49, 0.16); }
+    .widget-time { font-size: 9.5px; color: var(--muted); font-weight: 600; }
+
+    .widget-main { display: flex; align-items: center; gap: 11px; }
+    .widget-cover {
+      width: 52px; height: 52px; border-radius: 13px; overflow: hidden; flex: none;
+      background: #dfe3da;
+      box-shadow: 0 4px 12px rgba(20, 33, 27, 0.22);
+    }
+    .widget-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .widget-text { flex: 1; min-width: 0; }
+    .widget-kicker { font-size: 8.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+    .widget-title { font-size: 14px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .widget-sub { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .widget-distance {
+      width: 46px; height: 46px; flex: none; border-radius: 50%;
+      display: grid; place-items: center;
+      background: conic-gradient(var(--accent) 0deg var(--ring-angle, 220deg), rgba(164, 76, 45, 0.14) var(--ring-angle, 220deg) 360deg);
+      position: relative;
+    }
+    .widget-distance::after {
+      content: '';
+      position: absolute; inset: 4px; border-radius: 50%; background: #fbfaf6;
+    }
+    .widget-distance b {
+      position: relative; z-index: 1; font-size: 11px; font-weight: 900; letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums; color: var(--accent);
+    }
+    .phone[data-state="unlocked"] .widget-distance {
+      background: conic-gradient(var(--forest) 0deg 340deg, rgba(36, 61, 49, 0.12) 340deg 360deg);
+    }
+    .phone[data-state="unlocked"] .widget-distance b { color: var(--forest); }
+    .phone[data-state="idle"] .widget-distance {
+      background: conic-gradient(rgba(88, 98, 92, 0.25) 0deg 360deg);
+    }
+    .phone[data-state="idle"] .widget-distance b { color: var(--muted); font-size: 13px; }
+
+    .widget-track { height: 3px; border-radius: 999px; background: rgba(32, 44, 40, 0.1); margin-top: 11px; overflow: hidden; }
+    .widget-fill {
+      height: 100%; width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 520ms var(--ease-ios), background 300ms var(--ease-ios);
+    }
+    .phone[data-state="unlocked"] .widget-fill { background: var(--forest); }
+    .phone[data-state="idle"] .widget-fill { background: rgba(88, 98, 92, 0.4); }
+
+    /* Bottom utilities */
+    .lock-bottom {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 26px; margin-top: 16px;
+    }
+    .lock-circle {
+      width: 46px; height: 46px; border-radius: 50%;
+      background: rgba(20, 33, 27, 0.42);
+      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      display: grid; place-items: center; color: #fff;
+    }
+    .home-indicator {
+      width: 132px; height: 5px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.82);
+      margin: 14px auto 0;
+    }
+
+    /* ---------- Caption ---------- */
+    .caption {
+      width: min(680px, 100%);
+      margin-top: 26px;
+      text-align: center;
+      color: rgba(245, 243, 237, 0.68);
+      font-size: 12.5px;
+      line-height: 1.6;
+    }
+    .caption b { color: rgba(245, 243, 237, 0.92); font-weight: 700; }
+    .caption a { color: #f5b99e; text-decoration: none; border-bottom: 1px solid rgba(245, 185, 158, 0.4); }
+
+    @media (max-width: 520px) {
+      body { padding: 18px 10px 40px; }
+      .phone { width: min(393px, 94vw); height: auto; aspect-ratio: 393 / 852; border-radius: 46px; padding: 9px; }
+      .screen { border-radius: 38px; }
+      .lock-time { font-size: 62px; }
+      .lock-meta { margin-top: 34px; }
+      .widget { padding: 11px; }
+      .state-btn { font-size: 11.5px; padding: 7px 10px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="show-head">
+    <div class="show-brand">
+      <span class="show-mark" aria-hidden="true">JH</span>
+      <span>Jernhoder <small>LÃ¥st skjerm Â· designforslag</small></span>
+    </div>
+    <span class="show-note">Kun design Â· ikke koblet til appen</span>
+  </header>
+
+  <div class="state-bar" role="group" aria-label="ForhÃ¥ndsvis tilstand">
+    <button class="state-btn" type="button" data-state-btn="near" aria-pressed="true">NÃ¦r hodet Â· 28 m</button>
+    <button class="state-btn" type="button" data-state-btn="unlocked" aria-pressed="false">PÃ¥ stedet Â· 3 m</button>
+    <button class="state-btn" type="button" data-state-btn="idle" aria-pressed="false">Rolig</button>
+  </div>
+
+  <div class="phone-stage">
+    <article class="phone" id="phone" data-state="near" aria-label="iPhone lÃ¥st skjerm med Jernhoder-varsel og Live Activity-widget">
+      <div class="screen">
+        <div class="wallpaper" aria-hidden="true"></div>
+
+        <div class="screen-content">
+          <div class="statusbar" aria-hidden="true">
+            <span class="tabular">9:41</span>
+            <span class="status-icons">
+              <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1" opacity="0.4"/></svg>
+              <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor"><path d="M8 10.2 6.1 8.3a2.7 2.7 0 0 1 3.8 0L8 10.2Zm0-3.2a5.4 5.4 0 0 0-3.8 1.6L2.8 7.2a7.4 7.4 0 0 1 10.4 0l-1.4 1.4A5.4 5.4 0 0 0 8 7Zm0-3.2a8.6 8.6 0 0 0-6.1 2.5L.5 4.9a10.6 10.6 0 0 1 15 0l-1.4 1.4A8.6 8.6 0 0 0 8 3.8Z"/></svg>
+              <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x="0.5" y="0.5" width="21" height="11" rx="3.5" stroke="currentColor" opacity="0.5"/><rect x="2" y="2" width="17" height="8" rx="2" fill="currentColor"/><path d="M23 4v4a2.2 2.2 0 0 0 0-4Z" fill="currentColor" opacity="0.55"/></svg>
+            </span>
+          </div>
+
+          <div class="dynamic-island" aria-hidden="true"><span class="island-dot"></span></div>
+
+          <div class="lock-meta">
+            <p class="lock-date">fredag 4. desember</p>
+            <p class="lock-time tabular">9:41</p>
+          </div>
+
+          <div class="notif-area" aria-live="polite">
+            <div class="notif-stack">
+              <div class="notif" role="status">
+                <div class="notif-icon" aria-hidden="true">JH</div>
+                <div class="notif-body">
+                  <div class="notif-top">
+                    <span class="notif-app">Jernhoder Â· Flekkefjord</span>
+                    <span class="notif-time">nÃ¥</span>
+                  </div>
+                  <b class="notif-title" id="notif-title">Jernhode i nÃ¦rheten</b>
+                  <p class="notif-text" id="notif-text">Du er 28 m fra Â«Et ansikt i fjelletÂ». GÃ¥ nÃ¦rmere for Ã¥ lÃ¥se opp.</p>
+                  <div class="notif-foot">
+                    <span class="notif-badge" id="notif-badge">28 m</span>
+                    <span class="notif-action" id="notif-action">Se rute â†’</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="widget" aria-label="Jernhoder Live Activity">
+            <div class="widget-top">
+              <span class="widget-live"><span class="live-dot" aria-hidden="true"></span><span id="widget-live-label">Live activity</span></span>
+              <span class="widget-time" id="widget-time">3 min igjen</span>
+            </div>
+            <div class="widget-main">
+              <div class="widget-cover"><img id="widget-cover" src="../assets/14.webp" alt="Jernhode mellom stein og mose" width="104" height="104"></div>
+              <div class="widget-text">
+                <div class="widget-kicker" id="widget-kicker">NÃ¦rmeste hode</div>
+                <div class="widget-title" id="widget-title">Et ansikt i fjellet</div>
+                <div class="widget-sub" id="widget-sub">Blant stein og skog Â· Christian Sunde</div>
+              </div>
+              <div class="widget-distance" id="widget-distance" role="img" aria-label="28 meter unna">
+                <b id="widget-distance-value">28</b>
+              </div>
+            </div>
+            <div class="widget-track" aria-hidden="true"><div class="widget-fill" id="widget-fill" style="width:44%"></div></div>
+          </div>
+
+          <div class="lock-bottom" aria-hidden="true">
+            <span class="lock-circle">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/><path d="m18 6-1.5 1.5M6 18l-1.5 1.5M6 6l1.5 1.5M18 18l1.5 1.5"/><circle cx="12" cy="12" r="3.2"/></svg>
+            </span>
+            <span class="lock-circle">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a1.6 1.6 0 0 0-1.6 1.6v8.8A1.6 1.6 0 0 0 4 19h16a1.6 1.6 0 0 0 1.6-1.6V8.6A1.6 1.6 0 0 0 20 7h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3.4"/></svg>
+            </span>
+          </div>
+          <div class="home-indicator" aria-hidden="true"></div>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <p class="caption">
+    <b>Designforslag.</b> LÃ¥st skjerm med push-varsel ved 30 m og en <b>Live Activity</b>-widget inspirert av Now Playing:
+    avstand, nÃ¦rmeste hode og Â«3 min igjenÂ». Varsel og widget bytter til grÃ¸nt nÃ¥r du er innenfor 5 m.
+    Prototypen er statisk â€” ingen kobling til <a href="../app.html">app.html</a>.
+  </p>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STATES = {
+        near: {
+          title: 'Jernhode i nÃ¦rheten',
+          text: 'Du er 28 m fra Â«Et ansikt i fjelletÂ». GÃ¥ nÃ¦rmere for Ã¥ lÃ¥se opp.',
+          badge: '28 m',
+          action: 'Se rute â†’',
+          live: 'Live activity',
+          kicker: 'NÃ¦rmeste hode',
+          widgetTitle: 'Et ansikt i fjellet',
+          widgetSub: 'Blant stein og skog Â· Christian Sunde',
+          distanceLabel: '28 meter unna',
+          distanceValue: '28',
+          time: '3 min igjen',
+          fill: '44%'
+        },
+        unlocked: {
+          title: 'Registrering lÃ¥st opp',
+          text: 'Du er 3 m fra hodet. Du kan registrere funnet nÃ¥.',
+          badge: '3 m',
+          action: 'Registrer funn â†’',
+          live: 'Klar til funn',
+          kicker: 'Du er fremme',
+          widgetTitle: 'Et ansikt i fjellet',
+          widgetSub: 'Blant stein og skog Â· 3 m unna',
+          distanceLabel: '3 meter unna',
+          distanceValue: '3',
+          time: 'NÃ¥',
+          fill: '92%'
+        },
+        idle: {
+          title: 'Ingen hoder i nÃ¦rheten',
+          text: 'Du er utenfor varselsonen. 107 jernhoder venter i Flekkefjord.',
+          badge: 'â€”',
+          action: 'Utforsk â†’',
+          live: 'Rolig modus',
+          kicker: 'Flekkefjord',
+          widgetTitle: '107 jernhoder',
+          widgetSub: 'Ã…pne kartet for Ã¥ finne de neste',
+          distanceLabel: 'Ingen i nÃ¦rheten',
+          distanceValue: 'â€”',
+          time: 'Hele Ã¥ret',
+          fill: '8%'
+        }
+      };
+
+      var phone = document.getElementById('phone');
+      var els = {
+        title: document.getElementById('notif-title'),
+        text: document.getElementById('notif-text'),
+        badge: document.getElementById('notif-badge'),
+        action: document.getElementById('notif-action'),
+        live: document.getElementById('widget-live-label'),
+        kicker: document.getElementById('widget-kicker'),
+        widgetTitle: document.getElementById('widget-title'),
+        widgetSub: document.getElementById('widget-sub'),
+        distance: document.getElementById('widget-distance'),
+        distanceValue: document.getElementById('widget-distance-value'),
+        time: document.getElementById('widget-time'),
+        fill: document.getElementById('widget-fill')
+      };
+
+      function render(stateName) {
+        var data = STATES[stateName];
+        if (!data) return;
+        phone.setAttribute('data-state', stateName);
+        Object.keys(els).forEach(function (key) {
+          if (!els[key]) return;
+          if (key === 'fill') { els.fill.style.width = data.fill; return; }
+          if (key === 'distance') {
+            els.distance.setAttribute('aria-label', data.distanceLabel);
+            return;
+          }
+          els[key].textContent = data[key];
+        });
+
+        document.querySelectorAll('[data-state-btn]').forEach(function (btn) {
+          btn.setAttribute('aria-pressed', String(btn.getAttribute('data-state-btn') === stateName));
+        });
+      }
+
+      document.querySelectorAll('[data-state-btn]').forEach(function (btn) {
+        btn.addEventListener('click', function () { render(btn.getAttribute('data-state-btn')); });
+      });
+
+      render('near');
+    })();
+  </script>
+</body>
+</html>

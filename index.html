@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f3ed">
+  <title>Jernhoder | Presentasjon og UI-kart</title>
+  <link rel="stylesheet" href="./vendor/fonts.css">
+  <link rel="stylesheet" href="./vendor/leaflet.css">
+  <link rel="stylesheet" href="./base.css">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./vendor/leaflet.js"></script>
+  <script defer src="./vendor/lucide.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Hopp til innhold</a>
+  <header class="site-header">
+    <a href="#presentasjon" class="wordmark">Jernhoder<span>FLEKKEFJORD</span></a>
+    <nav aria-label="Hovedmeny">
+      <a href="#presentasjon" data-tab="presentasjon">Presentasjon</a>
+      <a href="#ui" data-tab="ui">UI-kart <span class="nav-count">13</span></a>
+      <a href="#kart" data-tab="kart">Turkart</a>
+      <a href="#sponsor" data-tab="sponsor">Støttespillere</a>
+    </nav>
+    <span class="edition">KONSEPT / 02</span>
+  </header>
+  <main id="main" tabindex="-1">
+    <section id="presentasjon" class="page">
+      <div class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">KUNST · NATUR · LOKALE HISTORIER</p>
+          <h1>Små ansikter.<br>Store oppdagelser.</h1>
+          <p class="lede">Jernhoder samler kunst, turglede og tilhørighet i én digital opplevelse. Finn frem, bli kjent med historiene og ta vare på minnene fra turen.</p>
+          <div class="hero-actions"><a class="button primary" href="#ui">Se UI-kartet <span aria-hidden="true">↗</span></a><a class="text-link" href="#kart">Utforsk turkartet →</a></div>
+          <div class="hero-bottom"><div><strong>107</strong><span>jernhoder i Flekkefjord</span></div><div><strong>13</strong><span>skjermer i konseptet</span></div></div>
+        </div>
+        <figure class="hero-photo"><img src="./assets/22.webp" alt="Et jernhode med rustpatina festet i en lavkledd bergvegg" width="920" height="920" fetchpriority="high"><figcaption>Jernhoder · Kunstverk av Christian Sunde</figcaption></figure>
+      </div>
+      <div class="presentation-text">
+        <div><p class="eyebrow">PROSJEKTET</p><h2>Et kunstverk du<br>opplever til fots.</h2></div>
+        <div class="prose">
+          <p>Christian Sundes 107 jernhoder er plassert rundt om i Flekkefjord, ett for hvert barn født i kommunen i 2020. Kunstverket inviterer oss til å oppdage omgivelsene på nytt, fra byrom og gamle ferdselsveier til fjord og fjell. <a class="citation" href="https://www.flekkefjord.kommune.no/tjenester/kultur-idrett-og-fritid/kultur/offentlig-kunst/jernhodene/" target="_blank" rel="noopener noreferrer">Flekkefjord kommune ↗</a></p>
+          <p>Vi foreslår en mobiltilpasset løsning på DQRSocial som kombinerer kunstformidling med et oversiktlig turkart. Besøkende skal kunne finne turer som passer deres forutsetninger, se høydeforskjeller og registrere hodene de finner. Familier, skoleklasser og lag inviteres til felles oppdagelser, uten individuelle resultatlister.</p>
+          <p><strong>Jernhoder er hovedidentiteten.</strong> Hodejakt blir en egen modul inne i løsningen, med innganger til Knaben i Kvinesdal og Åseral. Slik kan opplevelsen utvides uten at Flekkefjords jernhoder mister sin tydelige plass.</p>
+          <p>Søk, filtrering, kartvisning og turdetaljer henter funksjonell inspirasjon fra AllTrails. Uttrykket og innholdet utvikles for Jernhoder, med kunsten og de lokale historiene i sentrum. <a class="citation" href="https://support.alltrails.com/hc/en-us/articles/360035317691-How-to-search-for-trails" target="_blank" rel="noopener noreferrer">AllTrails: søk og turdetaljer ↗</a></p>
+        </div>
+      </div>
+      <div class="photo-strip">
+        <figure><img src="./assets/14.webp" alt="Et rustfarget jernhode mellom store steiner" width="920" height="920" loading="lazy"><figcaption>Se nærmere.</figcaption></figure>
+        <figure><img src="./assets/16.webp" alt="Et skulpturhode på en metallstang med fjorden i bakgrunnen" width="920" height="920" loading="lazy"><figcaption>Ta en annen vei.</figcaption></figure>
+        <figure><img src="./assets/21.webp" alt="Et lite mørkt hode i en stein ved vannet" width="920" height="920" loading="lazy"><figcaption>Finn din historie.</figcaption></figure>
+      </div>
+      <div class="support-line"><span>Med støtte fra</span><a href="#sponsor"><img src="./assets/flekkefjord-sparebank.svg" alt="Flekkefjord Sparebank" width="160" height="48"></a><a class="text-link" href="#sponsor">Vår støttespiller →</a></div>
+    </section>
+
+    <section id="ui" class="page" hidden>
+      <div class="section-heading"><div><p class="eyebrow">SKJERMOVERSIKT / NORSK BOKMÅL</p><h1>Fra nysgjerrighet til funn.</h1></div><p>13 mobilskisser med fotografier, topografisk kart og diskret sponsorprofil. Åpne en skjerm for å se detaljene.</p></div>
+      <div class="journey" aria-label="Hovedflyt i løsningen"><span>01 Velkommen</span><b>→</b><span>02 Utforsk</span><b>→</b><span>03–06 Velg og planlegg</span><b>→</b><span>07–09 Gå og finn</span><b>→</b><span>10–11 Samle og opplev sammen</span></div>
+      <div class="branch-note">Fra Utforsk: 12 Hodejakt i regionen · Fra Mer: 13 Støttespillere</div>
+      <p class="prototype-note">Visuelle UI-skisser, ikke en ferdig turapp. Funn, avstander, tider og høydeprofiler er eksempeldata. Bildene er ikke koblet til bekreftede posisjoner eller skulpturnumre.</p>
+      <div id="boards"></div>
+    </section>
+
+    <section id="kart" class="page" hidden>
+      <div class="section-heading"><div><p class="eyebrow">FLEKKEFJORD / TOPOGRAFISK KART</p><h1>Les terrenget før turen.</h1></div><p>Zoom inn for å se høydekurver, stier og høydepunkter. Kartet er ekte; skulpturpunkter og verifiserte turruter er ennå ikke lagt inn.</p></div>
+      <div class="map-layout">
+        <div class="map-area">
+          <div class="map-tools" role="group" aria-label="Kartlag"><button id="color-map" class="selected" aria-pressed="true">Topografisk</button><button id="gray-map" aria-pressed="false">Gråtone</button><button id="reset-map">Til Flekkefjord ↗</button></div>
+          <div id="live-map" aria-label="Interaktivt topografisk kart over Flekkefjord"></div>
+          <p id="map-status" role="status">Laster kart fra Kartverket …</p>
+          <div class="map-fallback" hidden><img src="./assets/topokart-flekkefjord.webp" alt="Topografisk kart over Flekkefjord med høydekurver"><p>Interaktivt kart kunne ikke lastes. Her vises et lokalt kartutsnitt fra © Kartverket.</p></div>
+        </div>
+        <aside class="map-aside">
+          <p class="eyebrow">ET KART FOR TURGÅERE</p><h2>Høydekurvene viser formen på landskapet.</h2>
+          <p>Tette kurver betyr brattere terreng. Høydepunkter viser høyde over havet; tall i sjøen kan være dybder.</p>
+          <div class="map-key"><span class="line contour"></span>Høydekurver i kartgrunnlaget</div><div class="map-key"><span class="line trail"></span>Stier og veier i kartgrunnlaget</div>
+          <p class="small">Planlagt i turappen: kvalitetssikrede ruter, samlet stigning og fall, tilgjengelighet og oppdatert informasjon om underlag.</p>
+          <div class="map-caution"><strong>Før du går</strong><p>Kartvisningen er ikke en anbefalt tur. Avklar adkomst, vær, føre og lokale begrensninger. Ikke gå inn på jernbaneområder eller ut i farlig terreng for å finne et hode.</p></div>
+          <a class="text-link" href="https://www.kartverket.no/til-lands/kart/bygge-inn-kart-pa-nett" target="_blank" rel="noopener noreferrer">Kartgrunnlag: Kartverket ↗</a>
+        </aside>
+      </div>
+    </section>
+
+    <section id="sponsor" class="page" hidden>
+      <div class="sponsor-layout">
+        <figure><img src="./assets/16.webp" alt="Skulpturhode ved fjorden, omgitt av sjø og fjell" width="920" height="920"><figcaption>Kunst og naturopplevelser i nærmiljøet.</figcaption></figure>
+        <div class="sponsor-copy"><p class="eyebrow">VÅR STØTTESPILLER</p><h1>Sammen om<br>lokale opplevelser.</h1>
+          <p>Jernhoder skal gjøre det enklere å oppdage kunsten og naturen rundt oss. Med støtte fra Flekkefjord Sparebank kan vi arbeide for en mer tilgjengelig og engasjerende opplevelse for både innbyggere og besøkende.</p>
+          <div class="sponsor-brand"><img src="./assets/flekkefjord-sparebank.svg" alt="Flekkefjord Sparebank" width="200" height="60"><span>Støttespiller for Jernhoder</span></div>
+          <p>Takk for at dere bidrar til lokal kultur, turglede og fellesskap. Støtten er med på å gi flere en grunn til å oppdage nærmiljøet.</p>
+          <a class="text-link" href="https://www.flekkefjordsparebank.no" target="_blank" rel="noopener noreferrer">Besøk Flekkefjord Sparebank ↗</a>
+          <a class="text-link back-link" href="#ui">← Tilbake til UI-kartet</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer"><span>Jernhoder · Christian Sunde · Konsept på DQRSocial</span><button id="sources-open" class="text-button">Om skissene og kildene ↗</button><span>Oktober 2026</span></footer>
+  <dialog id="screen-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-toolbar"><span id="dialog-title"></span><button id="dialog-close" aria-label="Lukk skjermvisning">Lukk ×</button></div>
+    <div id="dialog-content"></div>
+    <div class="dialog-bottom"><button id="prev-screen">← Forrige</button><span id="screen-counter"></span><button id="next-screen">Neste →</button></div>
+  </dialog>
+  <dialog id="sources-dialog" aria-labelledby="sources-title">
+    <div class="dialog-toolbar"><h2 id="sources-title">Om skissene og kildene</h2><button id="sources-close" aria-label="Lukk kildeinformasjon">Lukk ×</button></div>
+    <div class="sources-body">
+      <p>Dette er en norsk konseptpresentasjon med 13 UI-skisser. Fotografiene og prosjektgrunnlaget er levert av oppdragsgiver. Filnavnene på bildene er ikke behandlet som skulpturnumre. Flekkefjord Sparebank er oppført som støttespiller etter oppdragsgivers opplysning; bankens originale logo er hentet fra bankens nettside.</p>
+      <p>Turdata og fremdrift i skissene er illustrative. Pålogging, QR-skanning, GPS, offlinekart, deling og DQRSocial-integrasjon er planlagte funksjoner, ikke koblet til tjenester i denne presentasjonen. Kartfanen har fungerende zoom og lagvalg. Nøyaktige skulpturpunkter og turspor må leveres og kontrolleres før lansering.</p>
+      <ul>
+        <li>Historien om de 107 jernhodene: <a href="https://www.flekkefjord.kommune.no/tjenester/kultur-idrett-og-fritid/kultur/offentlig-kunst/jernhodene/" target="_blank" rel="noopener noreferrer">Flekkefjord kommune</a>.</li>
+        <li>Hodeprosjektet og #finnhodet: <a href="https://christiansunde.no/finnhodet" target="_blank" rel="noopener noreferrer">Christian Sunde</a>.</li>
+        <li>Hodejakt på Knaben: <a href="https://knaben.no/sommer-host-pa-knaben/" target="_blank" rel="noopener noreferrer">Visit Knaben</a>.</li>
+        <li>Hodeprosjektet i Åseral: <a href="https://www.eikerapenkulturgard.no/christian-sunde-til-eikerapen" target="_blank" rel="noopener noreferrer">Eikerapen Kulturgard</a>.</li>
+        <li>Funksjonell inspirasjon: <a href="https://support.alltrails.com/hc/en-us/articles/360035317691-How-to-search-for-trails" target="_blank" rel="noopener noreferrer">AllTrails: søk og turdetaljer</a> og <a href="https://support.alltrails.com/hc/en-us/articles/37228180990228-AllTrails-map-types-overlays-and-extras" target="_blank" rel="noopener noreferrer">kartlag og høydekurver</a>.</li>
+        <li>Topografisk kart, WMTS og WMS: <a href="https://www.kartverket.no/til-lands/kart/bygge-inn-kart-pa-nett" target="_blank" rel="noopener noreferrer">© Kartverket</a>.</li>
+        <li>Bankens navn og logo: <a href="https://www.flekkefjordsparebank.no" target="_blank" rel="noopener noreferrer">Flekkefjord Sparebank</a>.</li>
+      </ul>
+      <p class="small">Ingen automatisk publisering til sosiale medier eller innsamling av persondata er aktivert. Sponsorbeløp og avtalevilkår er ikke oppgitt.</p>
+      <details><summary>Vis nettadresser for kopiering</summary><div id="source-addresses"></div></details>
+    </div>
+  </dialog>
+<script data-pplx-inline-edit>
+(function () {
+  if (window === window.top) return;
+
+  const allowedParentOrigins = ["https://www.perplexity.ai","https://perplexity.ai","https://testing.perplexity.ai","https://staging.perplexity.ai","https://*.preview.i.perplexity.ai","http://perplexity.localhost","http://localhost:1420","http://127.0.0.1:1420","http://localhost:3000","http://127.0.0.1:3000","http://localhost:5173","http://127.0.0.1:5173"];
+  const MAX_FONT_BYTES = 500 * 1024;
+  const MAX_TOTAL_FONT_BYTES = 2 * 1024 * 1024;
+  const DEFAULT_LINE_HEIGHT = 16;
+  let scrollForwarding = false;
+  let scrollRaf = 0;
+  let trustedTopOrigin = null;
+
+  // Allow entries like "https://*.preview.i.perplexity.ai" — the wildcard
+  // matches a single DNS label (no dots), so "https://*.foo" cannot stretch
+  // across multiple labels.
+  function matchesAllowedOrigin(origin) {
+    if (!origin) return false;
+    for (const entry of allowedParentOrigins) {
+      if (!entry.includes("*")) {
+        if (entry === origin) return true;
+        continue;
+      }
+      const pattern = new RegExp(
+        "^" +
+          entry.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^.]+") +
+          "$",
+      );
+      if (pattern.test(origin)) return true;
+    }
+    return false;
+  }
+
+  // Trust decision: when the sender is same-origin-visible (event.origin is a
+  // real origin like https://www.perplexity.ai) we trust event.origin directly.
+  // When event.origin is "null" (opaque broker srcdoc), we fall back to the
+  // broker's stamped `parentOrigin` to identify the top window. The fallback
+  // is claim-only — we rely on the browser's native `targetOrigin` enforcement
+  // on the response path (see postToTrustedTop) to ensure replies can't be
+  // delivered to anyone but the actual top window of that claimed origin.
+  function getTrustedParentOrigin(event) {
+    const forwardedParentOrigin =
+      typeof event.data.parentOrigin === "string" ? event.data.parentOrigin : null;
+    const parentOrigin = event.origin === "null" ? forwardedParentOrigin : event.origin;
+    return matchesAllowedOrigin(parentOrigin) ? parentOrigin : null;
+  }
+
+  // All responses go to window.top with targetOrigin = the allowlisted origin.
+  // An attacker that iframes us inside their own null-origin broker can claim
+  // any parentOrigin they like, but the browser will drop the reply whenever
+  // the real top's origin doesn't match — so the screenshot never leaves.
+  function postToTrustedTop(message) {
+    if (!trustedTopOrigin) return;
+    try {
+      window.top.postMessage(message, trustedTopOrigin);
+    } catch (_error) {}
+  }
+
+  const PICK_CAPABILITIES = ["pick"];
+  const PICK_CHAIN_LENGTH = 4;
+  const PICK_MAX_TEXT_CHARS = 120;
+  const PICK_MAX_HTML_CHARS = 300;
+
+  function truncate(value, maxChars) {
+    return value.length > maxChars ? value.slice(0, maxChars - 1) + "…" : value;
+  }
+
+  function isPickableElement(element) {
+    return (
+      element instanceof Element &&
+      element !== document.documentElement &&
+      element !== document.body
+    );
+  }
+
+  function resolvePickTarget(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    const element = document.elementFromPoint(x, y);
+    return isPickableElement(element) ? element.closest("svg") || element : null;
+  }
+
+  function pickLabel(element) {
+    if (element.id) return element.localName + "#" + element.id;
+    return [element.localName].concat(Array.from(element.classList).slice(0, 2)).join(".");
+  }
+
+  // Only attributes that help find the element in source. data-* values and URL
+  // query strings or fragments can carry tokens.
+  const PICK_ATTRIBUTES = new Set([
+    "id",
+    "class",
+    "name",
+    "type",
+    "role",
+    "alt",
+    "aria-label",
+    "href",
+    "src",
+  ]);
+
+  function pickAttributeValue(attribute) {
+    return attribute.name === "href" || attribute.name === "src"
+      ? attribute.value.split(/[?#]/)[0]
+      : attribute.value;
+  }
+
+  function describePickElement(element) {
+    const chain = [];
+    for (
+      let current = element;
+      isPickableElement(current) && chain.length < PICK_CHAIN_LENGTH;
+      current = current.parentElement
+    ) {
+      chain.unshift(current);
+    }
+    const attributes = Array.from(element.attributes)
+      .filter((attribute) => PICK_ATTRIBUTES.has(attribute.name))
+      .map((attribute) => ` ${attribute.name}="${pickAttributeValue(attribute).replace(/"/g, "&quot;")}"`)
+      .join("");
+    const text = (element.innerText || element.textContent || "").replace(/\s+/g, " ").trim();
+    return {
+      chain: chain.map(pickLabel),
+      html: truncate(`<${element.localName}${attributes}>`, PICK_MAX_HTML_CHARS),
+      text: text ? truncate(text, PICK_MAX_TEXT_CHARS) : undefined,
+    };
+  }
+
+  // Hover asks once per frame, and innerText on a large section forces layout,
+  // so only the rect is re-read while the pointer stays on the same element.
+  // Clicks ask for fresh details since the page may have changed the element.
+  let lastPick = null;
+
+  function describePickTarget(element, fresh) {
+    if (fresh || lastPick?.element !== element) {
+      lastPick = { element, details: describePickElement(element) };
+    }
+    const rect = element.getBoundingClientRect();
+    return {
+      rect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
+      ...lastPick.details,
+    };
+  }
+
+  function inlineAll(original, clone) {
+    if (original.nodeType !== 1 || clone.nodeType !== 1) return;
+
+    try {
+      const computedStyle = getComputedStyle(original);
+      // cssText on a computed style is the serialized declaration in modern
+      // Chromium/Safari — a single read beats enumerating ~400 longhand
+      // properties. Firefox returns "" here, so we fall back on empty.
+      const serialized = computedStyle.cssText;
+      if (serialized) {
+        clone.style.cssText = serialized;
+      } else {
+        const parts = new Array(computedStyle.length);
+        for (let index = 0; index < computedStyle.length; index += 1) {
+          const property = computedStyle[index];
+          parts[index] = `${property}:${computedStyle.getPropertyValue(property)};`;
+        }
+        clone.style.cssText = parts.join("");
+      }
+    } catch (_error) {}
+
+    const originalChildren = original.children;
+    const clonedChildren = clone.children;
+    for (
+      let index = 0;
+      index < originalChildren.length && index < clonedChildren.length;
+      index += 1
+    ) {
+      inlineAll(originalChildren[index], clonedChildren[index]);
+    }
+  }
+
+  function extractFontUrl(srcValue) {
+    const matches = [
+      ...srcValue.matchAll(
+        /url\(["']?([^"')]+)["']?\)(?:\s*format\(["']?([^"')]+)["']?\))?/gi,
+      ),
+    ];
+    if (matches.length === 0) return null;
+    const woff2 = matches.find((m) => m[2] && m[2].toLowerCase().includes("woff2"));
+    if (woff2) return woff2[1];
+    const woff = matches.find((m) => m[2] && m[2].toLowerCase().includes("woff"));
+    if (woff) return woff[1];
+    return matches[0][1];
+  }
+
+  // Cache resolved font URL -> data URI across captures. Fonts on a page
+  // essentially never change, and a batch run emits multiple captures back to
+  // back — without this we'd refetch + re-base64 every time.
+  const fontDataUriCache = new Map();
+  const SRC_DECLARATION_RE = /src\s*:\s*[^;}]+/i;
+
+  async function fetchAsDataUri(url) {
+    if (fontDataUriCache.has(url)) return fontDataUriCache.get(url);
+    let dataUri = null;
+    try {
+      const response = await fetch(url, { mode: "cors", credentials: "omit" });
+      if (response.ok) {
+        const blob = await response.blob();
+        if (blob.size <= MAX_FONT_BYTES) {
+          dataUri = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () =>
+              resolve(typeof reader.result === "string" ? reader.result : null);
+            reader.onerror = () => resolve(null);
+            reader.readAsDataURL(blob);
+          });
+        }
+      }
+    } catch (_error) {
+      dataUri = null;
+    }
+    fontDataUriCache.set(url, dataUri);
+    return dataUri;
+  }
+
+  function collectFontFaceRuleTexts() {
+    const rules = [];
+    for (const sheet of document.styleSheets) {
+      let cssRules;
+      try {
+        cssRules = sheet.cssRules;
+      } catch (_error) {
+        continue;
+      }
+      if (!cssRules) continue;
+      for (const rule of cssRules) {
+        const cssText = rule.cssText || "";
+        if (cssText.startsWith("@font-face")) rules.push(cssText);
+      }
+    }
+    return rules;
+  }
+
+  async function buildInlinedFontCss() {
+    const ruleTexts = collectFontFaceRuleTexts();
+    if (ruleTexts.length === 0) return null;
+
+    const resolved = ruleTexts.map((cssText) => {
+      if (!SRC_DECLARATION_RE.test(cssText)) return null;
+      const srcMatch = cssText.match(/src\s*:\s*([^;}]+)[;}]/i);
+      if (!srcMatch) return null;
+      const url = extractFontUrl(srcMatch[1]);
+      if (!url) return null;
+      try {
+        return { cssText, url: new URL(url, document.baseURI).href };
+      } catch (_error) {
+        return null;
+      }
+    });
+
+    const dataUris = await Promise.all(
+      resolved.map((entry) => (entry ? fetchAsDataUri(entry.url) : Promise.resolve(null))),
+    );
+
+    const inlined = [];
+    let totalBytes = 0;
+    for (let index = 0; index < resolved.length; index += 1) {
+      const entry = resolved[index];
+      const dataUri = dataUris[index];
+      if (!entry || !dataUri) continue;
+      const approxBytes = dataUri.length * 0.75;
+      if (totalBytes + approxBytes > MAX_TOTAL_FONT_BYTES) break;
+      totalBytes += approxBytes;
+      inlined.push(entry.cssText.replace(SRC_DECLARATION_RE, `src: url("${dataUri}")`));
+    }
+    return inlined.length > 0 ? inlined.join("\n") : null;
+  }
+
+  function stripExternal(clone) {
+    const images = clone.querySelectorAll("img");
+    for (let index = 0; index < images.length; index += 1) {
+      const src = images[index].getAttribute("src");
+      if (src && !src.startsWith("data:")) images[index].removeAttribute("src");
+    }
+
+    const elements = clone.querySelectorAll("*");
+    for (let index = 0; index < elements.length; index += 1) {
+      const style = elements[index].style.cssText;
+      if (style && style.includes("url(")) {
+        elements[index].style.cssText = style.replace(
+          /url\(["']?(?!data:)[^)"']*["']?\)/gi,
+          "none",
+        );
+      }
+    }
+  }
+
+  function emitScroll() {
+    scrollRaf = 0;
+    if (!scrollForwarding) return;
+    postToTrustedTop({
+      type: "INLINE_EDIT_SCROLL",
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+      capabilities: PICK_CAPABILITIES,
+    });
+  }
+
+  window.addEventListener(
+    "scroll",
+    function () {
+      if (!scrollForwarding || scrollRaf) return;
+      scrollRaf = requestAnimationFrame(emitScroll);
+    },
+    { passive: true, capture: true },
+  );
+
+  async function handleCaptureRequest(event) {
+    const requestId = event.data.requestId;
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+
+    function postResult(dataUrl) {
+      postToTrustedTop({
+        type: "INLINE_EDIT_SCREENSHOT_RESULT",
+        requestId,
+        dataUrl,
+        scrollX,
+        scrollY,
+      });
+    }
+
+    try {
+      // Wait for any pending web fonts to resolve so both inline metrics and
+      // the @font-face inlining below see the same loaded faces.
+      if (document.fonts && document.fonts.ready) {
+        try {
+          await document.fonts.ready;
+        } catch (_error) {}
+      }
+
+      const clone = document.documentElement.cloneNode(true);
+      inlineAll(document.documentElement, clone);
+
+      const removedNodes = clone.querySelectorAll("script,link[rel=\"stylesheet\"],style");
+      for (let index = 0; index < removedNodes.length; index += 1) {
+        removedNodes[index].remove();
+      }
+
+      stripExternal(clone);
+
+      // Re-embed web fonts as data-URI @font-face rules so the SVG rasterizer
+      // can resolve them — external font URLs aren't fetched during
+      // foreignObject rendering, which would otherwise force a fallback face
+      // and change text metrics.
+      const inlinedFontCss = await buildInlinedFontCss();
+      if (inlinedFontCss) {
+        const styleEl = document.createElement("style");
+        styleEl.textContent = inlinedFontCss;
+        const head = clone.querySelector("head");
+        if (head) head.appendChild(styleEl);
+        else clone.insertBefore(styleEl, clone.firstChild);
+      }
+
+      const html = new XMLSerializer().serializeToString(clone);
+      const svg =
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
+        '<foreignObject width="100%" height="100%">' +
+        `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;overflow:hidden">` +
+        `<div style="position:relative;left:-${scrollX}px;top:-${scrollY}px">` +
+        html +
+        "</div></div></foreignObject></svg>";
+      const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+      const image = new Image();
+      image.onload = function () {
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext("2d").drawImage(image, 0, 0);
+        postResult(canvas.toDataURL("image/png"));
+      };
+      image.onerror = function () {
+        postResult(null);
+      };
+      image.src = svgUrl;
+    } catch (_error) {
+      postResult(null);
+    }
+  }
+
+  window.addEventListener("message", function (event) {
+    if (!event.data) return;
+    // Only accept messages from the direct parent frame. Blocks sibling /
+    // unrelated-window postMessage senders that could otherwise reach us.
+    if (event.source !== window.parent) return;
+
+    const trustedParentOrigin = getTrustedParentOrigin(event);
+    if (!trustedParentOrigin) return;
+    trustedTopOrigin = trustedParentOrigin;
+
+    if (event.data.type === "INLINE_EDIT_PICK") {
+      const element = resolvePickTarget(event.data.x, event.data.y);
+      postToTrustedTop({
+        type: "INLINE_EDIT_PICK_RESULT",
+        seq: event.data.seq,
+        target: element ? describePickTarget(element, event.data.fresh === true) : null,
+      });
+      return;
+    }
+
+    if (event.data.type === "INLINE_EDIT_SCROLL_START") {
+      scrollForwarding = true;
+      emitScroll();
+      return;
+    }
+
+    if (event.data.type === "INLINE_EDIT_SCROLL_STOP") {
+      scrollForwarding = false;
+      if (scrollRaf) cancelAnimationFrame(scrollRaf);
+      scrollRaf = 0;
+      return;
+    }
+
+    if (event.data.type === "INLINE_EDIT_SCROLL_BY") {
+      const { deltaX, deltaY, deltaMode } = event.data;
+      if (!scrollForwarding || !Number.isFinite(deltaX) || !Number.isFinite(deltaY)) return;
+      if (deltaMode !== 0 && deltaMode !== 1 && deltaMode !== 2) return;
+      const lineHeight =
+        parseFloat(getComputedStyle(document.documentElement).lineHeight) || DEFAULT_LINE_HEIGHT;
+      const scaleX = deltaMode === 1 ? lineHeight : deltaMode === 2 ? window.innerWidth : 1;
+      const scaleY = deltaMode === 1 ? lineHeight : deltaMode === 2 ? window.innerHeight : 1;
+      // The selection overlay receives the wheel event instead of this iframe.
+      // Instant scrolling preserves trackpad deltas even on smooth-scroll sites.
+      window.scrollBy({ left: deltaX * scaleX, top: deltaY * scaleY, behavior: "instant" });
+      emitScroll();
+      return;
+    }
+
+    if (event.data.type !== "INLINE_EDIT_CAPTURE_REQUEST") return;
+
+    handleCaptureRequest(event);
+  });
+})();
+
+
+</script></body>
+</html>
