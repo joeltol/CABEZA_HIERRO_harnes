@@ -1538,7 +1538,6 @@
       gpsActive: false,
       gpsAccuracy: null,
       gpsWatch: null,
-      landing: null,
       pushTriggered30m: false,
       unlockedAlerted: false,
       unlockedPulse: false,
@@ -1580,8 +1579,7 @@
               gpsWatch: null,
               gpsAccuracy: null,
               pushTriggered30m: false,
-              unlockedAlerted: false,
-              landing: null
+              unlockedAlerted: false
             });
           }
         } catch {}
@@ -1589,51 +1587,50 @@
       save() {
         try {
           const wasGpsActive = state.gpsActive;
-          const { history, reviewModalOpen, gpsActive, gpsWatch, gpsAccuracy, landing, ...clean } = state;
+          const { history, reviewModalOpen, gpsActive, gpsWatch, gpsAccuracy, ...clean } = state;
           if (wasGpsActive) delete clean.distanceMeters;
           localStorage.setItem(this.key, JSON.stringify(clean));
         } catch {}
+      },
+      // Copia portátil: sobrevive a reinstalar o cambiar de teléfono sin cuenta.
+      exportBackup() {
+        const omit = ['history', 'reviewModalOpen', 'gpsActive', 'gpsWatch', 'gpsAccuracy', 'screen', 'pushTriggered30m', 'unlockedAlerted'];
+        const data = {};
+        for (const key of Object.keys(state)) {
+          if (omit.indexOf(key) === -1) data[key] = state[key];
+        }
+        return JSON.stringify({ app: 'jernhoder', version: 1, exportedAt: new Date().toISOString(), data }, null, 2);
+      },
+      importBackup(raw) {
+        let parsed;
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          return { ok: false, error: 'Ugyldig format' };
+        }
+        if (!parsed || parsed.app !== 'jernhoder' || !parsed.data) {
+          return { ok: false, error: 'Ikke en Jernhoder-sikkerhetskopi' };
+        }
+        if (Number(parsed.version) > 1) {
+          return { ok: false, error: 'Sikkerhetskopien er fra en nyere versjon' };
+        }
+        if (parsed.data.trails !== undefined && !Array.isArray(parsed.data.trails)) {
+          return { ok: false, error: 'Sikkerhetskopien mangler turene sine' };
+        }
+        const allowed = [
+          'trails', 'foundCount', 'totalHeads', 'bucketlist', 'user', 'sharedChallenge',
+          'offlineMaps', 'collectionTab', 'category', 'difficulty', 'accessibility',
+          'maxKm', 'selectedTrailId', 'detailTab', 'mapStyle', 'distanceMeters'
+        ];
+        for (const key of allowed) {
+          if (parsed.data[key] !== undefined) state[key] = parsed.data[key];
+        }
+        state.pushTriggered30m = false;
+        state.unlockedAlerted = false;
+        return { ok: true };
       }
     };
     AppStorage.load();
-
-    // ---------- Entrada por URL: QR de cartel (?trail=...&source=qr) ----------
-    // El QR físico no se escanea dentro de la app: abre la web en la ruta y aquí se
-    // entra directo a 05 Detaljer, con una bienvenida para quien no conoce el proyecto.
-    let installPromptEvent = null;
-
-    function readLaunchLink() {
-      const sources = [location.search, location.hash.replace(/^#/, '')];
-      for (const raw of sources) {
-        if (!raw) continue;
-        const params = new URLSearchParams(raw);
-        const trailId = params.get('trail');
-        if (trailId) return { trailId, source: params.get('source') || 'link' };
-      }
-      return null;
-    }
-
-    function applyLaunchLink() {
-      const link = readLaunchLink();
-      if (!link) return false;
-      const trail = state.trails.find(candidate => candidate.id === link.trailId);
-      if (trail) {
-        state.selectedTrailId = trail.id;
-        state.detailTab = 'Om';
-        state.screen = 'detaljer';
-        state.history = [];
-        state.landing = { trailId: trail.id, source: link.source };
-      }
-      // La URL se limpia siempre: un cartel no debe dejar parámetros en el historial.
-      try { history.replaceState(null, '', location.pathname); } catch {}
-      return Boolean(trail);
-    }
-
-    function syncInstallButton() {
-      const button = document.getElementById('install-app');
-      if (!button) return;
-      button.hidden = !installPromptEvent;
-    }
 
     const screenMeta = [
       { id: 'velkommen', num: '01', name: 'Velkommen', tab: null, darkStatus: true, hideBar: true },
@@ -2534,17 +2531,6 @@
               <h1 class="screen-title mt-2">${trail.headTitle}</h1>
               <p class="small muted mt-2">${trail.title} · ${trail.artist}</p>
 
-              ${state.landing ? `
-                <div class="card mt-3" id="welcome-card" style="padding:14px">
-                  <b style="font-size:15px">Velkommen til Jernhoder</b>
-                  <p class="xs muted mt-2">107 kunstverk av Christian Sunde i Flekkefjord – utforsk gratis rett i nettleseren, uten nedlasting.</p>
-                  <div class="row wrap mt-3" style="gap:8px">
-                    <button class="btn btn-primary" style="flex:1;min-width:140px" data-nav="underveis">Start turen</button>
-                    <button class="btn btn-secondary" id="install-app" ${installPromptEvent ? '' : 'hidden'}>Legg til på hjemskjermen</button>
-                  </div>
-                  <button class="xs muted" id="dismiss-welcome" style="border:0;background:none;padding:8px 0 0;cursor:pointer">Skjul</button>
-                </div>` : ''}
-
               <div class="metrics-row tabular">
                 <div><b>${trail.km.toFixed(1)} km</b><span>Lengde</span></div>
                 <div><b>↑ ${trail.ascent} m</b><span>Stigning</span></div>
@@ -2810,6 +2796,9 @@
               <div class="card card-interactive mt-2" data-nav="sponsor">
                 <div class="row"><b class="tabular" style="color:var(--accent);width:36px">02</b><div><b>Åseral</b><p class="xs muted">Oppdag flere hodeprosjekter</p></div></div>
               </div>
+              <a class="card card-interactive mt-2" style="display:block;color:inherit;text-decoration:none" href="https://www.flekkefjord.kommune.no/tjenester/kultur-idrett-og-fritid/kultur/offentlig-kunst/rod-loper/" target="_blank" rel="noopener noreferrer">
+                <div class="row"><b class="tabular" style="color:var(--accent);width:36px">03</b><div><b>Rød løper</b><p class="xs muted">Tollbodplassen · kunstverket i byen</p></div></div>
+              </a>
             </div>`;
 
         case 'sponsor':
@@ -2957,6 +2946,18 @@
                     <p class="xs muted">Ingen tvungen innlogging · lagres direkte på enheten</p>
                   </div>
                   <button class="xs" id="reset-demo-data" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">Nullstill</button>
+                </div>
+              </div>
+
+              <div class="card mt-3">
+                <div class="row between">
+                  <b class="small">Sikkerhetskopi</b>
+                  <span class="pill-badge">Valgfritt</span>
+                </div>
+                <p class="xs muted mt-2">Ta med samlingen til en ny telefon, eller gjenopprett den etter reinstallasjon.</p>
+                <div class="row wrap mt-3" style="gap:8px">
+                  <button class="btn btn-secondary" style="flex:1;min-width:150px" id="backup-export">Kopier sikkerhetskopi</button>
+                  <button class="btn btn-secondary" style="flex:1;min-width:150px" id="backup-import">Gjenopprett</button>
                 </div>
               </div>
             </div>`;
@@ -3431,32 +3432,30 @@
         }
       }
 
+      if (e.target.closest('#backup-export')) {
+        copyToClipboard(AppStorage.exportBackup()).then(copied => {
+          showToast(copied ? 'Sikkerhetskopi kopiert' : 'Kunne ikke kopiere');
+        });
+        return;
+      }
+
+      if (e.target.closest('#backup-import')) {
+        const raw = window.prompt('Lim inn sikkerhetskopien (JSON):');
+        if (!raw) return;
+        const result = AppStorage.importBackup(raw);
+        if (!result.ok) {
+          showToast(result.error);
+          return;
+        }
+        AppStorage.save();
+        render('none');
+        showToast('Samlingen er gjenopprettet');
+        return;
+      }
+
       if (e.target.closest('#reset-demo-data')) {
         localStorage.removeItem(AppStorage.key);
         location.reload();
-      }
-
-      if (e.target.closest('#install-app')) {
-        if (!installPromptEvent) return;
-        const prompt = installPromptEvent;
-        installPromptEvent = null;
-        syncInstallButton();
-        prompt.prompt();
-        if (prompt.userChoice && typeof prompt.userChoice.then === 'function') {
-          prompt.userChoice
-            .then(choice => {
-              if (choice && choice.outcome === 'accepted') showToast('Jernhoder er lagt på hjemskjermen');
-            })
-            .catch(() => {});
-        }
-        return;
-      }
-
-      if (e.target.closest('#dismiss-welcome')) {
-        state.landing = null;
-        const card = document.getElementById('welcome-card');
-        if (card) card.remove();
-        return;
       }
 
       if (e.target.closest('#share-trail')) {
@@ -3661,24 +3660,6 @@
 
     window.addEventListener('pagehide', () => stopGpsWatch(true));
 
-    // Instalación opcional (PWA): el navegador solo ofrece el aviso cuando la web cumple
-    // los requisitos (manifest + service worker). Si no, el botón queda oculto.
-    window.addEventListener('beforeinstallprompt', event => {
-      event.preventDefault();
-      installPromptEvent = event;
-      syncInstallButton();
-    });
-
-    window.addEventListener('appinstalled', () => {
-      installPromptEvent = null;
-      syncInstallButton();
-    });
-
-    // Un enlace profundo puede llegar también como #trail=... sin recargar la página.
-    window.addEventListener('hashchange', () => {
-      if (applyLaunchLink()) render('none');
-    });
-
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -3686,7 +3667,6 @@
     }
 
     window.onload = function () {
-      applyLaunchLink();
       render('fade');
     };
   </script>

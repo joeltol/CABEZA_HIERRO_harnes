@@ -39,7 +39,7 @@ async function getWsUrl(port) {
   throw new Error(`CDP not reachable on port ${port}`);
 }
 
-export async function openBrowser({ url, port, stub = '' }) {
+export async function openBrowser({ url, port, stub = '', readySelector = '[data-jump="underveis"]' }) {
   const browser = resolveBrowser();
   const profile = mkdtempSync(join(tmpdir(), 'jernhoder-test-'));
   const child = spawn(browser, [
@@ -136,8 +136,8 @@ export async function openBrowser({ url, port, stub = '' }) {
   if (stub) await send('Page.addScriptToEvaluateOnNewDocument', { source: stub });
   await send('Page.navigate', { url });
   await waitLoad();
-  const booted = await waitFor(`!!document.querySelector('[data-jump="underveis"]')`, 15000);
-  if (!booted) throw new Error(`app did not boot: ${url}`);
+  const booted = await waitFor(`!!document.querySelector(${JSON.stringify(readySelector)})`, 15000);
+  if (!booted) throw new Error(`page did not render: ${url}`);
 
   return { evaluate, send, events, waitLoad, waitFor, reload, goto, close, port };
 }

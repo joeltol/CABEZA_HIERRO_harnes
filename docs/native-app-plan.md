@@ -124,7 +124,11 @@ Estos adaptadores se cargan dinámicamente (`Capacitor.isNativePlatform()`) para
   `execCommand` de respaldo). Cubre los dos flujos: la ruta en 05 Detaljer y la tarjeta de
   hallazgo `#finnhodet` en 08 Funnet. Cancelar la hoja no muestra aviso ni copia nada.
 - [ ] Registro con cámara y QR en campo.
-- [ ] Persistencia sobrevive a reinstalar (preferences/SQLite + Supabase).
+- [x] Persistencia sobrevive a reinstalar (local).
+  `AppStorage.exportBackup()` / `importBackup()` en `src/app.html`: copia JSON versionada que se
+  guarda en el portapapeles y se restaura en otro teléfono o tras reinstalar, sin cuenta. La
+  parte de cuenta (Supabase Auth + tabla de hallazgos) sigue pendiente; el adaptador ya está
+  separado de la vista y `admin.html` es la referencia de cliente Supabase.
 - [ ] Subida de foto a `head-photos` desde la app del artista.
 - [ ] Push remoto desde Supabase a FCM/APNs.
 - [ ] (Fase 2) geofence en segundo plano.

@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f3ed">
+  <meta name="description" content="107 jernhoder av Christian Sunde i Flekkefjord. Åpne appen i nettleseren, legg den på hjemskjermen eller last ned appen.">
+  <title>Jernhoder · Flekkefjord</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #202c28;
+      --muted: #58625c;
+      --paper: #f5f3ed;
+      --surface: #ffffff;
+      --line: rgba(32, 44, 40, 0.12);
+      --accent: #a44c2d;
+      --forest: #243d31;
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 560px; margin: 0 auto; padding: 28px 20px 48px; }
+    .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .wordmark { font-weight: 900; font-size: 19px; letter-spacing: -0.04em; }
+    .descriptor { font-weight: 700; font-size: 10px; letter-spacing: 0.12em; color: var(--muted); }
+    .hero { margin: 34px 0 0; }
+    .hero img { width: 100%; height: 210px; object-fit: cover; border-radius: 16px; display: block; }
+    h1 { font-size: 30px; line-height: 1.12; letter-spacing: -0.03em; margin: 22px 0 0; font-weight: 800; }
+    .lead { color: var(--muted); font-size: 15px; margin: 12px 0 0; max-width: 46ch; }
+    .trail {
+      display: inline-flex; align-items: baseline; gap: 8px;
+      margin-top: 20px; padding: 8px 12px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--line);
+      font-size: 13px;
+    }
+    .trail b { font-weight: 700; }
+    .trail span { color: var(--muted); }
+    .actions { display: grid; gap: 10px; margin-top: 26px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 52px; padding: 0 18px; border-radius: 14px;
+      font-family: inherit; font-size: 15px; font-weight: 700;
+      text-decoration: none; cursor: pointer; border: 1px solid transparent;
+    }
+    .btn-primary { background: var(--forest); color: var(--paper); }
+    .btn-secondary { background: var(--surface); color: var(--forest); border-color: var(--line); }
+    .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+    .stores { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .store { justify-content: flex-start; font-size: 14px; }
+    .store small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
+    .note { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+    .card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+      padding: 18px; margin-top: 26px;
+    }
+    .card h2 { font-size: 15px; margin: 0; letter-spacing: -0.01em; }
+    .card p { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+    .card .btn { margin-top: 14px; width: 100%; }
+    footer { margin-top: 34px; font-size: 12px; color: var(--muted); }
+    footer p { margin: 4px 0; }
+    a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    @media (max-width: 380px) { .stores { grid-template-columns: 1fr; } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="top">
+      <span class="wordmark">Jernhoder</span>
+      <span class="descriptor">FLEKKEFJORD · 107</span>
+    </div>
+
+    <section class="hero" aria-labelledby="title">
+      <img src="./assets/14.webp" alt="Jernhode mellom stein og mose ved Flekkefjord" width="560" height="210">
+      <h1 id="title">107 jernhoder i landskapet</h1>
+      <p class="lead">Christian Sunde har plassert små jernhoder rundt i Flekkefjord.
+        Finn dem, følg historiene, og se byen med nye øyne.</p>
+
+      <p class="trail" id="trail-chip" hidden><b id="trail-name"></b> <span>· du er ved starten</span></p>
+
+      <div class="actions">
+        <a class="btn btn-primary" href="./app.html">Åpne Jernhoder i nettleseren</a>
+        <a class="btn btn-secondary" href="./web.html">Planlegg turen på kartet</a>
+      </div>
+
+      <div class="stores">
+        <a class="btn btn-secondary store" id="store-ios" href="#" aria-disabled="true">
+          iOS <small>Kommer snart</small>
+        </a>
+        <a class="btn btn-secondary store" id="store-android" href="#" aria-disabled="true">
+          Android <small>Kommer snart</small>
+        </a>
+      </div>
+      <p class="note">Appen er under utvikling. Nettleseren har alt: GPS, kart og registrering av funn.</p>
+    </section>
+
+    <section class="card" aria-labelledby="install-title">
+      <h2 id="install-title">Ta den med på turen</h2>
+      <p>Legg Jernhoder på hjemskjermen og åpne den som en app – uten nedlasting fra butikk.</p>
+      <button class="btn btn-secondary" id="install-app" hidden>Legg til på hjemskjermen</button>
+      <p class="note" id="install-hint">På iPhone: del-ikonet i Safari → «Legg til på hjemskjermen».</p>
+    </section>
+
+    <footer>
+      <p>Kunst og fotografi: Christian Sunde · <span aria-hidden="true">#</span>finnhodet</p>
+      <p>Støttet av Flekkefjord Sparebank. Kart: © Kartverket.</p>
+    </footer>
+  </main>
+
+  <script>
+    // Enlaces de tienda: se rellenan cuando las apps estén publicadas.
+    const STORE_LINKS = { ios: '', android: '' };
+
+    // Catálogo mínimo para saludar con la ruta del cartel escaneado.
+    const TRAILS = {
+      'stein-og-skog': 'Blant stein og skog',
+      'svaberg-fjord': 'Langs fjorden og svaberg',
+      'hoyde-utsikt': 'Åpen hei og utsyn',
+      'bynaer-promenade': 'Rolig rundtur ved vannet',
+      'kyststi-utsikt': 'Kyststi mot utsiktspunktet'
+    };
+
+    const params = new URLSearchParams(location.search);
+    const trailId = params.get('trail');
+    const trailName = trailId && TRAILS[trailId] ? TRAILS[trailId] : null;
+    if (trailName) {
+      const chip = document.getElementById('trail-chip');
+      document.getElementById('trail-name').textContent = trailName;
+      chip.hidden = false;
+    }
+
+    for (const [key, id] of [['ios', 'store-ios'], ['android', 'store-android']]) {
+      const link = document.getElementById(id);
+      const url = STORE_LINKS[key];
+      if (url) {
+        link.href = url;
+        link.removeAttribute('aria-disabled');
+        link.querySelector('small').textContent = 'Last ned i butikken';
+      } else {
+        link.addEventListener('click', event => event.preventDefault());
+      }
+    }
+
+    let installPrompt = null;
+    let installHandled = false;
+    const installButton = document.getElementById('install-app');
+    window.addEventListener('beforeinstallprompt', event => {
+      event.preventDefault();
+      if (installHandled) return;
+      installPrompt = event;
+      installButton.hidden = false;
+    });
+    window.addEventListener('appinstalled', () => {
+      installPrompt = null;
+      installButton.hidden = true;
+    });
+    installButton.addEventListener('click', () => {
+      if (!installPrompt) return;
+      installHandled = true;
+      installPrompt.prompt();
+      installPrompt = null;
+      installButton.hidden = true;
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

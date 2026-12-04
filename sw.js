@@ -4,6 +4,7 @@
 const CACHE = 'jernhoder-v1';
 const SHELL = [
   './app.html',
+  './landing.html',
   './app.css',
   './manifest.webmanifest',
   './assets/icon-192.png'

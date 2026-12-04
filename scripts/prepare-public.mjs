@@ -8,7 +8,7 @@ import path from 'node:path';
 const root = process.cwd();
 const out = path.join(root, 'public');
 
-const FILES = ['index.html', 'app.html', 'app.css', 'app.js', 'web.html', 'base.css', 'style.css', 'manifest.webmanifest', 'sw.js'];
+const FILES = ['index.html', 'landing.html', 'app.html', 'app.css', 'app.js', 'web.html', 'base.css', 'style.css', 'manifest.webmanifest', 'sw.js'];
 const DIRS = ['assets', 'vendor', 'data'];
 
 fs.rmSync(out, { recursive: true, force: true });
