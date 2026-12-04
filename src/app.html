@@ -640,7 +640,19 @@
       font-weight: 700;
     }
     .map-near-banner[hidden] { display: none; }
-    .map-near-banner p { margin: 0; flex: 1; }
+    .map-near-banner p { margin: 0; flex: 1; font-size: 12px; font-weight: 600; line-height: 1.35; }
+    .map-near-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+    .map-near-hint {
+      border: 1.5px solid #A44C2D;
+      background: transparent;
+      color: #A44C2D;
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
     .map-near-open {
       border: none;
       cursor: pointer;
@@ -1455,12 +1467,30 @@
       }
     ];
 
+    // ---------- HiddenHeads: capítulos y colecciones hermanas ----------
+    const CHAPTER_CONFIG = {
+      id: 'flekkefjord',
+      title: 'Jernhoder',
+      place: 'Flekkefjord',
+      artist: 'Christian Sunde',
+      total: 107,
+      parentBrand: 'HiddenHeads'
+    };
+    const PROGRESS_KEY = 'hiddenheads_progress_v1.' + CHAPTER_CONFIG.id;
+    const HIDDENHEADS_CHAPTERS = [
+      { id: 'flekkefjord', name: 'Flekkefjord', subtitle: 'Jernhoder · Christian Sunde', total: 107, current: true, url: '' },
+      { id: 'knaben', name: 'Knaben', subtitle: 'Kvinesdal · gruvehistorie', total: null, url: 'https://dqrsocial.com/visitknaben/hodejakt.html' },
+      { id: 'kvinesdal', name: 'Kvinesdal', subtitle: 'Kunst i dalen', total: null, url: 'https://dqrsocial.com/visitkvinesdal/hodejakt.html' },
+      { id: 'aseral', name: 'Åseral', subtitle: 'Fjell og seterdaler', total: null, url: 'https://dqrsocial.com/visitaseral/hodejakt.html' },
+      { id: 'rodloper', name: 'Rødløper', subtitle: 'Tollbodplassen · byrommet', total: null, url: 'https://dqrsocial.com/visitflekkefjord/hodejakt.html' }
+    ];
+
     const state = {
       screen: 'velkommen',
       history: [],
       trails: JSON.parse(JSON.stringify(initialTrails)),
       foundCount: 24,
-      totalHeads: 107,
+      totalHeads: CHAPTER_CONFIG.total,
       category: 'Alle',
       difficulty: 'Alle',
       accessibility: 'Alle',
@@ -1520,10 +1550,18 @@
       load() {
         try {
           const saved = JSON.parse(localStorage.getItem(this.key));
-          if (saved) {
-            delete saved.gpsWatchId;
+          const chapter = JSON.parse(localStorage.getItem(PROGRESS_KEY));
+          const merged = Object.assign({}, saved || {});
+          // Compatibilidad: el progreso nuevo vive en hiddenheads_progress_v1.*,
+          // pero seguimos leyendo la clave antigua jernhoder_app_v3.
+          if (chapter && Array.isArray(chapter.foundHeadIds)) {
+            merged.foundHeadIds = chapter.foundHeadIds;
+            if (typeof chapter.foundCount === 'number') merged.foundCount = chapter.foundCount;
+          }
+          if (Object.keys(merged).length) {
+            delete merged.gpsWatchId;
             // GPS er levende tilstand: en lagret posisjon kan ikke gjenopptas uten en ny watch.
-            Object.assign(state, saved, {
+            Object.assign(state, merged, {
               history: [],
               reviewModalOpen: false,
               gpsActive: false,
@@ -1543,6 +1581,15 @@
           const { history, reviewModalOpen, gpsActive, gpsWatch, gpsAccuracy, ...clean } = state;
           if (wasGpsActive) delete clean.distanceMeters;
           localStorage.setItem(this.key, JSON.stringify(clean));
+          // Progreso por capítulo (HiddenHeads) sin romper la clave anterior.
+          localStorage.setItem(PROGRESS_KEY, JSON.stringify({
+            chapter: CHAPTER_CONFIG.id,
+            parentBrand: CHAPTER_CONFIG.parentBrand,
+            total: state.totalHeads,
+            foundCount: state.foundCount,
+            foundHeadIds: state.foundHeadIds,
+            updatedAt: new Date().toISOString()
+          }));
         } catch {}
       },
       // Copia portátil: sobrevive a reinstalar o cambiar de teléfono sin cuenta.
@@ -1584,6 +1631,59 @@
       }
     };
     AppStorage.load();
+
+    function readChapterProgress(chapterId) {
+      if (chapterId === CHAPTER_CONFIG.id) {
+        return {
+          found: state.foundCount,
+          total: state.totalHeads,
+          done: state.foundCount >= state.totalHeads
+        };
+      }
+      try {
+        const saved = JSON.parse(localStorage.getItem('hiddenheads_progress_v1.' + chapterId));
+        if (saved && typeof saved.foundCount === 'number' && typeof saved.total === 'number') {
+          return { found: saved.foundCount, total: saved.total, done: saved.foundCount >= saved.total };
+        }
+      } catch {}
+      return null;
+    }
+
+    function chapterStatusLabel(chapter) {
+      const progress = readChapterProgress(chapter.id);
+      if (progress && progress.done) return 'Samling fullført';
+      if (progress) return 'I gang · ' + progress.found + ' / ' + progress.total;
+      return chapter.current ? 'I gang · 0 / ' + CHAPTER_CONFIG.total : 'Utforsk søsterappen';
+    }
+
+    function hiddenHeadsPassportHtml() {
+      return `
+        <h2 class="section-label">HiddenHeads-passet</h2>
+        <div class="card mt-3">
+          <div class="row between">
+            <b class="small">${CHAPTER_CONFIG.parentBrand}-pass</b>
+            <span class="pill-badge tabular">${HIDDENHEADS_CHAPTERS.length} samlinger</span>
+          </div>
+          <p class="xs muted mt-2">Jernhoder er kapittel 1 i HiddenHeads. Samme jakt, nye steder — hver samling har sin egen kunstner og historie.</p>
+          <div class="mt-3" style="display:grid;gap:8px">
+            ${HIDDENHEADS_CHAPTERS.map(chapter => {
+              const status = chapterStatusLabel(chapter);
+              const done = status === 'Samling fullført';
+              const inner = `
+                <div class="row between" style="gap:10px">
+                  <div style="min-width:0">
+                    <b class="small">${escapeHtml(chapter.name)}</b>
+                    <p class="xs muted">${escapeHtml(chapter.subtitle)}</p>
+                  </div>
+                  <span class="pill-badge ${done ? 'pill-forest' : ''}">${escapeHtml(status)}</span>
+                </div>`;
+              return chapter.current
+                ? `<div class="card" style="padding:12px 14px">${inner}</div>`
+                : `<a class="card card-interactive" href="${chapter.url}" target="_blank" rel="noopener noreferrer" style="display:block;padding:12px 14px;color:inherit;text-decoration:none">${inner}</a>`;
+            }).join('')}
+          </div>
+        </div>`;
+    }
 
     const screenMeta = [
       { id: 'velkommen', num: '01', name: 'Velkommen', tab: null, darkStatus: true, hideBar: true },
@@ -1901,7 +2001,7 @@
     async function shareAndToast(payload) {
       const result = await shareContent(payload);
       if (result === 'shared') showToast('Delt');
-      else if (result === 'copied') showToast('Delingstekst kopiert (#finnhodet)');
+      else if (result === 'copied') showToast('Delingstekst kopiert (#finnhodet #hiddenheads)');
       else if (result === 'failed') showToast('Kunne ikke dele. Kopier teksten manuelt.');
     }
 
@@ -1921,7 +2021,8 @@
       if (targetId !== 'kart' && mapGpsActive) stopMapGps(true);
       state.screen = targetId;
       if (targetId === 'underveis') {
-        state.showHintInHike = state.user.autoHints;
+        state.showHintInHike = mapHintRequested ? true : state.user.autoHints;
+        mapHintRequested = false;
         state.distanceMeters = 42;
         state.pushTriggered30m = false;
         state.unlockedAlerted = false;
@@ -2222,6 +2323,7 @@
     let mapGpsNearest = null;
     let mapGpsNearArmed = true;
     let mapGpsUnlockArmed = true;
+    let mapHintRequested = false;
 
     function setMapGpsStatus(text, kind) {
       const pill = document.getElementById('map-gps-status');
@@ -2299,18 +2401,13 @@
       const text = document.getElementById('map-near-text');
       const open = document.getElementById('map-near-open');
       if (!banner || !text) return;
-      const where = head ? ' ' + head.name : '';
-      text.textContent = kind === 'unlock'
-        ? 'Du er ved' + where + '! (' + meters + ' m unna)'
-        : 'Du er nær' + (where || ' et jernhode') + '! (' + meters + ' m unna)';
+      if (meters != null) mapGpsNearest = head ? { head, meters } : mapGpsNearest;
+      text.textContent = 'Du er i søkesonen. Se deg godt rundt i fjell, murer og krinker og kroker — her er et jernhode gjemt.';
       banner.dataset.state = kind;
       banner.hidden = false;
-      if (open) {
-        open.hidden = !head;
-        if (head) open.textContent = 'Åpne ' + head.name;
-      }
+      if (open) open.hidden = false;
       clearTimeout(banner._timer);
-      banner._timer = setTimeout(hideMapNearBanner, kind === 'unlock' ? 12000 : 8000);
+      banner._timer = setTimeout(hideMapNearBanner, kind === 'unlock' ? 12000 : 9000);
     }
 
     function mapVibrate() {
@@ -2320,8 +2417,10 @@
     }
 
     function mapNotify(kind, meters, head) {
-      const title = kind === 'unlock' ? 'Du er ved jernhodet' : 'Jernhode i nærheten';
-      const body = (head ? head.name + ' · ' : '') + meters + ' m unna';
+      const title = kind === 'unlock' ? 'Du fant det!' : 'Jernhode i søkesonen';
+      const body = kind === 'unlock'
+        ? 'Registrer funnet i appen.'
+        : 'Se deg rundt — et jernhode gjemmer seg i nærheten (' + meters + ' m).';
       const send = () => {
         try {
           if ('Notification' in window && Notification.permission === 'granted') {
@@ -2466,6 +2565,21 @@
       navigate('underveis', 'push');
     }
 
+    function openMapHint() {
+      if (!mapGpsNearest) return;
+      const head = mapGpsNearest.head;
+      state.selectedHead = {
+        id: head.id,
+        name: head.name,
+        zone: head.zone,
+        lat: head.latitude,
+        lng: head.longitude
+      };
+      mapHintRequested = true;
+      hideMapNearBanner();
+      navigate('underveis', 'push');
+    }
+
     function syncDownloadButton() {
       const btn = document.querySelector('[data-download-map]');
       if (!btn) return;
@@ -2474,9 +2588,9 @@
       const saved = state.offlineMaps[key];
       const busy = state.downloadingMapId === key;
       if (key === 'flekkefjord-area') {
-        btn.innerHTML = saved ? `${icons.check} Kartutsnitt lagret uten nett (${size})` : busy ? 'Laster ned kartutsnitt …' : `${icons.download} Last ned kart før turen (${size})`;
+        btn.innerHTML = saved ? `${icons.check} Kartet er lagret for turen` : busy ? 'Lagrer kartet …' : `${icons.download} Lagre kartet for turen uten nett (${size})`;
       } else {
-        btn.innerHTML = saved ? `${icons.check} Kart og profil lagret uten nett (${size})` : busy ? 'Laster ned rutekart …' : `${icons.download} Last ned kart før du går (${size})`;
+        btn.innerHTML = saved ? `${icons.check} Kart og høydeprofil er lagret (${size})` : busy ? 'Lagrer rutekartet …' : `${icons.download} Lagre rutekartet for turen (${size})`;
       }
     }
 
@@ -2517,8 +2631,8 @@
                 <div class="welcome-wordmark">Jernhoder</div>
               </div>
               <div class="welcome-bottom">
-                <h1 class="welcome-title">Oppdag historiene<br>rundt deg.</h1>
-                <p class="welcome-sub">107 jernhoder av Christian Sunde. Kunst, natur og nye opplevelser i Flekkefjord.</p>
+                <h1 class="welcome-title">Ut på tur,<br>oppdag kunsten.</h1>
+                <p class="welcome-sub">107 jernhoder av Christian Sunde er gjemt i stein, skog og byrom rundt Flekkefjord — hvert hode har sitt eget uttrykk og sin egen historie.</p>
                 <button class="btn welcome-btn" data-nav="utforsk">Begynn å utforske →</button>
                 <button class="guest-link" data-nav="utforsk">Utforsk uten innlogging</button>
               </div>
@@ -2535,6 +2649,7 @@
                 </div>
                 <button class="icon-btn" data-nav="filtre" aria-label="Åpne filtre">${icons.sliders}</button>
               </div>
+              <p class="small muted mt-2">107 jernhoder av Christian Sunde er gjemt i stein, skog og byrom rundt Flekkefjord — hvert hode har sitt eget uttrykk og sin egen historie.</p>
 
               <div class="search-box">
                 ${icons.search}
@@ -2590,7 +2705,7 @@
                 <div class="row between">
                   <div>
                     <b style="font-size:14px">Hodejakt i regionen</b>
-                    <p class="xs muted mt-2">Utforsk Knaben og Åseral</p>
+                    <p class="xs muted mt-2">Utforsk Knaben, Kvinesdal, Åseral og Rødløper</p>
                   </div>
                   ${icons.right}
                 </div>
@@ -2611,8 +2726,11 @@
                 <div id="app-leaflet-map" class="map-canvas"></div>
                 <span class="map-pill map-gps-status" id="map-gps-status" role="status" aria-live="polite" data-state="searching" hidden></span>
                 <div class="map-near-banner" id="map-near-banner" role="alert" hidden>
-                  <p id="map-near-text">Du er nær et jernhode!</p>
-                  <button class="map-near-open" type="button" id="map-near-open" hidden>Åpne</button>
+                  <p id="map-near-text">Du er i søkesonen. Se deg godt rundt i fjell, murer og krinker og kroker — her er et jernhode gjemt.</p>
+                  <div class="map-near-actions">
+                    <button class="map-near-hint" type="button" id="map-near-hint">Se hint</button>
+                    <button class="map-near-open" type="button" id="map-near-open">Jeg fant hodet!</button>
+                  </div>
                 </div>
                 <div class="map-gps-controls">
                   <button class="map-pill map-gps-btn" type="button" id="map-gps-btn" aria-pressed="false">${icons.pin} Min posisjon</button>
@@ -2626,8 +2744,8 @@
                 <div class="sheet-grabber" id="sheet-handle" title="Dra for å utvide"></div>
                 <div class="row between">
                   <div>
-                    <b style="font-size:16px">Turkart · Flekkefjord</b>
-                    <p class="xs muted">Høydekurver og terreng fra Kartverket</p>
+                    <b style="font-size:16px">Kartet over Flekkefjord</b>
+                    <p class="xs muted">Stier, vann og byrom — følg sporene etter jernhodene.</p>
                   </div>
                   <button class="chip" data-nav="filtre">${icons.sliders} Filtrer</button>
                 </div>
@@ -2637,17 +2755,17 @@
                   ).join('')}
                 </div>
                 <div class="sheet-extra mt-3">
-                  <p class="xs muted">Kartgrunnlaget viser terreng og stier rundt Flekkefjord. Last ned utsnittet før avreise hvis du går i områder uten dekning.</p>
-                  <p class="xs muted" id="verified-summary">103 verifiserte hoder er merket rødt · 107 er målet.</p>
+                  <p class="xs muted">Kartet viser stier, vann og byrom rundt Flekkefjord. Lagre det før avreise hvis du går i områder uten dekning.</p>
+                  <p class="xs muted" id="verified-summary">Røde ringer viser steder der et jernhode ennå gjemmer seg · 107 er målet.</p>
                 </div>
                 <button class="btn btn-secondary mt-3" data-download-map="flekkefjord-area">
                   ${state.offlineMaps['flekkefjord-area']
-                    ? `${icons.check} Kartutsnitt lagret uten nett (12,4 MB)`
+                    ? `${icons.check} Kartet er lagret for turen`
                     : state.downloadingMapId === 'flekkefjord-area'
-                      ? 'Laster ned kartutsnitt …'
-                      : `${icons.download} Last ned kart før turen (12,4 MB)`}
+                      ? 'Lagrer kartet …'
+                      : `${icons.download} Lagre kartet for turen uten nett (12,4 MB)`}
                 </button>
-                <button class="btn btn-primary mt-2" data-nav="detaljer">Åpne «${trail.title}» →</button>
+                <button class="btn btn-primary mt-2" data-nav="detaljer">Utforsk «${trail.title}» →</button>
               </div>
             </div>`;
 
@@ -2898,7 +3016,8 @@
             </div>`;
         }
 
-        case 'funnet':
+        case 'funnet': {
+          const foundName = state.selectedHead ? state.selectedHead.name : trail.headTitle;
           return `
             <div class="pad" style="text-align:center;padding-top:20px">
               <div class="success-badge">
@@ -2906,20 +3025,27 @@
                   <path d="M20 6 9 17l-5-5"/>
                 </svg>
               </div>
-              <h1 class="screen-title">Et nytt ansikt funnet!</h1>
-              <p class="small muted mt-2 tabular">${state.foundCount} av ${state.totalHeads} jernhoder i samlingen din</p>
+              <h1 class="screen-title">Du fant det!</h1>
+              <p class="small muted mt-2 tabular">${state.foundCount} av ${state.totalHeads} jernhoder er nå i samlingen din.</p>
 
               <div class="card mt-4" style="padding:0;overflow:hidden">
                 ${sculptureArtwork(trail.artVariant, 175)}
                 <div class="row between" style="padding:12px 14px">
-                  <b class="xs">Jernhoder · Flekkefjord</b>
-                  <span class="xs tabular" style="color:var(--accent);font-weight:800">${state.foundCount} / ${state.totalHeads} · #finnhodet</span>
+                  <b class="xs">${CHAPTER_CONFIG.title} · ${CHAPTER_CONFIG.place}</b>
+                  <span class="xs tabular" style="color:var(--accent);font-weight:800">${state.foundCount} / ${state.totalHeads} · #finnhodet #hiddenheads</span>
                 </div>
               </div>
 
-              <button class="btn btn-primary mt-3" id="share-card-btn">${icons.share} Del funnet (#finnhodet)</button>
+              <div class="card mt-3" style="text-align:left">
+                <b class="small">${escapeHtml(foundName)}</b>
+                <p class="xs muted mt-2">${trail.story}</p>
+                <button class="btn btn-secondary mt-3" data-nav="detaljer">Les historien til verket</button>
+              </div>
+
+              <button class="btn btn-primary mt-3" id="share-card-btn">${icons.share} Del funnet (#finnhodet #hiddenheads)</button>
               <button class="btn btn-secondary mt-2" data-nav="samling">Gå til samlingen min</button>
             </div>`;
+        }
 
         case 'samling': {
           const deg = Math.round((state.foundCount / state.totalHeads) * 360);
@@ -2948,12 +3074,12 @@
 
               <div class="card mt-3">
                 <div class="row between">
-                  <b class="small">Verifiserte hoder</b>
+                  <b class="small">Jernhoder i samlingen</b>
                   <span class="pill-badge tabular">${foundHeads.length} / ${state.verifiedMeta ? state.verifiedMeta.totalTarget : 107}</span>
                 </div>
                 <p class="xs muted mt-2">${foundHeads.length
-                  ? 'Registrert fra kartet og 07 Underveis.'
-                  : 'Ingen verifiserte hoder registrert ennå — åpne kartet og velg en rød prikk.'}</p>
+                  ? 'Funnet på kartet og underveis på turen.'
+                  : 'Ingen jernhoder i samlingen ennå — åpne kartet og følg en rød ring.'}</p>
                 ${foundHeads.length
                   ? `<div class="row wrap mt-2" style="gap:6px">${foundHeads.slice(0, 10).map(head => `<span class="pill-badge pill-forest">✓ ${escapeHtml(head.name)}</span>`).join('')}${foundHeads.length > 10 ? `<span class="xs muted">+${foundHeads.length - 10}</span>` : ''}</div>`
                   : ''}
@@ -2970,13 +3096,7 @@
                 }).join('')}
               </div>
 
-              <h2 class="section-label">Andre hodejakter</h2>
-              <div class="card card-interactive" data-nav="region">
-                <div class="row between"><b>Knaben · Kvinesdal</b><span class="xs muted">Se samling →</span></div>
-              </div>
-              <div class="card card-interactive mt-2" data-nav="region">
-                <div class="row between"><b>Åseral</b><span class="xs muted">Se samling →</span></div>
-              </div>
+              ${hiddenHeadsPassportHtml()}
             </div>`;
         }
 
@@ -3023,20 +3143,9 @@
             ${sculptureArtwork(2, 185)}
             <div class="pad">
               <h1 class="screen-title">Hodejakt i regionen</h1>
-              <p class="small muted mt-2">Flere steder. Samme nysgjerrighet for Christian Sundes kunst i landskapet.</p>
+              <p class="small muted mt-2">Jernhodene er kapittel 1 i HiddenHeads. Utforsk søstersamlingene — samme jakt, nye steder og nye historier.</p>
 
-              <div class="card card-interactive mt-4" data-nav="utforsk">
-                <div class="row"><b class="tabular" style="color:var(--accent);width:36px">107</b><div><b>Jernhoder</b><p class="xs muted">Flekkefjord · hovedprosjekt</p></div></div>
-              </div>
-              <div class="card card-interactive mt-2" data-nav="sammen">
-                <div class="row"><b class="tabular" style="color:var(--accent);width:36px">01</b><div><b>Knaben</b><p class="xs muted">Kvinesdal · kunst og gruvehistorie</p></div></div>
-              </div>
-              <div class="card card-interactive mt-2" data-nav="sponsor">
-                <div class="row"><b class="tabular" style="color:var(--accent);width:36px">02</b><div><b>Åseral</b><p class="xs muted">Oppdag flere hodeprosjekter</p></div></div>
-              </div>
-              <a class="card card-interactive mt-2" style="display:block;color:inherit;text-decoration:none" href="https://www.flekkefjord.kommune.no/tjenester/kultur-idrett-og-fritid/kultur/offentlig-kunst/rod-loper/" target="_blank" rel="noopener noreferrer">
-                <div class="row"><b class="tabular" style="color:var(--accent);width:36px">03</b><div><b>Rød løper</b><p class="xs muted">Tollbodplassen · kunstverket i byen</p></div></div>
-              </a>
+              ${hiddenHeadsPassportHtml()}
             </div>`;
 
         case 'sponsor':
@@ -3826,6 +3935,7 @@
       if (e.target.closest('#gps-toggle')) return toggleGps();
       if (e.target.closest('#map-gps-btn')) return toggleMapGps();
       if (e.target.closest('#map-near-open')) return openNearestHeadFromMap();
+      if (e.target.closest('#map-near-hint')) return openMapHint();
       if (e.target.closest('#quick-checkin-btn')) return registerNewHead();
 
       const dlBtn = e.target.closest('[data-download-map]');
@@ -3865,7 +3975,7 @@
         const trail = getSelectedTrail();
         return shareAndToast({
           title: 'Jernhoder · Flekkefjord',
-          text: `Jernhoder · ${trail.title} · ${state.foundCount}/${state.totalHeads} funnet #finnhodet`,
+          text: `Jernhoder · ${trail.title} · ${state.foundCount}/${state.totalHeads} funnet #finnhodet #hiddenheads`,
           url: SHARE_URL
         });
       }
@@ -3874,7 +3984,7 @@
         const trail = getSelectedTrail();
         return shareAndToast({
           title: 'Jernhoder · Flekkefjord',
-          text: `Jeg fant «${trail.headTitle || trail.title}» i Flekkefjord · ${state.foundCount}/${state.totalHeads} #finnhodet`,
+          text: `Jeg fant «${trail.headTitle || trail.title}» i Flekkefjord · ${state.foundCount}/${state.totalHeads} #finnhodet #hiddenheads`,
           url: SHARE_URL
         });
       }

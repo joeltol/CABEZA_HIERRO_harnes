@@ -119,7 +119,7 @@ results.webError = await shareTrail();
 expect(results.webError.calls.web.length === 1, 'failing share should have been attempted, got ' + results.webError.calls.web.length);
 expect(results.webError.calls.clipboard.length === 1, 'failing share should fall back to clipboard, got ' + results.webError.calls.clipboard.length);
 expect(/https:\/\/christiansunde.no\/finnhodet/.test(results.webError.calls.clipboard[0] || ''), 'clipboard text should include the url');
-expect(results.webError.toast === 'Delingstekst kopiert (#finnhodet)', 'toast after fallback, got ' + results.webError.toast);
+expect(results.webError.toast === 'Delingstekst kopiert (#finnhodet #hiddenheads)', 'toast after fallback, got ' + results.webError.toast);
 
 // 4. User cancels the sheet -> no clipboard, no misleading toast
 await withMode('web-abort');
@@ -133,7 +133,7 @@ await withMode('clipboard');
 results.clipboardOnly = await shareTrail();
 expect(results.clipboardOnly.calls.clipboard.length === 1, 'without a share API the clipboard should be used, got ' + results.clipboardOnly.calls.clipboard.length);
 expect(/Blant stein og skog/.test(results.clipboardOnly.calls.clipboard[0] || ''), 'clipboard text should name the trail');
-expect(results.clipboardOnly.toast === 'Delingstekst kopiert (#finnhodet)', 'clipboard toast, got ' + results.clipboardOnly.toast);
+expect(results.clipboardOnly.toast === 'Delingstekst kopiert (#finnhodet #hiddenheads)', 'clipboard toast, got ' + results.clipboardOnly.toast);
 
 const exceptions = browser.events.filter(event => event.method === 'Runtime.exceptionThrown');
 results.exceptions = exceptions.length;
