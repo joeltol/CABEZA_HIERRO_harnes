@@ -1,17 +1,82 @@
 // Assemble a public, deployable folder ("public/") with only the visitor-facing site.
 // Excludes admin.html, supabase/, docs/, _backups/ and tooling files.
-// Used by GitHub Pages workflow and by any static host (Vercel, Netlify, Cloudflare Pages).
-
-import fs from 'node:fs';
-import path from 'node:path';
+// Used by GitHub Pages workflow and by any static host (Apache/PHP+MySQL shared hosting,
+// Vercel, Netlify, Cloudflare Pages). The result needs no Node.js at runtime.
+import fs from 'fs';
+import path from 'path';
 
 const root = process.cwd();
 const out = path.join(root, 'public');
 
+// Configuración para hosting compartido tipo Apache (respeta .htaccess; otros hosts lo ignoran).
+const HTACCESS = `# Jernhoder - hosting compartido (Apache)
+AddDefaultCharset utf-8
+Options -Indexes
+DirectoryIndex index.html
+
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType image/webp .webp
+  AddType image/svg+xml .svg
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript text/javascript application/json image/svg+xml application/manifest+json
+</IfModule>
+
+<IfModule mod_expires.c>
+  ExpiresActive On
+  # HTML y manifest siempre frescos; CSS/JS una hora; imágenes un mes.
+  ExpiresByType text/html "access plus 0 seconds"
+  ExpiresByType application/manifest+json "access plus 0 seconds"
+  ExpiresByType text/css "access plus 1 hours"
+  ExpiresByType application/javascript "access plus 1 hours"
+  ExpiresByType text/javascript "access plus 1 hours"
+  ExpiresByType image/webp "access plus 30 days"
+  ExpiresByType image/png "access plus 30 days"
+  ExpiresByType image/svg+xml "access plus 30 days"
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+  Header set X-Frame-Options "SAMEORIGIN"
+</IfModule>
+
+# El service worker debe revalidarse siempre.
+<Files "sw.js">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "no-cache"
+  </IfModule>
+</Files>
+
+# HTTPS: descomenta cuando el certificado del panel esté activo (lo exige la PWA).
+# <IfModule mod_rewrite.c>
+#   RewriteEngine On
+#   RewriteCond %{HTTPS} !=on
+#   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+# </IfModule>
+`;
+
 const FILES = ['index.html', 'landing.html', 'app.html', 'app.css', 'app.js', 'web.html', 'base.css', 'style.css', 'manifest.webmanifest', 'sw.js'];
 const DIRS = ['assets', 'vendor', 'data'];
 
-fs.rmSync(out, { recursive: true, force: true });
+function copyDir(from, to) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+    const source = path.join(from, entry.name);
+    const target = path.join(to, entry.name);
+    if (entry.isDirectory()) copyDir(source, target);
+    else fs.copyFileSync(source, target);
+  }
+}
+
+// Node 12 en Windows: rmSync/cpSync no existen; se usa el equivalente disponible.
+if (typeof fs.rmSync === 'function') {
+  fs.rmSync(out, { recursive: true, force: true });
+} else if (fs.existsSync(out)) {
+  fs.rmdirSync(out, { recursive: true });
+}
 fs.mkdirSync(out, { recursive: true });
 
 for (const file of FILES) {
@@ -29,7 +94,7 @@ for (const dir of DIRS) {
     console.warn('skip missing dir:', dir);
     continue;
   }
-  fs.cpSync(from, path.join(out, dir), { recursive: true });
+  copyDir(from, path.join(out, dir));
 }
 
 // The studio page is intentionally NOT published.
@@ -38,6 +103,9 @@ fs.writeFileSync(
   'User-agent: *\nAllow: /\nDisallow: /admin.html\n',
   'utf8'
 );
+
+// Apache shared hosting: MIME correcto, compresión, caché y revalidación del service worker.
+fs.writeFileSync(path.join(out, '.htaccess'), HTACCESS, 'utf8');
 
 const size = (dir) =>
   fs.readdirSync(dir, { withFileTypes: true }).reduce((acc, entry) => {

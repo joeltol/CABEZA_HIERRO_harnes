@@ -63,9 +63,15 @@ npm run context     # genera context-app.json, context-web.json y context-admin.
 
 ## Publicar en Internet
 
-Ver [`docs/deploy-public.md`](docs/deploy-public.md). Resumen: GitHub Pages con
-[`.github/workflows/pages.yml`](.github/workflows/pages.yml) publica solo la web pública
-(`public/`), dejando `admin.html` y el backend fuera del sitio.
+El sitio público es **estático**: no necesita Node.js en el servidor. Dos caminos:
+
+- **Hosting compartido (Apache + MySQL)**: [deploy-shared-hosting.md](docs/deploy-shared-hosting.md).
+  Genera `public/` en local, súbelo por FTP/SFTP y activa HTTPS (la PWA lo exige).
+  `public/.htaccess` ya configura MIME, compresión, caché y `sw.js`.
+- **GitHub Pages**: [deploy-public.md](docs/deploy-public.md) y
+  [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
+
+`admin.html` y el backend quedan fuera del sitio publicado.
 
 ## Stack
 

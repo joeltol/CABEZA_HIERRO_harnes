@@ -1,7 +1,7 @@
 // Service worker mínimo de Jernhoder.
 // Navegación: red primero (la app nunca se queda vieja) y caché como respaldo sin conexión.
 // Recursos mismos-origen: caché primero, con relleno en segundo plano.
-const CACHE = 'jernhoder-v1';
+const CACHE = 'jernhoder-v2';
 const SHELL = [
   './app.html',
   './landing.html',
@@ -41,8 +41,26 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  // CSS y JS van primero a la red: al resubir un archivo, el visitante lo ve en la
+  // siguiente carga; sin conexión se sirve la copia guardada.
+  const isCode = request.destination === 'style' || request.destination === 'script';
+
   event.respondWith((async () => {
     const cached = await caches.match(request);
+
+    if (isCode) {
+      try {
+        const response = await fetch(request);
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then(cache => cache.put(request, copy)).catch(() => {});
+        }
+        return response;
+      } catch (error) {
+        return cached || new Response('', { status: 504, statusText: 'offline' });
+      }
+    }
+
     if (cached) return cached;
     try {
       const response = await fetch(request);

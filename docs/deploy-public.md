@@ -2,6 +2,10 @@
 
 Guía para poner el proyecto online y mantener `admin.html` privado.
 
+> **Hosting compartido con MySQL y sin Node.js**: el sitio público es estático y no ejecuta Node
+> en el servidor. Sigue [deploy-shared-hosting.md](deploy-shared-hosting.md) para el flujo FTP/SFTP,
+> `.htaccess`, HTTPS y la parte de MySQL.
+
 ## Qué se publica y qué no
 
 `scripts/prepare-public.mjs` genera una carpeta `public/` con:
