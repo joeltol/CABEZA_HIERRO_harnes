@@ -668,6 +668,50 @@
     .gps-user-dot { filter: drop-shadow(0 1px 3px rgba(20, 33, 27, 0.45)); }
     .search-zone-ring { filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9)); }
 
+    /* Vær og katalog */
+    .weather-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--surface-glass);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .weather-alert {
+      margin: 8px 0 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .weather-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      text-align: center;
+    }
+    .weather-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 8px 4px;
+      border-radius: 10px;
+      background: rgba(36, 61, 49, 0.05);
+    }
+    .weather-col b { font-size: 12.5px; }
+    .catalog-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .catalog-row:last-child { border-bottom: 0; }
+
     .map-pill {
       pointer-events: auto;
       background: var(--surface-glass);
@@ -1518,6 +1562,7 @@
       selectedHead: null,
       verifiedMeta: null,
       foundHeadIds: [],
+      foundHeadDates: {},
       mapZone: 'Alle',
       pushTriggered30m: false,
       unlockedAlerted: false,
@@ -1620,7 +1665,7 @@
         const allowed = [
           'trails', 'foundCount', 'totalHeads', 'bucketlist', 'user', 'sharedChallenge',
           'offlineMaps', 'collectionTab', 'category', 'difficulty', 'accessibility',
-          'maxKm', 'selectedTrailId', 'detailTab', 'mapStyle', 'distanceMeters'
+          'maxKm', 'selectedTrailId', 'detailTab', 'mapStyle', 'distanceMeters', 'foundHeadIds', 'foundHeadDates'
         ];
         for (const key of allowed) {
           if (parsed.data[key] !== undefined) state[key] = parsed.data[key];
@@ -1682,6 +1727,177 @@
                 : `<a class="card card-interactive" href="${chapter.url}" target="_blank" rel="noopener noreferrer" style="display:block;padding:12px 14px;color:inherit;text-decoration:none">${inner}</a>`;
             }).join('')}
           </div>
+        </div>`;
+    }
+
+    // ---------- Vær (MET/Yr), enkel og cachet ----------
+    const WEATHER_CACHE_KEY = 'jernhoder_weather_v1';
+    const WEATHER_TTL = 30 * 60 * 1000;
+    const WEATHER_URL = 'https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=58.2975&lon=6.6625';
+    let weatherCache = null;
+
+    function readWeatherCache() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY));
+        if (raw && Array.isArray(raw.series) && raw.series.length) return raw;
+      } catch {}
+      return null;
+    }
+
+    function weatherIcon(symbol) {
+      const s = String(symbol || '');
+      if (/thunder/.test(s)) return '⛈️';
+      if (/sleet/.test(s)) return '🌨️';
+      if (/snow/.test(s)) return '❄️';
+      if (/rain/.test(s)) return '🌧️';
+      if (/fog/.test(s)) return '🌫️';
+      if (/partlycloudy/.test(s)) return '⛅';
+      if (/cloudy/.test(s)) return '☁️';
+      return '☀️';
+    }
+
+    function weatherPoint(series, targetMs) {
+      let best = series[0];
+      for (const point of series) {
+        if (Math.abs(new Date(point.time).getTime() - targetMs) < Math.abs(new Date(best.time).getTime() - targetMs)) {
+          best = point;
+        }
+      }
+      return best;
+    }
+
+    function weatherText(point) {
+      return weatherIcon(point.symbol) + ' ' + Math.round(point.temp) + '°C · ' + Math.round(point.wind) + ' m/s';
+    }
+
+    function updateWeatherUI() {
+      const data = weatherCache;
+      const pillIds = ['weather-utforsk', 'weather-kart'];
+      const alertIds = ['weather-alert-utforsk', 'weather-alert-kart'];
+      const strip = document.getElementById('weather-trip-strip');
+      const card = document.getElementById('weather-trip-card');
+
+      if (!data || !data.series.length) {
+        pillIds.forEach(id => { const el = document.getElementById(id); if (el) el.hidden = true; });
+        alertIds.forEach(id => { const el = document.getElementById(id); if (el) { el.hidden = true; el.textContent = ''; } });
+        if (strip) strip.innerHTML = '';
+        if (card) card.hidden = true;
+        return;
+      }
+
+      const now = Date.now();
+      const current = weatherPoint(data.series, now);
+      const severe = current.wind > 12 || /snow|sleet|thunder/.test(current.symbol);
+      const text = weatherText(current);
+      pillIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) { el.textContent = text; el.hidden = false; }
+      });
+
+      const alertText = severe
+        ? '⚠️ Krevende vær nå (' + Math.round(current.wind) + ' m/s) — kle deg godt og velg gjerne en lun rute.'
+        : '';
+      alertIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) { el.textContent = alertText; el.hidden = !severe; }
+      });
+
+      if (strip && card) {
+        const columns = [
+          { label: 'Nå', at: now },
+          { label: '+3t', at: now + 3 * 3600 * 1000 },
+          { label: 'I morgen', at: now + 24 * 3600 * 1000 },
+          { label: 'Overimorgen', at: now + 48 * 3600 * 1000 }
+        ];
+        strip.innerHTML = columns.map(column => {
+          const point = weatherPoint(data.series, column.at);
+          return '<div class="weather-col"><span class="xs muted">' + column.label + '</span>'
+            + '<b>' + weatherIcon(point.symbol) + ' ' + Math.round(point.temp) + '°C</b>'
+            + '<span class="xs muted tabular">' + Math.round(point.wind) + ' m/s</span></div>';
+        }).join('');
+        card.hidden = false;
+      }
+    }
+
+    async function refreshWeather() {
+      const cached = readWeatherCache();
+      if (cached && Date.now() - cached.at < WEATHER_TTL) {
+        weatherCache = cached;
+        updateWeatherUI();
+        return;
+      }
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 6000);
+        const response = await fetch(WEATHER_URL, { signal: controller.signal });
+        clearTimeout(timer);
+        if (!response.ok) throw new Error('weather ' + response.status);
+        const json = await response.json();
+        const timeseries = (json && json.properties && json.properties.timeseries) || [];
+        const series = timeseries.slice(0, 48).map(entry => {
+          const details = (entry.data && entry.data.instant && entry.data.instant.details) || {};
+          const next = (entry.data && entry.data.next_1_hours && entry.data.next_1_hours.summary && entry.data.next_1_hours.summary.symbol_code)
+            || (entry.data && entry.data.next_6_hours && entry.data.next_6_hours.summary && entry.data.next_6_hours.summary.symbol_code)
+            || '';
+          return {
+            time: entry.time,
+            temp: Math.round(details.air_temperature ?? 0),
+            wind: Math.round((details.wind_speed ?? 0) * 10) / 10,
+            symbol: next
+          };
+        }).filter(point => point.time);
+        if (!series.length) throw new Error('no weather');
+        weatherCache = { at: Date.now(), series };
+        try { localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(weatherCache)); } catch {}
+      } catch {
+        // Fallback limpio: sin red se usa la caché anterior o no se muestra nada.
+        weatherCache = cached || null;
+      }
+      updateWeatherUI();
+    }
+
+    // ---------- Nombres reales de los jernhoder ----------
+    function headNumber(head) {
+      const index = Array.isArray(verifiedHeads) ? verifiedHeads.findIndex(item => item.id === head.id) : -1;
+      if (index >= 0) return String(index + 1).padStart(3, '0');
+      const match = String(head && head.id ? head.id : '').match(/(\d+)/);
+      return match ? match[1].padStart(3, '0') : '000';
+    }
+
+    function headLabel(head) {
+      return head ? '#' + headNumber(head) + ' · ' + head.name : '';
+    }
+
+    function currentHead() {
+      if (state.selectedHead) return state.selectedHead;
+      if (!Array.isArray(verifiedHeads) || !verifiedHeads.length) return null;
+      const trail = getSelectedTrail();
+      if (!trail || trail.lat == null) return null;
+      let best = null;
+      verifiedHeads.forEach(head => {
+        if (typeof head.latitude !== 'number' || typeof head.longitude !== 'number') return;
+        const meters = haversineMeters(trail.lat, trail.lng, head.latitude, head.longitude);
+        if (!best || meters < best.meters) best = { head, meters };
+      });
+      return best ? best.head : null;
+    }
+
+    function formatFoundDate(iso) {
+      if (!iso) return '';
+      const date = new Date(iso);
+      if (isNaN(date.getTime())) return '';
+      try {
+        return new Intl.DateTimeFormat('nb-NO', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+      } catch {
+        return date.toLocaleDateString('nb-NO');
+      }
+    }
+
+    function projectStoryHtml() {
+      return `
+        <div class="card mt-3">
+          <b class="small">Om Jernhoder · Christian Sunde</b>
+          <p class="xs muted mt-2">Christian Sunde har formet 107 jernhoder som er gjemt i stein, skog og byrom rundt Flekkefjord. Hvert hode har sitt eget uttrykk, og stedene rundt dem er like mye en del av verket. Se deg rundt, ta vare på naturen og del opplevelsen med noen du er glad i.</p>
         </div>`;
     }
 
@@ -2053,6 +2269,7 @@
       // El cabeza verificada elegida en el mapa pasa a «funnet» y se repinta al instante.
       if (state.selectedHead && !isHeadFound(state.selectedHead)) {
         state.foundHeadIds.push(state.selectedHead.id);
+        state.foundHeadDates[state.selectedHead.id] = new Date().toISOString();
         if (leafletMap) drawVerifiedHeads(false);
       }
       setIsland(`Funnet · ${state.foundCount}/${state.totalHeads}`, true);
@@ -2650,6 +2867,10 @@
                 <button class="icon-btn" data-nav="filtre" aria-label="Åpne filtre">${icons.sliders}</button>
               </div>
               <p class="small muted mt-2">107 jernhoder av Christian Sunde er gjemt i stein, skog og byrom rundt Flekkefjord — hvert hode har sitt eget uttrykk og sin egen historie.</p>
+              <div class="row wrap mt-2" style="gap:6px">
+                <span class="weather-pill" id="weather-utforsk" hidden></span>
+              </div>
+              <p class="weather-alert" id="weather-alert-utforsk" hidden></p>
 
               <div class="search-box">
                 ${icons.search}
@@ -2718,6 +2939,7 @@
             <div class="map-screen">
               <div class="map-floating-top">
                 <span class="map-pill tabular" id="verified-count">103 / 107</span>
+                <span class="map-pill weather-pill" id="weather-kart" hidden></span>
                 <button class="map-pill" id="toggle-map-layer" style="border:0;cursor:pointer">
                   ${icons.layers} <span id="map-layer-label">${state.mapStyle === 'topo' ? 'Topografisk' : 'Gråtone'}</span>
                 </button>
@@ -2749,6 +2971,7 @@
                   </div>
                   <button class="chip" data-nav="filtre">${icons.sliders} Filtrer</button>
                 </div>
+                <p class="weather-alert" id="weather-alert-kart" hidden></p>
                 <div class="zone-chips" role="group" aria-label="Filtrer etter område">
                   ${['Alle', ...HEAD_ZONES].map(zone =>
                     `<button class="chip ${state.mapZone === zone ? 'active' : ''}" data-map-zone="${escapeHtml(zone)}">${escapeHtml(zone)}</button>`
@@ -2808,9 +3031,15 @@
         }
 
         case 'detaljer': {
+          const detailHead = currentHead();
           let tabPanel = '';
           if (state.detailTab === 'Om') {
-            tabPanel = `<p class="small muted">${trail.story}</p>`;
+            tabPanel = `
+              <div class="card">
+                <b class="xs">Hint</b>
+                <p class="xs muted mt-2">${trail.hint}</p>
+              </div>
+              ${projectStoryHtml()}`;
           } else if (state.detailTab === 'Turen') {
             tabPanel = `
               <p class="small muted">Område: <b>${trail.area}</b>. Tilrettelagt for: <b>${trail.accessibility.join(', ')}</b>.</p>
@@ -2872,13 +3101,21 @@
                 <span class="pill-badge">${trail.area} · ${trail.difficulty}</span>
                 ${trail.found ? `<span class="pill-badge pill-forest">✓ Funnet i samling</span>` : ''}
               </div>
-              <h1 class="screen-title mt-2">${trail.headTitle}</h1>
+              <h1 class="screen-title mt-2">${detailHead ? headLabel(detailHead) : trail.headTitle}</h1>
               <p class="small muted mt-2">${trail.title} · ${trail.artist}</p>
 
               <div class="metrics-row tabular">
                 <div><b>${trail.km.toFixed(1)} km</b><span>Lengde</span></div>
                 <div><b>↑ ${trail.ascent} m</b><span>Stigning</span></div>
                 <div><b>${trail.minutes} min</b><span>Anslått tid</span></div>
+              </div>
+
+              <div class="card mt-3" id="weather-trip-card" hidden>
+                <div class="row between">
+                  <b class="xs">Været for turen</b>
+                  <span class="xs muted">MET · Yr</span>
+                </div>
+                <div class="weather-strip mt-2" id="weather-trip-strip"></div>
               </div>
 
               <a class="btn btn-secondary mt-3" href="${directionsUrl(trail.lat, trail.lng)}" target="_blank" rel="noopener noreferrer">
@@ -3017,7 +3254,8 @@
         }
 
         case 'funnet': {
-          const foundName = state.selectedHead ? state.selectedHead.name : trail.headTitle;
+          const foundHead = state.selectedHead || currentHead();
+          const foundName = foundHead ? headLabel(foundHead) : trail.headTitle;
           return `
             <div class="pad" style="text-align:center;padding-top:20px">
               <div class="success-badge">
@@ -3038,11 +3276,12 @@
 
               <div class="card mt-3" style="text-align:left">
                 <b class="small">${escapeHtml(foundName)}</b>
-                <p class="xs muted mt-2">${trail.story}</p>
-                <button class="btn btn-secondary mt-3" data-nav="detaljer">Les historien til verket</button>
+                <p class="xs muted mt-2"><b>Hint:</b> ${trail.hint}</p>
               </div>
+              <div style="text-align:left">${projectStoryHtml()}</div>
 
               <button class="btn btn-primary mt-3" id="share-card-btn">${icons.share} Del funnet (#finnhodet #hiddenheads)</button>
+              <button class="btn btn-secondary mt-2" data-nav="detaljer">Se verket i detaljer</button>
               <button class="btn btn-secondary mt-2" data-nav="samling">Gå til samlingen min</button>
             </div>`;
         }
@@ -3081,7 +3320,10 @@
                   ? 'Funnet på kartet og underveis på turen.'
                   : 'Ingen jernhoder i samlingen ennå — åpne kartet og følg en rød ring.'}</p>
                 ${foundHeads.length
-                  ? `<div class="row wrap mt-2" style="gap:6px">${foundHeads.slice(0, 10).map(head => `<span class="pill-badge pill-forest">✓ ${escapeHtml(head.name)}</span>`).join('')}${foundHeads.length > 10 ? `<span class="xs muted">+${foundHeads.length - 10}</span>` : ''}</div>`
+                  ? `<div class="mt-2">${foundHeads.slice(0, 12).map(head => {
+                      const foundDate = formatFoundDate(state.foundHeadDates[head.id]);
+                      return `<div class="catalog-row"><b class="xs">#${headNumber(head)} · ${escapeHtml(head.name)}</b><span class="xs muted">${foundDate || 'Funnet'}</span></div>`;
+                    }).join('')}${foundHeads.length > 12 ? `<p class="xs muted mt-2">+${foundHeads.length - 12} flere i samlingen</p>` : ''}</div>`
                   : ''}
               </div>
 
@@ -3733,6 +3975,7 @@
       requestAnimationFrame(() => bindTouchMotion());
 
       renderInspector();
+      updateWeatherUI();
     }
 
     function renderInspector() {
@@ -4182,6 +4425,7 @@
     window.onload = function () {
       render('fade');
       loadVerifiedHeads();
+      refreshWeather();
     };
   </script>
 </body>
