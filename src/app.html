@@ -2251,6 +2251,12 @@
       if (handle) GeoAdapter.clear(handle).catch(() => {});
       syncGpsButton();
       if (!silent) showToast('GPS er slått av');
+      if (state.screen === 'kart') {
+        const pill = document.getElementById('map-gps-status');
+        if (pill) { pill.hidden = true; pill.textContent = ''; }
+        const mapBtn = document.getElementById('map-gps-btn');
+        if (mapBtn) mapBtn.disabled = false;
+      }
     }
 
     function gpsError(error) {
@@ -2264,6 +2270,9 @@
         : timedOut
           ? 'GPS svarte ikke. Gå ut i åpent terreng og prøv igjen.'
           : 'Kunne ikke hente GPS. Sjekk at posisjon er på, eller bruk simulatoren.');
+      if (state.screen === 'kart') {
+        setMapGpsStatus(denied ? 'GPS-tilgang avslått' : 'GPS utilgjengelig', 'denied');
+      }
     }
 
     function onGpsFix(position) {
@@ -2280,6 +2289,12 @@
       updateProximity(Math.max(0, Math.round(smoothGpsDistance(meters))));
       syncProximityUI();
       syncGpsButton();
+      if (state.screen === 'kart') {
+        updateMapGpsMarker(position.coords.latitude, position.coords.longitude, false);
+        setMapGpsStatus('GPS aktiv', 'active');
+        const mapBtn = document.getElementById('map-gps-btn');
+        if (mapBtn) mapBtn.disabled = false;
+      }
     }
 
     let gpsStarting = false;
@@ -2295,12 +2310,14 @@
       state.gpsAccuracy = null;
       gpsRecent = [];
       syncGpsButton();
+      if (state.screen === 'kart') setMapGpsStatus('Søker GPS…', 'searching');
       showToast('Slår på GPS …');
       try {
         const granted = await GeoAdapter.request();
         if (!granted) {
           stopGpsWatch(true);
           showToast('GPS ble avslått. Tillat posisjon for appen.');
+          if (state.screen === 'kart') setMapGpsStatus('GPS-tilgang avslått', 'denied');
           return;
         }
         if (!state.gpsActive) return; // slått av mens tillatelsen ble hentet
@@ -2326,7 +2343,6 @@
     // ---------- GPS på kartet (03 Kart) ----------
     const MAP_GPS_OPTIONS = { enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 };
     let mapGpsMarker = null;
-    let mapGpsRequest = 0;
 
     function setMapGpsStatus(text, kind) {
       const pill = document.getElementById('map-gps-status');
@@ -2336,7 +2352,40 @@
       pill.setAttribute('data-state', kind || 'active');
     }
 
+    function nearestVerifiedHead(lat, lng) {
+      if (!Array.isArray(verifiedHeads) || !verifiedHeads.length) return null;
+      let best = null;
+      verifiedHeads.forEach((head) => {
+        if (typeof head.latitude !== 'number' || typeof head.longitude !== 'number') return;
+        const meters = haversineMeters(lat, lng, head.latitude, head.longitude);
+        if (!best || meters < best.meters) best = { head, meters };
+      });
+      return best;
+    }
+
+    function updateMapGpsMarker(lat, lng, recenter) {
+      if (!leafletMap) return;
+      const latlng = [lat, lng];
+      if (!mapGpsMarker) {
+        mapGpsMarker = L.circleMarker(latlng, {
+          radius: 8,
+          color: '#ffffff',
+          weight: 3,
+          fillColor: '#1d4ed8',
+          fillOpacity: 1,
+          className: 'gps-user-dot'
+        }).addTo(leafletMap);
+      } else {
+        mapGpsMarker.setLatLng(latlng);
+      }
+      if (recenter) leafletMap.setView(latlng, Math.max(16, leafletMap.getZoom()), { animate: true });
+    }
+
     function locateUserOnMap() {
+      if (state.gpsActive) {
+        stopGpsWatch();
+        return;
+      }
       const btn = document.getElementById('map-gps-btn');
       if (!leafletMap || !('geolocation' in navigator)) {
         setMapGpsStatus('GPS-tilgang avslått', 'denied');
@@ -2344,30 +2393,27 @@
       }
       setMapGpsStatus('Søker GPS…', 'searching');
       if (btn) btn.disabled = true;
-      const requestId = ++mapGpsRequest;
       navigator.geolocation.getCurrentPosition((position) => {
-        if (requestId !== mapGpsRequest || !leafletMap) return;
-        const latlng = [position.coords.latitude, position.coords.longitude];
-        if (!mapGpsMarker) {
-          mapGpsMarker = L.circleMarker(latlng, {
-            radius: 8,
-            color: '#ffffff',
-            weight: 3,
-            fillColor: '#1d4ed8',
-            fillOpacity: 1,
-            className: 'gps-user-dot'
-          }).addTo(leafletMap);
-        } else {
-          mapGpsMarker.setLatLng(latlng);
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+        const nearest = nearestVerifiedHead(lat, lng);
+        if (nearest) {
+          state.selectedHead = {
+            id: nearest.head.id,
+            name: nearest.head.name,
+            zone: nearest.head.zone,
+            lat: nearest.head.latitude,
+            lng: nearest.head.longitude
+          };
         }
-        leafletMap.setView(latlng, Math.max(16, leafletMap.getZoom()), { animate: true });
-        setMapGpsStatus('GPS aktiv', 'active');
+        updateMapGpsMarker(lat, lng, true);
         if (btn) btn.disabled = false;
+        // Reutiliza el motor de proximidad de «Underveis»: aviso a 30 m y
+        // desbloqueo a 5 m (háptica + notificación) también desde el mapa.
+        void startGpsWatch();
       }, () => {
-        if (requestId !== mapGpsRequest) return;
         setMapGpsStatus('GPS-tilgang avslått', 'denied');
-        const button = document.getElementById('map-gps-btn');
-        if (button) button.disabled = false;
+        if (btn) btn.disabled = false;
       }, MAP_GPS_OPTIONS);
     }
 
