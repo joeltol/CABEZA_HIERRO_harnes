@@ -43,6 +43,17 @@ npm run test:app   # GPS, alertas y compartir en Chrome headless (src/app.html +
 Necesita Chrome o Edge (o `CHROME_PATH`) y Node ≥ 20. Si el `node` del PATH es más antiguo,
 el runner se reejecuta solo con el Node que trae Harness.
 
+## Entrada por QR y PWA
+
+Los carteles de inicio de ruta llevan `app.html?trail=<id>&source=qr`: al escanearlos con la
+cámara del móvil se abre 05 Detaljer en esa ruta, sin barreras, con una tarjeta de bienvenida
+para quien no conoce el proyecto. La URL se limpia con `history.replaceState` y también se
+acepta la forma `#trail=`. **No hay escáner QR dentro de la app.**
+
+La web es instalable (`manifest.webmanifest` + `sw.js`): la acción «Legg til på hjemskjermen»
+aparece solo cuando el navegador ofrece la instalación, y el GPS y el registro funcionan igual
+en el navegador sin instalar nada.
+
 ## Contexto para agentes / desarrollo
 
 ```bash

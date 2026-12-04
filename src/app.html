@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#f5f3ed">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
   <title>Jernhoder · Flekkefjord App</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1536,6 +1538,7 @@
       gpsActive: false,
       gpsAccuracy: null,
       gpsWatch: null,
+      landing: null,
       pushTriggered30m: false,
       unlockedAlerted: false,
       unlockedPulse: false,
@@ -1577,7 +1580,8 @@
               gpsWatch: null,
               gpsAccuracy: null,
               pushTriggered30m: false,
-              unlockedAlerted: false
+              unlockedAlerted: false,
+              landing: null
             });
           }
         } catch {}
@@ -1585,13 +1589,51 @@
       save() {
         try {
           const wasGpsActive = state.gpsActive;
-          const { history, reviewModalOpen, gpsActive, gpsWatch, gpsAccuracy, ...clean } = state;
+          const { history, reviewModalOpen, gpsActive, gpsWatch, gpsAccuracy, landing, ...clean } = state;
           if (wasGpsActive) delete clean.distanceMeters;
           localStorage.setItem(this.key, JSON.stringify(clean));
         } catch {}
       }
     };
     AppStorage.load();
+
+    // ---------- Entrada por URL: QR de cartel (?trail=...&source=qr) ----------
+    // El QR físico no se escanea dentro de la app: abre la web en la ruta y aquí se
+    // entra directo a 05 Detaljer, con una bienvenida para quien no conoce el proyecto.
+    let installPromptEvent = null;
+
+    function readLaunchLink() {
+      const sources = [location.search, location.hash.replace(/^#/, '')];
+      for (const raw of sources) {
+        if (!raw) continue;
+        const params = new URLSearchParams(raw);
+        const trailId = params.get('trail');
+        if (trailId) return { trailId, source: params.get('source') || 'link' };
+      }
+      return null;
+    }
+
+    function applyLaunchLink() {
+      const link = readLaunchLink();
+      if (!link) return false;
+      const trail = state.trails.find(candidate => candidate.id === link.trailId);
+      if (trail) {
+        state.selectedTrailId = trail.id;
+        state.detailTab = 'Om';
+        state.screen = 'detaljer';
+        state.history = [];
+        state.landing = { trailId: trail.id, source: link.source };
+      }
+      // La URL se limpia siempre: un cartel no debe dejar parámetros en el historial.
+      try { history.replaceState(null, '', location.pathname); } catch {}
+      return Boolean(trail);
+    }
+
+    function syncInstallButton() {
+      const button = document.getElementById('install-app');
+      if (!button) return;
+      button.hidden = !installPromptEvent;
+    }
 
     const screenMeta = [
       { id: 'velkommen', num: '01', name: 'Velkommen', tab: null, darkStatus: true, hideBar: true },
@@ -2492,6 +2534,17 @@
               <h1 class="screen-title mt-2">${trail.headTitle}</h1>
               <p class="small muted mt-2">${trail.title} · ${trail.artist}</p>
 
+              ${state.landing ? `
+                <div class="card mt-3" id="welcome-card" style="padding:14px">
+                  <b style="font-size:15px">Velkommen til Jernhoder</b>
+                  <p class="xs muted mt-2">107 kunstverk av Christian Sunde i Flekkefjord – utforsk gratis rett i nettleseren, uten nedlasting.</p>
+                  <div class="row wrap mt-3" style="gap:8px">
+                    <button class="btn btn-primary" style="flex:1;min-width:140px" data-nav="underveis">Start turen</button>
+                    <button class="btn btn-secondary" id="install-app" ${installPromptEvent ? '' : 'hidden'}>Legg til på hjemskjermen</button>
+                  </div>
+                  <button class="xs muted" id="dismiss-welcome" style="border:0;background:none;padding:8px 0 0;cursor:pointer">Skjul</button>
+                </div>` : ''}
+
               <div class="metrics-row tabular">
                 <div><b>${trail.km.toFixed(1)} km</b><span>Lengde</span></div>
                 <div><b>↑ ${trail.ascent} m</b><span>Stigning</span></div>
@@ -3383,6 +3436,29 @@
         location.reload();
       }
 
+      if (e.target.closest('#install-app')) {
+        if (!installPromptEvent) return;
+        const prompt = installPromptEvent;
+        installPromptEvent = null;
+        syncInstallButton();
+        prompt.prompt();
+        if (prompt.userChoice && typeof prompt.userChoice.then === 'function') {
+          prompt.userChoice
+            .then(choice => {
+              if (choice && choice.outcome === 'accepted') showToast('Jernhoder er lagt på hjemskjermen');
+            })
+            .catch(() => {});
+        }
+        return;
+      }
+
+      if (e.target.closest('#dismiss-welcome')) {
+        state.landing = null;
+        const card = document.getElementById('welcome-card');
+        if (card) card.remove();
+        return;
+      }
+
       if (e.target.closest('#share-trail')) {
         const trail = getSelectedTrail();
         return shareAndToast({
@@ -3585,7 +3661,32 @@
 
     window.addEventListener('pagehide', () => stopGpsWatch(true));
 
+    // Instalación opcional (PWA): el navegador solo ofrece el aviso cuando la web cumple
+    // los requisitos (manifest + service worker). Si no, el botón queda oculto.
+    window.addEventListener('beforeinstallprompt', event => {
+      event.preventDefault();
+      installPromptEvent = event;
+      syncInstallButton();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      installPromptEvent = null;
+      syncInstallButton();
+    });
+
+    // Un enlace profundo puede llegar también como #trail=... sin recargar la página.
+    window.addEventListener('hashchange', () => {
+      if (applyLaunchLink()) render('none');
+    });
+
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
     window.onload = function () {
+      applyLaunchLink();
       render('fade');
     };
   </script>

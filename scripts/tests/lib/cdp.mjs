@@ -49,6 +49,7 @@ export async function openBrowser({ url, port, stub = '' }) {
     '--no-first-run',
     '--no-default-browser-check',
     '--disable-gpu',
+    '--no-proxy-server',
     '--allow-file-access-from-files',
     'about:blank'
   ], { stdio: 'ignore', windowsHide: true });
@@ -89,10 +90,13 @@ export async function openBrowser({ url, port, stub = '' }) {
 
   function waitLoad(timeout = 20000) {
     const start = Date.now();
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
       const tick = () => {
-        if (events.some(event => event.method === 'Page.loadEventFired')) return resolve();
-        if (Date.now() - start > timeout) return reject(new Error('page load timeout'));
+        const done = events.some(event =>
+          event.method === 'Page.loadEventFired' || event.method === 'Page.domContentEventFired');
+        // Los recursos externos (fuentes, Leaflet) pueden tardar: el DOM ya está listo
+        // y la app se da por arrancada con waitFor, así que no bloqueamos el test aquí.
+        if (done || Date.now() - start > timeout) return resolve();
         setTimeout(tick, 100);
       };
       tick();
@@ -114,6 +118,13 @@ export async function openBrowser({ url, port, stub = '' }) {
     await waitLoad();
   }
 
+  async function goto(url) {
+    events.length = 0;
+    await send('Page.navigate', { url });
+    await waitLoad();
+    await waitFor(`!!document.querySelector('[data-jump="underveis"]')`, 15000);
+  }
+
   function close() {
     try { ws.close(); } catch {}
     try { child.kill(); } catch {}
@@ -121,12 +132,14 @@ export async function openBrowser({ url, port, stub = '' }) {
 
   await send('Page.enable');
   await send('Runtime.enable');
+  await send('Network.enable');
   if (stub) await send('Page.addScriptToEvaluateOnNewDocument', { source: stub });
   await send('Page.navigate', { url });
   await waitLoad();
-  await waitFor(`!!document.querySelector('[data-jump="underveis"]')`, 15000);
+  const booted = await waitFor(`!!document.querySelector('[data-jump="underveis"]')`, 15000);
+  if (!booted) throw new Error(`app did not boot: ${url}`);
 
-  return { evaluate, send, events, waitLoad, waitFor, reload, close, port };
+  return { evaluate, send, events, waitLoad, waitFor, reload, goto, close, port };
 }
 
 // Small assertion collector shared by the suites.
