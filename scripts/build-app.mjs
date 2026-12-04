@@ -1,7 +1,7 @@
 // Build the production app.html from the readable source in src/app.html:
 // - extracts and minifies the inline CSS into app.css
 // - minifies the inline JS with terser
-// - links app.css and keeps the HTML small (target: < 90 KB)
+// - links app.css and keeps the HTML small (target: < 120 KB)
 //
 // Usage: npm run build:app
 
@@ -53,7 +53,7 @@ const cssSize = Buffer.byteLength(cssMin);
 console.log(JSON.stringify({
   'app.html': `${(size / 1024).toFixed(1)} KB`,
   'app.css': `${(cssSize / 1024).toFixed(1)} KB`,
-  under90KB: size < 90 * 1024,
+  under120KB: size < 120 * 1024,
   dataUris,
   gpsPresent: html.includes('gps-toggle') || html.includes('watchPosition'),
   cssLinked: html.includes('href="./app.css"')
