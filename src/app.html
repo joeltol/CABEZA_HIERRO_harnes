@@ -677,6 +677,31 @@
     }
     .zone-chips .chip { white-space: nowrap; flex: 0 0 auto; }
 
+    /* GPS på kartet (03 Kart) */
+    .map-gps-controls {
+      position: absolute;
+      left: 14px;
+      bottom: 92px;
+      z-index: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .map-gps-btn { border: 0; cursor: pointer; }
+    .map-gps-status {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      max-width: 250px;
+    }
+    .map-gps-status[data-state="searching"] { color: var(--muted); }
+    .map-gps-status[data-state="denied"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .gps-user-dot { filter: drop-shadow(0 1px 3px rgba(20, 33, 27, 0.45)); }
     .map-pill {
       pointer-events: auto;
       background: var(--surface-glass);
@@ -2298,6 +2323,54 @@
       else startGpsWatch();
     }
 
+    // ---------- GPS på kartet (03 Kart) ----------
+    const MAP_GPS_OPTIONS = { enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 };
+    let mapGpsMarker = null;
+    let mapGpsRequest = 0;
+
+    function setMapGpsStatus(text, kind) {
+      const pill = document.getElementById('map-gps-status');
+      if (!pill) return;
+      pill.hidden = false;
+      pill.textContent = text;
+      pill.setAttribute('data-state', kind || 'active');
+    }
+
+    function locateUserOnMap() {
+      const btn = document.getElementById('map-gps-btn');
+      if (!leafletMap || !('geolocation' in navigator)) {
+        setMapGpsStatus('GPS-tilgang avslått', 'denied');
+        return;
+      }
+      setMapGpsStatus('Søker GPS…', 'searching');
+      if (btn) btn.disabled = true;
+      const requestId = ++mapGpsRequest;
+      navigator.geolocation.getCurrentPosition((position) => {
+        if (requestId !== mapGpsRequest || !leafletMap) return;
+        const latlng = [position.coords.latitude, position.coords.longitude];
+        if (!mapGpsMarker) {
+          mapGpsMarker = L.circleMarker(latlng, {
+            radius: 8,
+            color: '#ffffff',
+            weight: 3,
+            fillColor: '#1d4ed8',
+            fillOpacity: 1,
+            className: 'gps-user-dot'
+          }).addTo(leafletMap);
+        } else {
+          mapGpsMarker.setLatLng(latlng);
+        }
+        leafletMap.setView(latlng, Math.max(16, leafletMap.getZoom()), { animate: true });
+        setMapGpsStatus('GPS aktiv', 'active');
+        if (btn) btn.disabled = false;
+      }, () => {
+        if (requestId !== mapGpsRequest) return;
+        setMapGpsStatus('GPS-tilgang avslått', 'denied');
+        const button = document.getElementById('map-gps-btn');
+        if (button) button.disabled = false;
+      }, MAP_GPS_OPTIONS);
+    }
+
     function syncDownloadButton() {
       const btn = document.querySelector('[data-download-map]');
       if (!btn) return;
@@ -2444,6 +2517,10 @@
               <div class="map-legend" aria-label="Tegnforklaring">
                 <span><i style="background:#243d31"></i>Funnet</span>
                 <span><i style="background:#a44c2d"></i>Ikke funnet</span>
+              </div>
+              <div class="map-gps-controls">
+                <button class="map-pill map-gps-btn" type="button" id="map-gps-btn">${icons.pin} Min posisjon</button>
+                <span class="map-pill map-gps-status" id="map-gps-status" role="status" aria-live="polite" data-state="searching" hidden></span>
               </div>
               <div class="bottom-sheet ${state.sheetExpanded ? 'expanded' : ''}" id="draggable-sheet">
                 <div class="sheet-grabber" id="sheet-handle" title="Dra for å utvide"></div>
@@ -3191,6 +3268,11 @@
         headLayer = null;
       }
       leafletMap = L.map(box, { zoomControl: false, attributionControl: false }).setView([58.301, 6.652], 14);
+      mapGpsMarker = null;
+      const gpsPill = document.getElementById('map-gps-status');
+      const gpsBtn = document.getElementById('map-gps-btn');
+      if (gpsPill) { gpsPill.hidden = true; gpsPill.textContent = ''; }
+      if (gpsBtn) gpsBtn.disabled = false;
       L.tileLayer(
         `https://cache.kartverket.no/v1/wmts/1.0.0/${state.mapStyle}/default/webmercator/{z}/{y}/{x}.png`,
         { maxZoom: 18 }
@@ -3611,6 +3693,7 @@
       }
 
       if (e.target.closest('#gps-toggle')) return toggleGps();
+      if (e.target.closest('#map-gps-btn')) return locateUserOnMap();
       if (e.target.closest('#quick-checkin-btn')) return registerNewHead();
 
       const dlBtn = e.target.closest('[data-download-map]');
