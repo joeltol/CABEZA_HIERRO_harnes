@@ -1537,6 +1537,7 @@
       gpsAccuracy: null,
       gpsWatch: null,
       pushTriggered30m: false,
+      unlockedAlerted: false,
       unlockedPulse: false,
       reviewModalOpen: false,
       draftReview: {
@@ -1574,7 +1575,9 @@
               reviewModalOpen: false,
               gpsActive: false,
               gpsWatch: null,
-              gpsAccuracy: null
+              gpsAccuracy: null,
+              pushTriggered30m: false,
+              unlockedAlerted: false
             });
           }
         } catch {}
@@ -1734,23 +1737,117 @@
       banner._timer = setTimeout(() => banner.classList.remove('visible'), 5200);
     }
 
+    // ---------- Feedback al acercarse: haptics + notificación local ----------
+    // Umbrales con histéresis: la alerta se re-arma al alejarse de verdad, no al
+    // oscilar en el borde (30 m -> se re-arma a 40 m; 5 m -> a 10 m).
+    const PROXIMITY = { near: 30, unlock: 5, nearReset: 40, unlockReset: 10 };
+
+    function nativePlugin(name) {
+      const cap = typeof window !== 'undefined' ? window.Capacitor : null;
+      if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform()) return null;
+      return (cap.Plugins && cap.Plugins[name]) || null;
+    }
+
+    async function hapticFeedback(kind) {
+      const Haptics = nativePlugin('Haptics');
+      try {
+        if (Haptics) {
+          if (kind === 'unlock') await Haptics.notification({ type: 'SUCCESS' });
+          else await Haptics.impact({ style: 'LIGHT' });
+          return;
+        }
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(kind === 'unlock' ? [28, 60, 28] : 24);
+        }
+      } catch {}
+    }
+
+    async function localNotification(kind, meters) {
+      const title = kind === 'unlock' ? 'Registrering låst opp' : 'Jernhode i nærheten';
+      const body = kind === 'unlock'
+        ? `Du er på stedet (${meters} m). Du kan registrere funnet nå.`
+        : `Du er innenfor 30 m (${meters} m). Gå nærmere enn 5 m for å låse opp.`;
+      try {
+        const LocalNotifications = nativePlugin('LocalNotifications');
+        if (LocalNotifications) {
+          let permission = await LocalNotifications.checkPermissions();
+          if (permission.display !== 'granted') permission = await LocalNotifications.requestPermissions();
+          if (permission.display !== 'granted') return;
+          await LocalNotifications.schedule({
+            notifications: [{
+              id: kind === 'unlock' ? 1002 : 1001,
+              title,
+              body,
+              channelId: 'jernhoder-proximity',
+              schedule: { at: new Date(Date.now() + 400) }
+            }]
+          });
+          return;
+        }
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          const notice = new Notification(title, { body, tag: `jernhoder-${kind}` });
+          setTimeout(() => { try { notice.close(); } catch {} }, 8000);
+        }
+      } catch {}
+    }
+
+    // Pide permiso al encender el GPS (dentro del gesto del usuario) y prepara el canal Android.
+    async function primeAlertPermissions() {
+      const LocalNotifications = nativePlugin('LocalNotifications');
+      try {
+        if (LocalNotifications) {
+          let permission = await LocalNotifications.checkPermissions();
+          if (permission.display !== 'granted') await LocalNotifications.requestPermissions();
+          await LocalNotifications.createChannel({
+            id: 'jernhoder-proximity',
+            name: 'Jernhoder nærhet',
+            description: 'Varsler når du nærmer deg et jernhode',
+            importance: 4,
+            visibility: 1,
+            vibration: true
+          });
+          return;
+        }
+        if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+          await Notification.requestPermission();
+        }
+      } catch {}
+    }
+
+    function fireProximityAlert(kind, meters) {
+      if (!state.gpsActive) return; // simulador y demo no alertan
+      void hapticFeedback(kind);
+      void localNotification(kind, meters);
+    }
+
     function updateProximity(meters) {
       const prev = state.distanceMeters;
       state.distanceMeters = meters;
-      state.unlockedPulse = meters <= 5 && prev > 5;
+      state.unlockedPulse = meters <= PROXIMITY.unlock && prev > PROXIMITY.unlock;
 
-      if (meters > 30) {
-        state.pushTriggered30m = false;
+      // Re-armar solo al alejarse de verdad del umbral.
+      if (meters > PROXIMITY.nearReset) state.pushTriggered30m = false;
+      if (meters > PROXIMITY.unlockReset) state.unlockedAlerted = false;
+
+      const unlockNow = meters <= PROXIMITY.unlock && !state.unlockedAlerted;
+      const nearNow = meters <= PROXIMITY.near && !state.pushTriggered30m;
+
+      if (meters > PROXIMITY.near) {
         setIsland('Flekkefjord · 107', false);
-      } else if (meters <= 30 && !state.pushTriggered30m) {
+      } else if (nearNow) {
         state.pushTriggered30m = true;
         setIsland(`Nær hode · ${meters} m`, true);
         triggerPushWarning(meters);
-      } else if (meters <= 5 && prev > 5) {
+        if (!unlockNow) fireProximityAlert('near', meters);
+      } else {
+        setIsland(meters <= PROXIMITY.unlock ? `Klar · ${meters} m` : `Nær hode · ${meters} m`, true);
+      }
+
+      if (unlockNow) {
+        state.unlockedAlerted = true;
         setIsland(`Klar til funn · ${meters} m`, true);
         triggerPushWarning(meters);
-      } else {
-        setIsland(meters <= 5 ? `Klar · ${meters} m` : `Nær hode · ${meters} m`, true);
+        fireProximityAlert('unlock', meters);
       }
     }
 
@@ -1770,6 +1867,7 @@
         state.showHintInHike = state.user.autoHints;
         state.distanceMeters = 42;
         state.pushTriggered30m = false;
+        state.unlockedAlerted = false;
       }
       AppStorage.save();
       render(direction);
@@ -2031,6 +2129,7 @@
           return;
         }
         if (!state.gpsActive) return; // slått av mens tillatelsen ble hentet
+        void primeAlertPermissions();
         const handle = await GeoAdapter.watch(onGpsFix, gpsError);
         if (!state.gpsActive) {
           await GeoAdapter.clear(handle);

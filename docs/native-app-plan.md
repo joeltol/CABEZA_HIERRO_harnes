@@ -111,7 +111,13 @@ Estos adaptadores se cargan dinámicamente (`Capacitor.isNativePlatform()`) para
   haversine a las coordenadas de la cabeza, mediana de 3 fijaciones, precisión mostrada
   (±N m, aviso si supera 25 m) y desbloqueo 30 m / 5 m. El estado GPS no se guarda en
   `localStorage`, así que tras recargar nunca queda un «GPS på» fantasma.
-- [ ] Notificación local + haptics al cruzar 30 m y 5 m.
+- [x] Notificación local + haptics al cruzar 30 m y 5 m.
+  Implementado con `hapticFeedback()` y `localNotification()` en `src/app.html`:
+  `@capacitor/haptics` (`impact LIGHT` a 30 m, `notification SUCCESS` a 5 m) y
+  `@capacitor/local-notifications` (canal `jernhoder-proximity`), con respaldo web
+  (`navigator.vibrate` y `Notification`). Umbrales con **histéresis**: la alerta de
+  30 m se re-arma solo al pasar de 40 m, y la de 5 m al pasar de 10 m, así que oscilar
+  en el borde no repite avisos. El simulador no dispara haptics ni notificaciones.
 - [ ] Compartir usa la hoja nativa del sistema.
 - [ ] Registro con cámara y QR en campo.
 - [ ] Persistencia sobrevive a reinstalar (preferences/SQLite + Supabase).
