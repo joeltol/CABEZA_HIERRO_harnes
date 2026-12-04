@@ -641,9 +641,9 @@
     }
     .map-legend {
       position: absolute;
-      top: 92px;
-      left: 16px;
-      z-index: 500;
+      bottom: 38px;
+      left: 12px;
+      z-index: 640;
       display: flex;
       gap: 10px;
       align-items: center;
@@ -687,13 +687,14 @@
     .map-stage .map-canvas { flex: 1; min-height: 0; }
     .map-gps-controls {
       position: absolute;
-      right: 14px;
-      bottom: 36px;
-      z-index: 620;
+      right: 12px;
+      /* 22 px de solape de la hoja inferior + 16 px del área visible del mapa */
+      bottom: 38px;
+      z-index: 650;
       display: flex;
       justify-content: flex-end;
     }
-    .map-gps-btn {
+    .map-pill.map-gps-btn {
       border: 0;
       cursor: pointer;
       background: var(--forest);
@@ -703,9 +704,10 @@
     }
     .map-gps-status {
       position: absolute;
-      top: 56px;
-      left: 16px;
-      z-index: 620;
+      top: 94px;
+      left: 12px;
+      z-index: 650;
+      pointer-events: none;
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.01em;
@@ -721,9 +723,9 @@
     }
     .map-near-banner {
       position: absolute;
-      top: 12px;
-      left: 16px;
-      right: 16px;
+      top: 94px;
+      left: 12px;
+      right: 12px;
       z-index: 650;
       display: flex;
       align-items: center;
@@ -777,7 +779,7 @@
       -webkit-backdrop-filter: blur(22px) saturate(160%);
       border-top: 1px solid rgba(255, 255, 255, 0.75);
       border-radius: 24px 24px 0 0;
-      padding: 10px 20px 94px;
+      padding: 10px 20px 78px;
       box-shadow: 0 -8px 30px rgba(24, 42, 34, 0.1);
       transition: transform var(--t-view) var(--ease-ios);
       touch-action: none;
@@ -2774,18 +2776,18 @@
               </div>
               <div class="map-stage">
                 <div id="app-leaflet-map" class="map-canvas"></div>
+                <span class="map-pill map-gps-status" id="map-gps-status" role="status" aria-live="polite" data-state="searching" hidden></span>
                 <div class="map-near-banner" id="map-near-banner" role="alert" hidden>
                   <p id="map-near-text">Du er nær et jernhode!</p>
                   <button class="map-near-open" type="button" id="map-near-open" hidden>Åpne</button>
                 </div>
-                <span class="map-pill map-gps-status" id="map-gps-status" role="status" aria-live="polite" data-state="searching" hidden></span>
                 <div class="map-gps-controls">
                   <button class="map-pill map-gps-btn" type="button" id="map-gps-btn" aria-pressed="false">${icons.pin} Min posisjon</button>
                 </div>
-              </div>
-              <div class="map-legend" aria-label="Tegnforklaring">
-                <span><i style="background:#243d31"></i>Funnet</span>
-                <span><i style="background:#a44c2d"></i>Ikke funnet</span>
+                <div class="map-legend" aria-label="Tegnforklaring">
+                  <span><i style="background:#243d31"></i>Funnet</span>
+                  <span><i style="background:#a44c2d"></i>Ikke funnet</span>
+                </div>
               </div>
               <div class="bottom-sheet ${state.sheetExpanded ? 'expanded' : ''}" id="draggable-sheet">
                 <div class="sheet-grabber" id="sheet-handle" title="Dra for å utvide"></div>
