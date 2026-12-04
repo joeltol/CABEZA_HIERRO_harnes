@@ -53,8 +53,10 @@ let browser;
 const countMarkers = () => browser.evaluate(`document.querySelectorAll('.leaflet-interactive').length`);
 const countLabel = () => browser.evaluate(`document.getElementById('verified-count')?.textContent || ''`);
 const colours = () => browser.evaluate(`JSON.stringify({
-  rust: document.querySelectorAll('.leaflet-interactive[fill="#a44c2d"]').length,
-  green: document.querySelectorAll('.leaflet-interactive[fill="#243d31"]').length
+  search: Array.from(document.querySelectorAll('.leaflet-interactive'))
+    .filter(p => (p.getAttribute('fill') || '').toLowerCase() === '#d94e28').length,
+  green: Array.from(document.querySelectorAll('.leaflet-interactive'))
+    .filter(p => (p.getAttribute('fill') || '').toLowerCase() === '#243d31').length
 })`).then(JSON.parse);
 
 try {
@@ -70,7 +72,7 @@ try {
   expect(appReady, 'app map should draw 103 verified heads, got ' + results.appMarkers);
   expect(/103\s*\/\s*107/.test(results.appLabel), 'app map should show 103 / 107, got ' + results.appLabel);
   expect(/Funnet/.test(results.legend) && /Ikke funnet/.test(results.legend), 'map legend should name both states, got ' + results.legend);
-  expect(results.initialColours.rust === 103, 'unfound heads should be rust, got ' + results.initialColours.rust);
+  expect(results.initialColours.search === 103, 'unfound heads should draw search areas, got ' + results.initialColours.search);
   expect(results.initialColours.green === 0, 'nothing should be green before registering');
 
   // 2. Zone filter narrows the markers and Alle restores them.
@@ -112,7 +114,7 @@ try {
   await browser.waitFor(`document.querySelectorAll('.leaflet-interactive').length === 103`, 8000);
   results.afterRegister = await colours();
   expect(results.afterRegister.green === 1, 'the registered head should turn green, got ' + results.afterRegister.green);
-  expect(results.afterRegister.rust === 102, 'the rest should stay rust, got ' + results.afterRegister.rust);
+  expect(results.afterRegister.search === 102, 'the rest should stay as search areas, got ' + results.afterRegister.search);
 
   // 4. The popup and the collection both show the found state.
   await browser.evaluate(`(() => {

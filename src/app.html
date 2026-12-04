@@ -654,6 +654,7 @@
     }
     .map-near-open[hidden] { display: none; }
     .gps-user-dot { filter: drop-shadow(0 1px 3px rgba(20, 33, 27, 0.45)); }
+    .search-zone-ring { filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9)); }
 
     .map-pill {
       pointer-events: auto;
@@ -2618,7 +2619,7 @@
                 </div>
                 <div class="map-legend" aria-label="Tegnforklaring">
                   <span><i style="background:#243d31"></i>Funnet</span>
-                  <span><i style="background:#A44C2D;opacity:.55"></i>Ikke funnet</span>
+                  <span><i style="background:#D94E28;opacity:.6"></i>Ikke funnet</span>
                 </div>
               </div>
               <div class="bottom-sheet ${state.sheetExpanded ? 'expanded' : ''}" id="draggable-sheet">
@@ -3323,6 +3324,31 @@
       };
     }
 
+    const SEARCH_ZONE_STYLE = {
+      color: '#B83A1B',
+      fillColor: '#D94E28',
+      fillOpacity: 0.28,
+      weight: 2.2,
+      dashArray: '5, 5',
+      className: 'search-zone-ring'
+    };
+
+    function searchZoneLayer(head) {
+      const center = headSearchCenter(head);
+      const zoom = leafletMap ? leafletMap.getZoom() : 14;
+      if (zoom < 14) {
+        // Zoom ut: radio fijo en pantalla para que el área no desaparezca.
+        return L.circleMarker([center.lat, center.lng], Object.assign({}, SEARCH_ZONE_STYLE, {
+          radius: 13,
+          weight: 2.5
+        }));
+      }
+      // Zoom de calle: área geográfica real de 50 m.
+      return L.circle([center.lat, center.lng], Object.assign({}, SEARCH_ZONE_STYLE, {
+        radius: 50
+      }));
+    }
+
     function drawVerifiedHeads(fit = true) {
       if (!leafletMap || !window.L) return;
       if (!headLayer) headLayer = L.layerGroup().addTo(leafletMap);
@@ -3341,14 +3367,7 @@
           }).bindPopup(headPopupHtml(head)).addTo(headLayer);
         } else {
           // Ikke funnet: åpent søkeområde der hodet ligger innenfor, ikke i sentrum.
-          const center = headSearchCenter(head);
-          L.circle([center.lat, center.lng], {
-            radius: 50,
-            color: '#a44c2d',
-            weight: 1.5,
-            fillColor: '#a44c2d',
-            fillOpacity: 0.18
-          }).bindPopup(headPopupHtml(head)).addTo(headLayer);
+          searchZoneLayer(head).bindPopup(headPopupHtml(head)).addTo(headLayer);
         }
       });
       if (fit && bounds.length) {
@@ -3387,6 +3406,9 @@
         `https://cache.kartverket.no/v1/wmts/1.0.0/${state.mapStyle}/default/webmercator/{z}/{y}/{x}.png`,
         { maxZoom: 18 }
       ).addTo(leafletMap);
+      leafletMap.on('zoomend', () => {
+        if (state.screen === 'kart') drawVerifiedHeads(false);
+      });
       drawVerifiedHeads();
       syncVerifiedCount();
       if (mapGpsActive && mapGpsLastFix) {
