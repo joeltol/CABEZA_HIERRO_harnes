@@ -20,6 +20,16 @@ python -m http.server 8080
 - Planificador: <http://localhost:8080/web.html>
 - Estudio: <http://localhost:8080/admin.html> (demomodus si Supabase no está configurado)
 
+## Editar la app
+
+`app.html` es un **artefacto generado**. La fuente legible está en [`src/app.html`](src/app.html) (HTML + CSS inline + JS sin minificar):
+
+```bash
+npm run build:app   # minifica JS/CSS y genera app.html + app.css
+```
+
+La app ya usa **GPS real** (`navigator.geolocation.watchPosition`) con el slider del inspector como simulador de respaldo.
+
 ## Contexto para agentes / desarrollo
 
 ```bash

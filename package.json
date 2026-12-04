@@ -14,7 +14,8 @@
     "cap:sync": "cap sync",
     "cap:open:android": "cap open android",
     "cap:open:ios": "cap open ios",
-    "cap:doctor": "cap doctor"
+    "cap:doctor": "cap doctor",
+    "build:app": "node scripts/build-app.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.0.0",
@@ -30,6 +31,8 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.0.0",
-    "repomix": "^1.19.0"
+    "csso": "^5.0.5",
+    "repomix": "^1.19.0",
+    "terser": "^5.51.4"
   }
 }

@@ -100,7 +100,10 @@ Estos adaptadores se cargan dinámicamente (`Capacitor.isNativePlatform()`) para
 
 ## 6. Checklist de aceptación (“es real de crearla”)
 
-- [ ] GPS real sustituye al slider (con el slider conservado solo como demo).
+- [x] GPS real sustituye al slider (con el slider conservado solo como demo).
+  Implementado en `app.html` con `navigator.geolocation.watchPosition`: botón «Bruk GPS» en 07 Underveis,
+  haversine a las coordenadas de la cabeza, precisión mostrada y desbloqueo 30 m / 5 m.
+  En la app nativa se cambiará al plugin `@capacitor/geolocation` para permisos del sistema.
 - [ ] Notificación local + haptics al cruzar 30 m y 5 m.
 - [ ] Compartir usa la hoja nativa del sistema.
 - [ ] Registro con cámara y QR en campo.
