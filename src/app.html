@@ -103,92 +103,9 @@
         border: 0;
         border-radius: 0;
         box-shadow: none;
+        padding-top: env(safe-area-inset-top, 0px);
       }
       .inspector-bar { display: none !important; }
-    }
-
-    /* iOS Status Bar + Dynamic Island */
-    .ios-status {
-      height: 44px;
-      padding: 12px 24px 0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 13px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      position: relative;
-      z-index: 40;
-      flex-shrink: 0;
-      transition: color var(--t-ui) var(--ease-out);
-    }
-    .ios-status.dark-mode { color: #ffffff; }
-
-    .dynamic-island {
-      position: absolute;
-      left: 50%;
-      top: 10px;
-      transform: translateX(-50%);
-      height: 26px;
-      min-width: 104px;
-      padding: 0 12px;
-      background: #141c18;
-      border-radius: 999px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      color: #fff;
-      font-size: 11px;
-      font-weight: 600;
-      transition:
-        min-width var(--t-view) var(--ease-spring),
-        padding var(--t-view) var(--ease-spring);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-    }
-    .dynamic-island.expanded {
-      min-width: 204px;
-      padding: 0 14px;
-    }
-    .island-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #6ee7b7;
-      flex-shrink: 0;
-    }
-    .island-label {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 160px;
-    }
-
-    .status-icons {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .signal {
-      width: 14px;
-      height: 10px;
-      background: currentColor;
-      clip-path: polygon(0 100%, 20% 100%, 20% 70%, 0 70%, 28% 100%, 48% 100%, 48% 50%, 28% 50%, 56% 100%, 76% 100%, 76% 25%, 56% 25%, 84% 100%, 100% 100%, 100% 0, 84% 0);
-    }
-    .battery {
-      width: 22px;
-      height: 11px;
-      border: 1.5px solid currentColor;
-      border-radius: 3.5px;
-      padding: 1.5px;
-    }
-    .battery::before {
-      content: "";
-      display: block;
-      height: 100%;
-      width: 82%;
-      background: currentColor;
-      border-radius: 1.5px;
     }
 
     /* Viewport & Directional Motion */
@@ -641,7 +558,7 @@
     }
     .map-legend {
       position: absolute;
-      bottom: 38px;
+      top: 56px;
       left: 12px;
       z-index: 640;
       display: flex;
@@ -688,8 +605,7 @@
     .map-gps-controls {
       position: absolute;
       right: 12px;
-      /* 22 px de solape de la hoja inferior + 16 px del área visible del mapa */
-      bottom: 38px;
+      bottom: 16px;
       z-index: 650;
       display: flex;
       justify-content: flex-end;
@@ -704,7 +620,7 @@
     }
     .map-gps-status {
       position: absolute;
-      top: 94px;
+      top: 96px;
       left: 12px;
       z-index: 650;
       pointer-events: none;
@@ -723,31 +639,33 @@
     }
     .map-near-banner {
       position: absolute;
-      top: 94px;
+      top: 96px;
       left: 12px;
       right: 12px;
-      z-index: 650;
+      z-index: 660;
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 10px;
-      padding: 10px 12px;
-      border-radius: 16px;
-      background: var(--accent);
-      color: #fff;
-      box-shadow: 0 10px 26px rgba(24, 42, 34, 0.28);
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: #F5F3ED;
+      border: 1.5px solid #A44C2D;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+      color: var(--forest);
       font-size: 12.5px;
       font-weight: 700;
     }
     .map-near-banner[hidden] { display: none; }
     .map-near-banner p { margin: 0; flex: 1; }
     .map-near-open {
-      border: 0;
+      border: none;
       cursor: pointer;
-      background: var(--paper);
-      color: var(--forest);
-      font-weight: 800;
+      background: #A44C2D;
+      color: #FFFFFF;
+      font-weight: 600;
       font-size: 12px;
-      padding: 7px 11px;
+      padding: 7px 14px;
       border-radius: 999px;
       white-space: nowrap;
     }
@@ -1403,19 +1321,6 @@
 <body>
   <div class="device-stage">
     <div class="device-frame" role="application" aria-label="Jernhoder mobilapplikasjon">
-      <!-- iOS Status Bar & Dynamic Island -->
-      <header class="ios-status" id="ios-status">
-        <span class="time">9:41</span>
-        <div class="dynamic-island" id="dynamic-island" aria-live="polite">
-          <span class="island-dot"></span>
-          <span class="island-label" id="island-label">Flekkefjord · 107</span>
-        </div>
-        <div class="status-icons" aria-hidden="true">
-          <span class="signal"></span>
-          <span class="battery"></span>
-        </div>
-      </header>
-
       <!-- Main App Viewport -->
       <main class="app-viewport" id="app-viewport"></main>
 
@@ -2075,7 +1980,9 @@
 
     function setIsland(text, expanded = false) {
       const island = document.getElementById('dynamic-island');
-      document.getElementById('island-label').textContent = text;
+      const label = document.getElementById('island-label');
+      if (!island || !label) return;
+      label.textContent = text;
       island.classList.toggle('expanded', expanded);
     }
 
@@ -3729,11 +3636,9 @@
     function render(direction = 'fade') {
       const meta = screenMeta.find(s => s.id === state.screen) || screenMeta[0];
       const viewport = document.getElementById('app-viewport');
-      const statusEl = document.getElementById('ios-status');
       const tabBar = document.getElementById('tab-bar');
 
       document.body.classList.toggle('high-contrast', state.user.highContrast);
-      statusEl.classList.toggle('dark-mode', Boolean(meta.darkStatus));
       tabBar.classList.toggle('hidden-bar', Boolean(meta.hideBar));
 
       document.querySelectorAll('.tab-item').forEach(btn => {
