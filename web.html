@@ -568,6 +568,7 @@
         <button class="control-chip" type="button" id="layer-topo" aria-pressed="true">Topo</button>
         <button class="control-chip" type="button" id="layer-grey" aria-pressed="false">Gråtone</button>
       </div>
+      <span class="control-chip" id="verified-count" aria-live="polite">103 / 107</span>
       <div class="map-zoom">
         <button class="map-btn" type="button" id="zoom-in" aria-label="Zoom inn">+</button>
         <button class="map-btn" type="button" id="zoom-out" aria-label="Zoom ut">−</button>
@@ -951,13 +952,38 @@
           markers[t.id] = marker;
         });
 
+        loadVerifiedHeads();
+
         if (window.ResizeObserver) {
           new ResizeObserver(function () { if (map) map.invalidateSize(); }).observe(byId('map'));
         }
       }
 
-      function updateMapSelection() {
-        var t = selectedTrail();
+      function directionsLink(lat, lng) {
+        return 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng + '&travelmode=walking';
+      }
+
+      function loadVerifiedHeads() {
+        fetch('./data/jernhoder-verified.json', { cache: 'no-cache' })
+          .then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (data) {
+            if (!data || !Array.isArray(data.points) || !map) return;
+            var layer = L.layerGroup().addTo(map);
+            data.points.forEach(function (head) {
+              L.circleMarker([head.latitude, head.longitude], {
+                radius: 5, color: '#ffffff', weight: 1.4, fillColor: '#a44c2d', fillOpacity: 0.95
+              }).bindPopup(
+                '<b>' + esc(head.name) + '</b><br>' + esc(head.zone) +
+                '<br><a href="' + directionsLink(head.latitude, head.longitude) + '" target="_blank" rel="noopener noreferrer">Veibeskrivelse</a>'
+              ).addTo(layer);
+            });
+            var count = byId('verified-count');
+            if (count) count.textContent = (data.published || data.points.length) + ' / ' + (data.totalTarget || 107);
+          })
+          .catch(function () {});
+      }
+
+      function updateMapSelection() {        var t = selectedTrail();
         if (!map) return;
         map.panTo([t.lat, t.lng], { animate: true, duration: 0.5 });
       }

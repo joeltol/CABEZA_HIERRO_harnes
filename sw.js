@@ -7,7 +7,8 @@ const SHELL = [
   './landing.html',
   './app.css',
   './manifest.webmanifest',
-  './assets/icon-192.png'
+  './assets/icon-192.png',
+  './data/jernhoder-verified.json'
 ];
 
 self.addEventListener('install', event => {

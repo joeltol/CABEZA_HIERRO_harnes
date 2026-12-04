@@ -435,6 +435,7 @@
         <button class="chip" type="button" id="layer-grey" aria-pressed="false">Gråtone</button>
         <button class="btn btn-secondary btn-sm" type="button" id="use-gps">Bruk min posisjon</button>
         <button class="btn btn-secondary btn-sm" type="button" id="go-center">Sentrum</button>
+        <span class="chip tabular" id="verified-count" aria-live="polite">103 / 107</span>
       </div>
       <p class="map-hint">
         <span><b>Klikk i kartet</b> for å plassere hodet. Du kan også skrive koordinatene i skjemaet.</span>
@@ -842,6 +843,25 @@
         if (window.ResizeObserver) {
           new ResizeObserver(function () { if (state.map) state.map.invalidateSize(); }).observe(byId('map'));
         }
+
+        loadVerifiedHeads();
+      }
+
+      function loadVerifiedHeads() {
+        fetch('./data/jernhoder-verified.json', { cache: 'no-cache' })
+          .then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (data) {
+            if (!data || !Array.isArray(data.points) || !state.map) return;
+            var layer = L.layerGroup().addTo(state.map);
+            data.points.forEach(function (head) {
+              L.circleMarker([head.latitude, head.longitude], {
+                radius: 5, color: '#ffffff', weight: 1.4, fillColor: '#a44c2d', fillOpacity: 0.95
+              }).bindPopup('<b>' + esc(head.name) + '</b><br>' + esc(head.zone)).addTo(layer);
+            });
+            var count = byId('verified-count');
+            if (count) count.textContent = (data.published || data.points.length) + ' / ' + (data.totalTarget || 107);
+          })
+          .catch(function () {});
       }
 
       function setPoint(lat, lng, pan) {

@@ -1538,6 +1538,8 @@
       gpsActive: false,
       gpsAccuracy: null,
       gpsWatch: null,
+      selectedHead: null,
+      verifiedMeta: null,
       pushTriggered30m: false,
       unlockedAlerted: false,
       unlockedPulse: false,
@@ -2195,7 +2197,7 @@
     function onGpsFix(position) {
       if (!state.gpsActive) return; // fiks som kommer etter at GPS ble slått av
       const trail = getSelectedTrail();
-      const target = trail && trail.lat != null ? trail : { lat: 58.302, lng: 6.652 };
+      const target = state.selectedHead || (trail && trail.lat != null ? trail : { lat: 58.302, lng: 6.652 });
       const meters = haversineMeters(
         position.coords.latitude,
         position.coords.longitude,
@@ -2386,6 +2388,7 @@
             <div class="map-screen">
               <div class="map-floating-top">
                 <span class="map-pill">${icons.pin} Flekkefjord</span>
+                <span class="map-pill tabular" id="verified-count">103 / 107</span>
                 <button class="map-pill" id="toggle-map-layer" style="border:0;cursor:pointer">
                   ${icons.layers} <span id="map-layer-label">${state.mapStyle === 'topo' ? 'Topografisk' : 'Gråtone'}</span>
                 </button>
@@ -2402,6 +2405,7 @@
                 </div>
                 <div class="sheet-extra mt-3">
                   <p class="xs muted">Kartgrunnlaget viser terreng og stier rundt Flekkefjord. Last ned utsnittet før avreise hvis du går i områder uten dekning.</p>
+                  <p class="xs muted" id="verified-summary">103 verifiserte hoder er merket rødt · 107 er målet.</p>
                 </div>
                 <button class="btn btn-secondary mt-3" data-download-map="flekkefjord-area">
                   ${state.offlineMaps['flekkefjord-area']
@@ -2537,6 +2541,10 @@
                 <div><b>${trail.minutes} min</b><span>Anslått tid</span></div>
               </div>
 
+              <a class="btn btn-secondary mt-3" href="${directionsUrl(trail.lat, trail.lng)}" target="_blank" rel="noopener noreferrer">
+                ${icons.pin} Veibeskrivelse til startpunkt
+              </a>
+
               <div class="segmented-control" role="tablist">
                 ${['Om', 'Turen', 'Vurderinger'].map(t =>
                   `<button class="seg-btn ${state.detailTab === t ? 'active' : ''}" data-dtab="${t}">${t === 'Vurderinger' ? `Svar (${consensus.total})` : t}</button>`
@@ -2651,6 +2659,7 @@
                 <div class="row between">
                   <div>
                     <b style="font-size:17px">Se deg rundt</b>
+                    ${state.selectedHead ? `<p class="xs" style="margin-top:2px"><b>${escapeHtml(state.selectedHead.name)}</b> · ${escapeHtml(state.selectedHead.zone)}</p>` : ''}
                     <p class="xs muted mt-2" id="proximity-status" style="color:${canRegister ? 'var(--accent)' : 'var(--forest)'};font-weight:700">${statusLabel}</p>
                     <p class="xs muted" id="gps-status" role="status" aria-live="polite" style="margin-top:4px" ${state.gpsActive ? '' : 'hidden'}></p>
                   </div>
@@ -3010,6 +3019,86 @@
     }
 
     let leafletMap = null;
+    let headLayer = null;
+    let verifiedHeads = [];
+
+    // ---------- 103 verifiserte jernhoder (WGS84) ----------
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, ch => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
+      ));
+    }
+
+    function directionsUrl(lat, lng) {
+      const apple = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      return apple
+        ? `https://maps.apple.com/?daddr=${lat},${lng}&dirflg=w`
+        : `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=walking`;
+    }
+
+    async function loadVerifiedHeads() {
+      // En producción la app vive en la raíz; en desarrollo se sirve desde /src.
+      for (const url of ['./data/jernhoder-verified.json', '../data/jernhoder-verified.json']) {
+        try {
+          const response = await fetch(url, { cache: 'no-cache' });
+          if (!response.ok) continue;
+          const data = await response.json();
+          if (!data || !Array.isArray(data.points)) continue;
+          verifiedHeads = data.points;
+          state.verifiedMeta = {
+            published: data.published || data.points.length,
+            totalTarget: data.totalTarget || 107
+          };
+          drawVerifiedHeads();
+          syncVerifiedCount();
+          return true;
+        } catch {}
+      }
+      return false;
+    }
+
+    function headPopupHtml(head) {
+      return `<div style="min-width:172px">
+        <b style="font-size:13px">${escapeHtml(head.name)}</b>
+        <p class="xs muted" style="margin:2px 0 0">${escapeHtml(head.zone)}</p>
+        <div class="row" style="gap:6px;margin-top:8px">
+          <button class="btn btn-primary" style="min-height:34px;padding:0 10px;font-size:12px" data-open-head="${escapeHtml(head.id)}">Radar hit</button>
+          <a class="btn btn-secondary" style="min-height:34px;padding:0 10px;font-size:12px" href="${directionsUrl(head.latitude, head.longitude)}" target="_blank" rel="noopener noreferrer">Kjør dit</a>
+        </div>
+      </div>`;
+    }
+
+    function drawVerifiedHeads() {
+      if (!leafletMap || !window.L) return;
+      if (!headLayer) headLayer = L.layerGroup().addTo(leafletMap);
+      headLayer.clearLayers();
+      const bounds = [];
+      verifiedHeads.forEach(head => {
+        bounds.push([head.latitude, head.longitude]);
+        L.circleMarker([head.latitude, head.longitude], {
+          radius: 5,
+          color: '#ffffff',
+          weight: 1.5,
+          fillColor: '#a44c2d',
+          fillOpacity: 0.95
+        }).bindPopup(headPopupHtml(head)).addTo(headLayer);
+      });
+      if (bounds.length) {
+        leafletMap.fitBounds(L.latLngBounds(bounds), { padding: [26, 26] });
+      }
+    }
+
+    function syncVerifiedCount() {
+      const meta = state.verifiedMeta;
+      const label = document.getElementById('verified-count');
+      if (label) label.textContent = meta ? `${meta.published} / ${meta.totalTarget}` : '103 / 107';
+      const summary = document.getElementById('verified-summary');
+      if (summary) {
+        summary.textContent = meta
+          ? `${meta.published} verifiserte hoder er merket rødt · ${meta.totalTarget} er målet.`
+          : 'Verifiserte hoder merkes rødt på kartet.';
+      }
+    }
 
     function mountLeaflet() {
       const box = document.getElementById('app-leaflet-map');
@@ -3017,12 +3106,15 @@
       if (leafletMap) {
         leafletMap.remove();
         leafletMap = null;
+        headLayer = null;
       }
       leafletMap = L.map(box, { zoomControl: false, attributionControl: false }).setView([58.301, 6.652], 14);
       L.tileLayer(
         `https://cache.kartverket.no/v1/wmts/1.0.0/${state.mapStyle}/default/webmercator/{z}/{y}/{x}.png`,
         { maxZoom: 18 }
       ).addTo(leafletMap);
+      drawVerifiedHeads();
+      syncVerifiedCount();
     }
 
     function rubberband(overshoot, dimension, constant = 0.55) {
@@ -3409,6 +3501,23 @@
         return;
       }
 
+      const openHeadButton = e.target.closest('[data-open-head]');
+      if (openHeadButton) {
+        const head = verifiedHeads.find(item => item.id === openHeadButton.dataset.openHead);
+        if (head) {
+          state.selectedHead = {
+            id: head.id,
+            name: head.name,
+            zone: head.zone,
+            lat: head.latitude,
+            lng: head.longitude
+          };
+          if (leafletMap) leafletMap.closePopup();
+          navigate('underveis', 'push');
+        }
+        return;
+      }
+
       if (e.target.closest('#gps-toggle')) return toggleGps();
       if (e.target.closest('#quick-checkin-btn')) return registerNewHead();
 
@@ -3668,6 +3777,7 @@
 
     window.onload = function () {
       render('fade');
+      loadVerifiedHeads();
     };
   </script>
 </body>

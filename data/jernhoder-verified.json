@@ -1,0 +1,739 @@
+{
+  "version": 1,
+  "updated": "2026-12-04",
+  "coordinateSystem": "WGS84",
+  "source": "jernhoder_cabezas_rojas_2026-12-04.json",
+  "totalTarget": 107,
+  "published": 103,
+  "zones": [
+    "Sentrum",
+    "Hidra & Andabeløy",
+    "Kyst & Brufjell",
+    "Sira & Fjell",
+    "Gyland"
+  ],
+  "zoneRule": "Sentrum: <=3.5 km fra Flekkefjord sentrum. Gyland: lng>=6.78 og lat>=58.33. Sira & Fjell: lat>=58.36. Hidra & Andabeloy: lat<=58.29 og lng<=6.68. Resten: Kyst & Brufjell.",
+  "points": [
+    {
+      "id": "red-001",
+      "name": "Hommefjellet",
+      "zone": "Sira & Fjell",
+      "latitude": 58.569028,
+      "longitude": 6.683139
+    },
+    {
+      "id": "mail-1a1c57925f14a200-1",
+      "name": "Hidragaten",
+      "zone": "Sentrum",
+      "latitude": 58.295806,
+      "longitude": 6.660306
+    },
+    {
+      "id": "mail-1a1c58a4f651e28b-1",
+      "name": "Lekeplassen på Uenes",
+      "zone": "Sentrum",
+      "latitude": 58.298444,
+      "longitude": 6.672028
+    },
+    {
+      "id": "mail-1a1c58a1e4292366-1",
+      "name": "Ueneskleiva",
+      "zone": "Sentrum",
+      "latitude": 58.297333,
+      "longitude": 6.669528
+    },
+    {
+      "id": "mail-1a1c589f9fe97256-1",
+      "name": "Flekkefjord sykehus",
+      "zone": "Sentrum",
+      "latitude": 58.298361,
+      "longitude": 6.666639
+    },
+    {
+      "id": "mail-1a1c589c702b7620-1",
+      "name": "Gangbrua ved tollboden",
+      "zone": "Sentrum",
+      "latitude": 58.294306,
+      "longitude": 6.661083
+    },
+    {
+      "id": "mail-1a1c5899f8b292d3-1",
+      "name": "Allmenningen ved museet",
+      "zone": "Sentrum",
+      "latitude": 58.298333,
+      "longitude": 6.662278
+    },
+    {
+      "id": "mail-1a1c589665181035-1",
+      "name": "Promilleveien",
+      "zone": "Sentrum",
+      "latitude": 58.303694,
+      "longitude": 6.669167
+    },
+    {
+      "id": "mail-1a1c5893e53e0bd8-1",
+      "name": "Sundeparken",
+      "zone": "Sentrum",
+      "latitude": 58.295556,
+      "longitude": 6.664833
+    },
+    {
+      "id": "mail-1a1c589147198403-1",
+      "name": "Trappene til lilleheia",
+      "zone": "Sentrum",
+      "latitude": 58.29875,
+      "longitude": 6.659194
+    },
+    {
+      "id": "mail-1a1c588e790999e3-1",
+      "name": "Kirkestedet",
+      "zone": "Sentrum",
+      "latitude": 58.296472,
+      "longitude": 6.661389
+    },
+    {
+      "id": "mail-1a1c588ad06c0b65-1",
+      "name": "Trellebakken",
+      "zone": "Sentrum",
+      "latitude": 58.296306,
+      "longitude": 6.657167
+    },
+    {
+      "id": "mail-1a1e3ef63b7a250d-1",
+      "name": "Ersdalsveien",
+      "zone": "Sira & Fjell",
+      "latitude": 58.434278,
+      "longitude": 6.678306
+    },
+    {
+      "id": "mail-1a1e3ee5d27b7888-1",
+      "name": "Furstøl",
+      "zone": "Sira & Fjell",
+      "latitude": 58.497083,
+      "longitude": 6.632361
+    },
+    {
+      "id": "mail-1a1e3ed782ed69ec-1",
+      "name": "Steinvassknuten",
+      "zone": "Sira & Fjell",
+      "latitude": 58.509167,
+      "longitude": 6.610167
+    },
+    {
+      "id": "mail-1a1e3ea0a2bb9440-1",
+      "name": "Helledalstemmen",
+      "zone": "Sira & Fjell",
+      "latitude": 58.393639,
+      "longitude": 6.69775
+    },
+    {
+      "id": "mail-1a1e3e4381488780-1",
+      "name": "Pederåsen, Sira",
+      "zone": "Sira & Fjell",
+      "latitude": 58.421611,
+      "longitude": 6.654333
+    },
+    {
+      "id": "mail-1a1e3e2dc3eeab2a-1",
+      "name": "Gråhei, Sira",
+      "zone": "Sira & Fjell",
+      "latitude": 58.413278,
+      "longitude": 6.699139
+    },
+    {
+      "id": "mail-1a1e3e032fb79f5c-1",
+      "name": "Sira stasjon",
+      "zone": "Sira & Fjell",
+      "latitude": 58.418028,
+      "longitude": 6.660556
+    },
+    {
+      "id": "mail-1a1e3dd478b1bc1e-1",
+      "name": "Dipleknuten",
+      "zone": "Sira & Fjell",
+      "latitude": 58.448917,
+      "longitude": 6.752167
+    },
+    {
+      "id": "mail-1a1e3db167cf66d8-1",
+      "name": "Modalslistranden",
+      "zone": "Sira & Fjell",
+      "latitude": 58.477417,
+      "longitude": 6.683194
+    },
+    {
+      "id": "mail-1a1e3d9c4525f0bc-1",
+      "name": "Rolfshei",
+      "zone": "Sira & Fjell",
+      "latitude": 58.495194,
+      "longitude": 6.700806
+    },
+    {
+      "id": "mail-1a1e3d79a2b1330f-1",
+      "name": "Engelsvatnet",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.224472,
+      "longitude": 6.664917
+    },
+    {
+      "id": "mail-1a1e3d6c73b692b9-1",
+      "name": "Nonknuten",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.229306,
+      "longitude": 6.667833
+    },
+    {
+      "id": "mail-1a1e3d56155de6b6-1",
+      "name": "Brendøyknuten",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.213111,
+      "longitude": 6.670611
+    },
+    {
+      "id": "mail-1a1e3d371149525f-1",
+      "name": "Fergeleiet, Andabeløy",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.233139,
+      "longitude": 6.667972
+    },
+    {
+      "id": "mail-1a1e329a8675f9bd-1",
+      "name": "Kjellenes, Hidra",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.216611,
+      "longitude": 6.536
+    },
+    {
+      "id": "mail-1a1e329a298249f8-1",
+      "name": "Husøy, Hidra",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.205917,
+      "longitude": 6.573417
+    },
+    {
+      "id": "mail-1a1e31c8bdd4ba98-1",
+      "name": "Klubbsodden",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.195944,
+      "longitude": 6.626833
+    },
+    {
+      "id": "mail-1a1e31b637809d7a-1",
+      "name": "Langelandsfjell. Hode nr 2",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.213472,
+      "longitude": 6.605389
+    },
+    {
+      "id": "mail-1a1e31a5222bee40-1",
+      "name": "Langelandsfjell",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.213806,
+      "longitude": 6.605444
+    },
+    {
+      "id": "mail-1a1e318ef4758049-1",
+      "name": "Hågåsen, Hidra. Hode nr 2",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.226639,
+      "longitude": 6.537583
+    },
+    {
+      "id": "mail-1a1e317a0b0bdaba-1",
+      "name": "Hågåsen, Hidra",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.229528,
+      "longitude": 6.539028
+    },
+    {
+      "id": "mail-1a1e3161252f798c-1",
+      "name": "Kongevollstranda",
+      "zone": "Gyland",
+      "latitude": 58.372083,
+      "longitude": 6.835917
+    },
+    {
+      "id": "mail-1a1e30b79ab1bbc6-1",
+      "name": "Langevannsknutan",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.289139,
+      "longitude": 6.571472
+    },
+    {
+      "id": "mail-1a1e308f0b039df3-1",
+      "name": "Forekammen",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.244,
+      "longitude": 6.625806
+    },
+    {
+      "id": "mail-1a1e306e4a373bb7-1",
+      "name": "Mjåvatn. (To stk. hoder her)",
+      "zone": "Kyst & Brufjell",
+      "latitude": 58.29675,
+      "longitude": 6.767972
+    },
+    {
+      "id": "mail-1a1d9a732f82394e-1",
+      "name": "Austre stolen",
+      "zone": "Kyst & Brufjell",
+      "latitude": 58.219944,
+      "longitude": 6.719083
+    },
+    {
+      "id": "mail-1a1d9a60a0003d52-1",
+      "name": "Linknuten",
+      "zone": "Sira & Fjell",
+      "latitude": 58.368722,
+      "longitude": 6.726778
+    },
+    {
+      "id": "mail-1a1d9a4f3ae16f8d-1",
+      "name": "Lille nonfjell",
+      "zone": "Kyst & Brufjell",
+      "latitude": 58.34475,
+      "longitude": 6.682361
+    },
+    {
+      "id": "mail-1a1d9a3e52f552d6-1",
+      "name": "Nonfjell",
+      "zone": "Kyst & Brufjell",
+      "latitude": 58.347056,
+      "longitude": 6.686583
+    },
+    {
+      "id": "mail-1a1d9a0534c99ae5-1",
+      "name": "Heptebergknuten",
+      "zone": "Kyst & Brufjell",
+      "latitude": 58.320222,
+      "longitude": 6.566667
+    },
+    {
+      "id": "mail-1a1d99ebc02bf8bd-1",
+      "name": "Lille solandsvarden",
+      "zone": "Kyst & Brufjell",
+      "latitude": 58.335694,
+      "longitude": 6.618444
+    },
+    {
+      "id": "mail-1a1d99e14e8218fb-1",
+      "name": "Solandsvarden",
+      "zone": "Kyst & Brufjell",
+      "latitude": 58.33375,
+      "longitude": 6.612083
+    },
+    {
+      "id": "mail-1a1d99c95e11012a-1",
+      "name": "Flikkeid stasjon",
+      "zone": "Kyst & Brufjell",
+      "latitude": 58.356306,
+      "longitude": 6.6305
+    },
+    {
+      "id": "mail-1a1d99b136d9604a-1",
+      "name": "Ravnåsen",
+      "zone": "Sentrum",
+      "latitude": 58.3275,
+      "longitude": 6.667472
+    },
+    {
+      "id": "mail-1a1d9993fb6db7ac-1",
+      "name": "Hestheia",
+      "zone": "Kyst & Brufjell",
+      "latitude": 58.245694,
+      "longitude": 6.722444
+    },
+    {
+      "id": "mail-1a1d99881ffda8f3-1",
+      "name": "Stolsåta",
+      "zone": "Kyst & Brufjell",
+      "latitude": 58.227639,
+      "longitude": 6.716639
+    },
+    {
+      "id": "mail-1a1d997a2bf40acd-1",
+      "name": "Solås",
+      "zone": "Kyst & Brufjell",
+      "latitude": 58.273167,
+      "longitude": 6.702278
+    },
+    {
+      "id": "mail-1a1d3ca48e3ab73f-1",
+      "name": "Torsøy",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.264972,
+      "longitude": 6.658056
+    },
+    {
+      "id": "mail-1a1d3c86e81b4807-1",
+      "name": "Pollsundet",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.264167,
+      "longitude": 6.660806
+    },
+    {
+      "id": "mail-1a1d3c6b5a223522-1",
+      "name": "Røyrnesøyna, Selura",
+      "zone": "Sentrum",
+      "latitude": 58.315667,
+      "longitude": 6.703694
+    },
+    {
+      "id": "mail-1a1d3c0c917ceec4-1",
+      "name": "Søylandsvarden",
+      "zone": "Sentrum",
+      "latitude": 58.309889,
+      "longitude": 6.615361
+    },
+    {
+      "id": "mail-1a1d3bcdc62a895d-1",
+      "name": "Storestøa",
+      "zone": "Sentrum",
+      "latitude": 58.291778,
+      "longitude": 6.621139
+    },
+    {
+      "id": "mail-1a1d3ba8dd88711c-1",
+      "name": "Helleknuten",
+      "zone": "Sentrum",
+      "latitude": 58.309861,
+      "longitude": 6.641833
+    },
+    {
+      "id": "mail-1a1cf240917b125c-1",
+      "name": "Grisen",
+      "zone": "Sentrum",
+      "latitude": 58.309528,
+      "longitude": 6.660917
+    },
+    {
+      "id": "mail-1a1cf235247947b0-1",
+      "name": "Nygård",
+      "zone": "Sentrum",
+      "latitude": 58.293111,
+      "longitude": 6.684139
+    },
+    {
+      "id": "mail-1a1cf21576a996e0-1",
+      "name": "Rauli barnehage",
+      "zone": "Sentrum",
+      "latitude": 58.284028,
+      "longitude": 6.670472
+    },
+    {
+      "id": "mail-1a1cf1cbf2e1846b-1",
+      "name": "Sansehagen Tjørsvågheimen",
+      "zone": "Sentrum",
+      "latitude": 58.297639,
+      "longitude": 6.64475
+    },
+    {
+      "id": "mail-1a1cf1b99713a95a-1",
+      "name": "Fjellparken",
+      "zone": "Sentrum",
+      "latitude": 58.296472,
+      "longitude": 6.649639
+    },
+    {
+      "id": "mail-1a1cf08751495a98-1",
+      "name": "Storeheia",
+      "zone": "Sentrum",
+      "latitude": 58.301556,
+      "longitude": 6.654833
+    },
+    {
+      "id": "mail-1a1cf075b293c0f7-1",
+      "name": "Høgåsen",
+      "zone": "Sentrum",
+      "latitude": 58.295556,
+      "longitude": 6.67475
+    },
+    {
+      "id": "mail-1a1cf06607944811-1",
+      "name": "Trolldalen",
+      "zone": "Sentrum",
+      "latitude": 58.296889,
+      "longitude": 6.671639
+    },
+    {
+      "id": "mail-1a1cf057c7bd313e-1",
+      "name": "Sunde skole småskolen",
+      "zone": "Sentrum",
+      "latitude": 58.294806,
+      "longitude": 6.67
+    },
+    {
+      "id": "mail-1a1cf041776c2719-1",
+      "name": "Sunde skole storskole",
+      "zone": "Sentrum",
+      "latitude": 58.29425,
+      "longitude": 6.668694
+    },
+    {
+      "id": "mail-1a1cf023c895d048-1",
+      "name": "Grønnes",
+      "zone": "Sentrum",
+      "latitude": 58.287833,
+      "longitude": 6.660139
+    },
+    {
+      "id": "mail-1a1e86f5d875c2a2-1",
+      "name": "Stavvatnet",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.268306,
+      "longitude": 6.518028
+    },
+    {
+      "id": "mail-1a1e86dfab4c7570-1",
+      "name": "Egdeholmen, hode nr 2",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.276028,
+      "longitude": 6.378944
+    },
+    {
+      "id": "mail-1a1e86ceb119dd3c-1",
+      "name": "Egdeholmen",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.27575,
+      "longitude": 6.376722
+    },
+    {
+      "id": "mail-1a1e86b78b22bd24-1",
+      "name": "Brufjellgrottene",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.272278,
+      "longitude": 6.391306
+    },
+    {
+      "id": "mail-1a1e86a7c972b959-1",
+      "name": "Varden, Brufjell",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.273417,
+      "longitude": 6.395389
+    },
+    {
+      "id": "mail-1a1e8694e907860e-1",
+      "name": "Oddan fyr",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.275444,
+      "longitude": 6.381222
+    },
+    {
+      "id": "mail-1a1e8671e6c934f0-1",
+      "name": "Orreknuten, Allestad, Gumpefjell",
+      "zone": "Kyst & Brufjell",
+      "latitude": 58.306583,
+      "longitude": 6.515472
+    },
+    {
+      "id": "mail-1a1e8605d201d0ab-1",
+      "name": "Husmannsheia",
+      "zone": "Sira & Fjell",
+      "latitude": 58.426389,
+      "longitude": 6.7215
+    },
+    {
+      "id": "mail-1a1e85c0646dae68-1",
+      "name": "Gråhei, Steinsvassheia",
+      "zone": "Sira & Fjell",
+      "latitude": 58.495694,
+      "longitude": 6.606944
+    },
+    {
+      "id": "mail-1a1e8595a15a5007-1",
+      "name": "Sirdalsvatn, Skregelibrygga",
+      "zone": "Sira & Fjell",
+      "latitude": 58.54975,
+      "longitude": 6.695306
+    },
+    {
+      "id": "mail-1a1e854fc67cd267-1",
+      "name": "Tomlungen",
+      "zone": "Sira & Fjell",
+      "latitude": 58.533278,
+      "longitude": 6.628
+    },
+    {
+      "id": "mail-1a1ed8739eba8fdc-1",
+      "name": "Kvernhuset, Tjersland",
+      "zone": "Kyst & Brufjell",
+      "latitude": 58.272111,
+      "longitude": 6.728639
+    },
+    {
+      "id": "mail-1a1ed85aba26e102-1",
+      "name": "Midtknuten, Lafjell",
+      "zone": "Kyst & Brufjell",
+      "latitude": 58.344389,
+      "longitude": 6.640306
+    },
+    {
+      "id": "mail-1a1ed8446ceb7a88-1",
+      "name": "Flekkefjordsbanen ved Lundevatn",
+      "zone": "Sira & Fjell",
+      "latitude": 58.384722,
+      "longitude": 6.620306
+    },
+    {
+      "id": "mail-1a1ed82d93def46e-1",
+      "name": "Husefjell",
+      "zone": "Kyst & Brufjell",
+      "latitude": 58.333361,
+      "longitude": 6.754028
+    },
+    {
+      "id": "mail-1a1ed81a4f23aed5-1",
+      "name": "Kalven, Sandvatnet",
+      "zone": "Gyland",
+      "latitude": 58.362917,
+      "longitude": 6.889889
+    },
+    {
+      "id": "mail-1a1ed808efb3d436-1",
+      "name": "Østligste punkt",
+      "zone": "Gyland",
+      "latitude": 58.344306,
+      "longitude": 6.926306
+    },
+    {
+      "id": "mail-1a1ed7f954253ce7-1",
+      "name": "Høgheia",
+      "zone": "Gyland",
+      "latitude": 58.503028,
+      "longitude": 6.833083
+    },
+    {
+      "id": "mail-1a1ed7e5921afd76-1",
+      "name": "Lilunden panorama",
+      "zone": "Gyland",
+      "latitude": 58.4175,
+      "longitude": 6.847
+    },
+    {
+      "id": "mail-1a1ed7d0c531ef67-1",
+      "name": "Fedjestadtoppen",
+      "zone": "Gyland",
+      "latitude": 58.37925,
+      "longitude": 6.864278
+    },
+    {
+      "id": "mail-1a1ed7b6d48e626d-1",
+      "name": "Prestvegen ved Netlandsvatnet",
+      "zone": "Sira & Fjell",
+      "latitude": 58.403917,
+      "longitude": 6.770417
+    },
+    {
+      "id": "mail-1a1ed79486a9a885-1",
+      "name": "Ronåsen, Gyland",
+      "zone": "Gyland",
+      "latitude": 58.398167,
+      "longitude": 6.884389
+    },
+    {
+      "id": "mail-1a1ed768dd45014d-1",
+      "name": "Fedåkvatnet",
+      "zone": "Gyland",
+      "latitude": 58.384889,
+      "longitude": 6.815167
+    },
+    {
+      "id": "mail-1a1ed74c16d7e73f-1",
+      "name": "Fredsplassen, Eigeland, Gyland",
+      "zone": "Gyland",
+      "latitude": 58.376333,
+      "longitude": 6.7935
+    },
+    {
+      "id": "mail-1a1ed71df0a69a16-1",
+      "name": "Struben, Kongevollvatnet",
+      "zone": "Gyland",
+      "latitude": 58.338556,
+      "longitude": 6.836222
+    },
+    {
+      "id": "mail-1a1ed5ff66b8a684-1",
+      "name": "Gråhei, Gyland",
+      "zone": "Sira & Fjell",
+      "latitude": 58.475111,
+      "longitude": 6.763472
+    },
+    {
+      "id": "mail-1a1ed5eba9d26320-1",
+      "name": "Heia øst for Hommetjørn",
+      "zone": "Gyland",
+      "latitude": 58.372583,
+      "longitude": 6.915583
+    },
+    {
+      "id": "mail-1a1ed5a3769ad978-1",
+      "name": "Kongsfjellet",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.250944,
+      "longitude": 6.550194
+    },
+    {
+      "id": "mail-1a1ed58e5c1cc7d3-1",
+      "name": "Kjørsfjell",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.247917,
+      "longitude": 6.559444
+    },
+    {
+      "id": "mail-1a1ed581b586bc95-1",
+      "name": "Kvita fjellet, Åna Sira",
+      "zone": "Kyst & Brufjell",
+      "latitude": 58.290917,
+      "longitude": 6.451278
+    },
+    {
+      "id": "mail-1a1ed5674de88fd0-1",
+      "name": "Dåtlandsstrand",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.249222,
+      "longitude": 6.545472
+    },
+    {
+      "id": "mail-1a1ed558a9613dac-1",
+      "name": "Sletheiveden, sør for Åsnes",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.262167,
+      "longitude": 6.486278
+    },
+    {
+      "id": "mail-1a1e55dd7fa00a2e-1",
+      "name": "Kistøy, Selura",
+      "zone": "Sentrum",
+      "latitude": 58.304889,
+      "longitude": 6.695944
+    },
+    {
+      "id": "mail-1a1e55799aab4fc5-1",
+      "name": "Innerholmen",
+      "zone": "Hidra & Andabeløy",
+      "latitude": 58.195667,
+      "longitude": 6.580972
+    },
+    {
+      "id": "mail-1a1e556fd1bde902-1",
+      "name": "Badeplassen, Sira",
+      "zone": "Sira & Fjell",
+      "latitude": 58.41325,
+      "longitude": 6.656083
+    },
+    {
+      "id": "mail-1a20e1d22eb081fd-1",
+      "name": "Ungdomsskolen",
+      "zone": "Sentrum",
+      "latitude": 58.302944,
+      "longitude": 6.667917
+    },
+    {
+      "id": "mail-1a2365e376e485e5-1",
+      "name": "Lysløypa, Tjørsvåg",
+      "zone": "Sentrum",
+      "latitude": 58.292139,
+      "longitude": 6.64
+    }
+  ]
+}
