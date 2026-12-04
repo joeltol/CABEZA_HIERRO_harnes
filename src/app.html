@@ -66,46 +66,29 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* Stage & Device Frame */
+    /* Production layout: centered app column, no device mock */
     .device-stage {
-      min-height: 100%;
+      min-height: 100dvh;
       display: flex;
-      flex-direction: column;
-      align-items: center;
       justify-content: center;
-      gap: 14px;
-      padding: 16px;
+      background: var(--paper);
     }
 
     .device-frame {
-      width: 390px;
-      height: 812px;
-      max-height: calc(100vh - 118px);
+      width: 100%;
+      max-width: 480px;
+      height: 100dvh;
       background: var(--paper);
-      border-radius: 48px;
-      border: 8px solid #1d2823;
-      box-shadow:
-        0 24px 60px rgba(24, 42, 34, 0.18),
-        0 4px 16px rgba(24, 42, 34, 0.08),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.16);
       position: relative;
       overflow: hidden;
       display: flex;
       flex-direction: column;
+      padding-top: env(safe-area-inset-top, 0px);
     }
 
-    @media (max-width: 460px) {
+    @media (max-width: 480px) {
       .device-stage { padding: 0; }
-      .device-frame {
-        width: 100vw;
-        height: 100dvh;
-        max-height: none;
-        border: 0;
-        border-radius: 0;
-        box-shadow: none;
-        padding-top: env(safe-area-inset-top, 0px);
-      }
-      .inspector-bar { display: none !important; }
+      .device-frame { max-width: none; }
     }
 
     /* Viewport & Directional Motion */
@@ -1229,59 +1212,8 @@
       box-shadow: none;
     }
 
-    /* Quick Screen Switcher */
-    .inspector-bar {
-      width: min(820px, 96vw);
-      background: rgba(255, 255, 255, 0.78);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(32, 44, 40, 0.08);
-      border-radius: 16px;
-      padding: 10px 14px;
-    }
-    .gps-tester {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding-top: 8px;
-      margin-top: 8px;
-      border-top: 1px solid var(--line-soft);
-      font-size: 11.5px;
-      font-weight: 600;
-      color: var(--ink);
-    }
-    .gps-tester input[type="range"] {
-      flex: 1;
-      margin: 0;
-    }
-    .inspector-head {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11.5px;
-      font-weight: 700;
-      color: var(--muted);
-      margin-bottom: 8px;
-    }
-    .inspector-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .insp-btn {
-      border: 1px solid var(--line);
-      background: #fff;
-      color: var(--ink);
-      border-radius: 8px;
-      padding: 4px 8px;
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all var(--t-tap) var(--ease-out);
-    }
-    .insp-btn.active {
-      background: var(--forest);
-      color: #fff;
-      border-color: var(--forest);
-    }
+    /* Test harness hooks (production build hides them) */
+    .inspector-bar { display: none !important; }
 
     /* Touch-first feedback: response on pointerdown, no hover states */
     .trail-card.is-pressed,
@@ -1365,21 +1297,15 @@
         </div>
       </div>
 
-      <!-- Home Indicator -->
-      <div class="home-indicator" aria-hidden="true"></div>
     </div>
 
-    <!-- Quick Screen Switcher -->
-    <aside class="inspector-bar" aria-label="Hurtigvalg av skjermer">
-      <div class="inspector-head">
-        <span>Jernhoder · Interaktiv prototype (14 skjermer)</span>
-        <span class="tabular" id="current-screen-label">01 / Velkommen</span>
-      </div>
-      <div class="inspector-pills tabular" id="inspector-pills"></div>
+    <!-- Test harness hooks (never rendered: production build) -->
+    <aside class="inspector-bar" hidden aria-hidden="true">
+      <span id="current-screen-label" hidden>01 / Velkommen</span>
+      <div id="inspector-pills" hidden></div>
       <div class="gps-tester" id="gps-tester" hidden>
-        <span>GPS-avstand til hodet:</span>
         <input type="range" class="ios-range" id="distance-sim-slider" min="0" max="60" step="1" value="42">
-        <b class="tabular" id="gps-tester-val" style="min-width:44px;text-align:right">42 m</b>
+        <b class="tabular" id="gps-tester-val" hidden>42 m</b>
       </div>
     </aside>
   </div>
@@ -2675,7 +2601,6 @@
           return `
             <div class="map-screen">
               <div class="map-floating-top">
-                <span class="map-pill">${icons.pin} Flekkefjord</span>
                 <span class="map-pill tabular" id="verified-count">103 / 107</span>
                 <button class="map-pill" id="toggle-map-layer" style="border:0;cursor:pointer">
                   ${icons.layers} <span id="map-layer-label">${state.mapStyle === 'topo' ? 'Topografisk' : 'Gråtone'}</span>
@@ -2693,7 +2618,7 @@
                 </div>
                 <div class="map-legend" aria-label="Tegnforklaring">
                   <span><i style="background:#243d31"></i>Funnet</span>
-                  <span><i style="background:#a44c2d"></i>Ikke funnet</span>
+                  <span><i style="background:#A44C2D;opacity:.55"></i>Ikke funnet</span>
                 </div>
               </div>
               <div class="bottom-sheet ${state.sheetExpanded ? 'expanded' : ''}" id="draggable-sheet">
@@ -2766,17 +2691,7 @@
         case 'detaljer': {
           let tabPanel = '';
           if (state.detailTab === 'Om') {
-            tabPanel = `
-              <p class="small muted">${trail.story}</p>
-              <div class="row between mt-4">
-                <b class="xs" style="letter-spacing:.03em">GJESTEBOK VED HODET (${trail.guestbook.length})</b>
-              </div>
-              ${trail.guestbook.map(g => `
-                <div class="guestbook-entry">
-                  <div class="row between"><b class="xs">${g.author}</b><span class="xs muted">${g.date}</span></div>
-                  <p class="xs muted mt-2">${g.text}</p>
-                </div>
-              `).join('')}`;
+            tabPanel = `<p class="small muted">${trail.story}</p>`;
           } else if (state.detailTab === 'Turen') {
             tabPanel = `
               <p class="small muted">Område: <b>${trail.area}</b>. Tilrettelagt for: <b>${trail.accessibility.join(', ')}</b>.</p>
@@ -2818,7 +2733,6 @@
                       <b class="xs">${r.author}</b>
                       <span class="xs muted">${r.surface} · ${r.perceivedDiff}</span>
                     </div>
-                    <p class="xs muted mt-2">${r.note}</p>
                   </div>
                 `).join('')}
               </div>`;
@@ -2892,8 +2806,6 @@
                       `<button class="chip ${state.draftReview.perceivedDiff === d ? 'active' : ''}" data-rev-diff="${d}">${d}</button>`
                     ).join('')}
                   </div>
-
-                  <textarea class="review-textarea" id="review-note-input" rows="2" placeholder="Kort tips til neste turgåer (valgfritt) …">${state.draftReview.note}</textarea>
 
                   <button class="btn btn-primary mt-3" id="submit-review-btn">Lagre tilbakemelding</button>
                 </div>
@@ -3002,11 +2914,6 @@
                   <b class="xs">Jernhoder · Flekkefjord</b>
                   <span class="xs tabular" style="color:var(--accent);font-weight:800">${state.foundCount} / ${state.totalHeads} · #finnhodet</span>
                 </div>
-              </div>
-
-              <div class="search-box mt-3" style="padding:8px 12px">
-                <input type="text" id="guestbook-note-input" placeholder="Skriv en kort hilsen i gjesteboka …" aria-label="Gjestebokhilsen">
-                <button class="xs" id="save-guestbook-btn" style="border:0;background:none;color:var(--forest);font-weight:800;cursor:pointer">Lagre</button>
               </div>
 
               <button class="btn btn-primary mt-3" id="share-card-btn">${icons.share} Del funnet (#finnhodet)</button>
@@ -3400,6 +3307,22 @@
       </div>`;
     }
 
+    // Search area for heads that are not found yet: deterministic offset of
+    // 18-25 m from the real point, inside a translucent 50 m radius area.
+    function headSearchCenter(head) {
+      const id = String(head.id);
+      let hash = 0;
+      for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+      const angle = ((hash % 360) * Math.PI) / 180;
+      const distance = 18 + (hash % 8);
+      const metersPerDegLat = 111320;
+      const metersPerDegLng = metersPerDegLat * Math.cos((head.latitude * Math.PI) / 180);
+      return {
+        lat: head.latitude + (distance * Math.cos(angle)) / metersPerDegLat,
+        lng: head.longitude + (distance * Math.sin(angle)) / metersPerDegLng
+      };
+    }
+
     function drawVerifiedHeads(fit = true) {
       if (!leafletMap || !window.L) return;
       if (!headLayer) headLayer = L.layerGroup().addTo(leafletMap);
@@ -3407,14 +3330,26 @@
       const bounds = [];
       visibleHeads().forEach(head => {
         bounds.push([head.latitude, head.longitude]);
-        // Jernrust = ikke funnet; skoggrønn = funnet. Kanten er alltid cremefarget.
-        L.circleMarker([head.latitude, head.longitude], {
-          radius: 5.5,
-          color: '#f5f3ed',
-          weight: 1.6,
-          fillColor: isHeadFound(head) ? '#243d31' : '#a44c2d',
-          fillOpacity: 1
-        }).bindPopup(headPopupHtml(head)).addTo(headLayer);
+        if (isHeadFound(head)) {
+          // Funnet: nøyaktig grønt punkt.
+          L.circleMarker([head.latitude, head.longitude], {
+            radius: 5.5,
+            color: '#f5f3ed',
+            weight: 1.6,
+            fillColor: '#243d31',
+            fillOpacity: 1
+          }).bindPopup(headPopupHtml(head)).addTo(headLayer);
+        } else {
+          // Ikke funnet: åpent søkeområde der hodet ligger innenfor, ikke i sentrum.
+          const center = headSearchCenter(head);
+          L.circle([center.lat, center.lng], {
+            radius: 50,
+            color: '#a44c2d',
+            weight: 1.5,
+            fillColor: '#a44c2d',
+            fillOpacity: 0.18
+          }).bindPopup(headPopupHtml(head)).addTo(headLayer);
+        }
       });
       if (fit && bounds.length) {
         leafletMap.fitBounds(L.latLngBounds(bounds), { padding: [26, 26] });
@@ -3819,15 +3754,12 @@
 
       if (e.target.closest('#submit-review-btn')) {
         const trail = getSelectedTrail();
-        const noteEl = document.getElementById('review-note-input');
-        const noteText = noteEl ? noteEl.value.trim() : '';
         trail.reviews.unshift({
           author: state.user.name,
           isCurrentUser: true,
           surface: state.draftReview.surface,
           kidFriendly: state.draftReview.kidFriendly,
-          perceivedDiff: state.draftReview.perceivedDiff,
-          note: noteText || 'Bekreftet turforhold underveis.'
+          perceivedDiff: state.draftReview.perceivedDiff
         });
         state.draftReview.note = '';
         state.reviewModalOpen = false;
@@ -3879,19 +3811,6 @@
         const key = dlBtn.dataset.downloadMap;
         const label = key === 'flekkefjord-area' ? 'Flekkefjord-kart' : getSelectedTrail().title;
         return downloadOfflineMap(key, label);
-      }
-
-      if (e.target.closest('#save-guestbook-btn')) {
-        const inp = document.getElementById('guestbook-note-input');
-        const txt = inp ? inp.value.trim() : '';
-        if (txt) {
-          const t = getSelectedTrail();
-          t.guestbook.unshift({ author: state.user.name, date: 'Akkurat nå', text: txt });
-          AppStorage.save();
-          inp.value = '';
-          refreshFromScreen('#detail-panel');
-          showToast('Hilsen lagret i gjesteboka');
-        }
       }
 
       if (e.target.closest('#backup-export')) {
