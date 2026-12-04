@@ -23,3 +23,8 @@ Thumbs.db
 
 # Versión antigua del cascarón de la app
 appold.html
+
+# Variables de entorno locales (claves)
+.env
+.env.*
+!.env.example

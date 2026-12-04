@@ -54,6 +54,19 @@ La web es instalable (`manifest.webmanifest` + `sw.js`): «Legg til på hjemskje
 cuando el navegador ofrece la instalación, y el GPS y el registro funcionan igual en el navegador
 sin instalar nada.
 
+## OpenRouter (textos e IA)
+
+Copia [`.env.example`](.env.example) a `.env` y pon tu clave de <https://openrouter.ai/keys>. `.env` está ignorado por git.
+
+```bash
+npm run llm -- "Escribe un hint de 12 palabras para un jernhode en el bosque"
+node scripts/llm.mjs --system "Eres editor del brandbook" "Traduce al nynorsk: Oppdag historiene rundt deg."
+```
+
+- Modelo por defecto: `nvidia/llama-3.1-nemotron-70b-instruct:free` (cambia con `OPENROUTER_MODEL`).
+- Base URL: `https://openrouter.ai/api/v1` (o `OPENROUTER_BASE_URL`).
+- Alias aceptados: `OPENAI_API_KEY` / `OPENAI_BASE_URL`.
+
 ## Contexto para agentes / desarrollo
 
 ```bash
