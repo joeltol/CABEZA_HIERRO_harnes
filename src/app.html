@@ -2286,7 +2286,7 @@
       mapGpsHalo.setLatLng(latlng);
       mapGpsHalo.setRadius(Math.max(3, accuracy || 0));
       mapGpsLastFix = { lat, lng, accuracy };
-      if (recenter) leafletMap.setView(latlng, Math.max(16, leafletMap.getZoom()), { animate: true });
+      if (recenter) leafletMap.setView(latlng, 16, { animate: true });
     }
 
     function hideMapNearBanner() {
@@ -3288,7 +3288,7 @@
             published: data.published || data.points.length,
             totalTarget: data.totalTarget || 107
           };
-          drawVerifiedHeads();
+          drawVerifiedHeads(false);
           syncVerifiedCount();
           return true;
         } catch {}
@@ -3395,7 +3395,7 @@
         leafletMap = null;
         headLayer = null;
       }
-      leafletMap = L.map(box, { zoomControl: false, attributionControl: false }).setView([58.301, 6.652], 14);
+      leafletMap = L.map(box, { zoomControl: false, attributionControl: false }).setView([58.2975, 6.6625], 14);
       mapGpsMarker = null;
       mapGpsHalo = null;
       const gpsPill = document.getElementById('map-gps-status');
@@ -3409,7 +3409,7 @@
       leafletMap.on('zoomend', () => {
         if (state.screen === 'kart') drawVerifiedHeads(false);
       });
-      drawVerifiedHeads();
+      drawVerifiedHeads(false);
       syncVerifiedCount();
       if (mapGpsActive && mapGpsLastFix) {
         renderMapGpsFix(mapGpsLastFix.lat, mapGpsLastFix.lng, mapGpsLastFix.accuracy, false);
