@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "description": "Entorno global de Harness que se replica entre Casa y Oficina. Unico origen de verdad: sync-env.ps1 genera el bundle MCP a partir de este archivo.",
+  "profile": "desktop",
+  "harness": {
+    "model": "deepseek-flash",
+    "reasoningEffort": "high",
+    "bundles": [
+      "@deepseek-ai/dsh-base",
+      "@deepseek-ai/dsh-web-app",
+      "@local/jernhoder-mcp"
+    ]
+  },
+  "plugins": [
+    {
+      "id": "context7",
+      "label": "Context7",
+      "kind": "mcp",
+      "serverName": "context7",
+      "transport": "streamable-http",
+      "url": "https://mcp.context7.com/mcp",
+      "requires": [],
+      "optionalEnv": ["CONTEXT7_API_KEY"],
+      "notes": "Documentacion de librerias en vivo. Funciona sin clave; con CONTEXT7_API_KEY sube el limite."
+    },
+    {
+      "id": "repomix",
+      "label": "Repomix",
+      "kind": "mcp",
+      "serverName": "repomix",
+      "transport": "stdio",
+      "command": "npx",
+      "args": ["-y", "repomix", "--mcp"],
+      "requires": ["node>=18"],
+      "notes": "Empaqueta el repo para contexto. El proyecto ya usa repomix como devDependency."
+    },
+    {
+      "id": "playwright",
+      "label": "Playwright",
+      "kind": "mcp",
+      "serverName": "playwright",
+      "transport": "stdio",
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest"],
+      "requires": ["node>=18"],
+      "notes": "Control de navegador real (Chromium) para verificar la app."
+    },
+    {
+      "id": "supabase",
+      "label": "Supabase",
+      "kind": "mcp",
+      "serverName": "supabase",
+      "transport": "streamable-http",
+      "url": "https://mcp.supabase.com/mcp",
+      "requires": ["SUPABASE_ACCESS_TOKEN"],
+      "env": ["SUPABASE_ACCESS_TOKEN"],
+      "notes": "Proyecto, SQL y migraciones. La clave se lee del entorno, nunca de este archivo."
+    },
+    {
+      "id": "github",
+      "label": "GitHub",
+      "kind": "mcp",
+      "serverName": "github",
+      "transport": "streamable-http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "requires": ["GITHUB_TOKEN"],
+      "env": ["GITHUB_TOKEN"],
+      "notes": "Issues, PRs y repo joeltol/CABEZA_HIERRO_harnes. Requiere un PAT con permisos minimos."
+    },
+    {
+      "id": "frontend-design",
+      "label": "Frontend Design",
+      "kind": "skill",
+      "path": ".agents/skills/frontend-design",
+      "source": "https://github.com/anthropics/skills/tree/main/skills/frontend-design",
+      "requires": [],
+      "notes": "No es un plugin: es una skill de diseno. Vive en .agents/skills y la carga el proveedor de skills del workspace."
+    }
+  ]
+}

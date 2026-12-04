@@ -1,0 +1,17 @@
+{
+  "name": "@local/jernhoder-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servidores MCP del entorno Jernhoder, generados por sync-env.ps1 desde plugins.json",
+  "type": "module",
+  "exports": {
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["cordis.patch.yml", "locale/*.json", "docs", "icon.svg"],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

@@ -17,5 +17,9 @@ context-admin.json
 Thumbs.db
 *.log
 
+# Harness: estado local del sincronizador (nunca credenciales)
+.harness-sync/runtime/
+.harness-sync/*.local.json
+
 # Versión antigua del cascarón de la app
 appold.html

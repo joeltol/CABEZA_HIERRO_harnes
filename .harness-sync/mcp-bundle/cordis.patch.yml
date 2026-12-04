@@ -1,0 +1,11 @@
+# GENERADO por .harness-sync/sync-env.ps1 desde plugins.json. No editar a mano.
+# Perfil: desktop
+- insert:
+    - id: mcp-context7
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: context7
+        transport: streamable-http
+        url: 'https://mcp.context7.com/mcp'
+        startupTimeoutMs: 30000
+        failOnStartupError: false

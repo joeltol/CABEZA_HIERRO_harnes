@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Jernhoder MCP servers",
+    "description": "Connects Context7, Repomix, Playwright, Supabase and GitHub as MCP tool servers for this profile.",
+    "detail": "docs/DETAIL.md"
+  }
+}
