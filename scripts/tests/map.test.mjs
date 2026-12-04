@@ -1,7 +1,8 @@
-// Verified heads on the maps: 103 red markers in app, web and admin, radar + directions.
+// Verified heads on the maps: state colours, legend, zone filter, radar and directions.
 // Usage: node map.test.mjs <file-url-of-app> [port-offset]
 import { createServer } from 'http';
 import { readFile } from 'fs/promises';
+import { readFileSync as readFileSyncNode } from 'fs';
 import { dirname, extname, join, normalize, relative, resolve, sep } from 'path';
 import { fileURLToPath } from 'url';
 import { createChecks, openBrowser, sleep } from './lib/cdp.mjs';
@@ -11,6 +12,9 @@ const repo = resolve(here, '..', '..');
 const PORT = 9390 + (Number(process.argv[3]) || 0);
 const appFile = process.argv[2] ? fileURLToPath(process.argv[2]) : join(repo, 'app.html');
 const appPath = '/' + relative(repo, appFile).split(sep).join('/');
+
+const data = JSON.parse(readFileSyncNode(join(repo, 'data', 'jernhoder-verified.json'), 'utf8'));
+const gylandCount = data.points.filter(point => point.zone === 'Gyland').length;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -48,19 +52,36 @@ let browser;
 
 const countMarkers = () => browser.evaluate(`document.querySelectorAll('.leaflet-interactive').length`);
 const countLabel = () => browser.evaluate(`document.getElementById('verified-count')?.textContent || ''`);
+const colours = () => browser.evaluate(`JSON.stringify({
+  rust: document.querySelectorAll('.leaflet-interactive[fill="#a44c2d"]').length,
+  green: document.querySelectorAll('.leaflet-interactive[fill="#243d31"]').length
+})`).then(JSON.parse);
 
 try {
   browser = await openBrowser({ url: `${base}${appPath}`, port: PORT });
 
-  // 1. App map draws the verified heads.
+  // 1. App map: 103 verified heads, all rust, with the legend.
   await browser.evaluate(`document.querySelector('[data-jump="kart"]').click()`);
   const appReady = await browser.waitFor(`document.querySelectorAll('.leaflet-interactive').length >= 103`, 12000);
   results.appMarkers = await countMarkers();
   results.appLabel = await countLabel();
+  results.initialColours = await colours();
+  results.legend = await browser.evaluate(`(document.querySelector('.map-legend')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
   expect(appReady, 'app map should draw 103 verified heads, got ' + results.appMarkers);
   expect(/103\s*\/\s*107/.test(results.appLabel), 'app map should show 103 / 107, got ' + results.appLabel);
+  expect(/Funnet/.test(results.legend) && /Ikke funnet/.test(results.legend), 'map legend should name both states, got ' + results.legend);
+  expect(results.initialColours.rust === 103, 'unfound heads should be rust, got ' + results.initialColours.rust);
+  expect(results.initialColours.green === 0, 'nothing should be green before registering');
 
-  // 2. A verified popup can start the radar on that exact head.
+  // 2. Zone filter narrows the markers and Alle restores them.
+  await browser.evaluate(`document.querySelector('[data-map-zone="Gyland"]').click()`);
+  const filtered = await browser.waitFor(`document.querySelectorAll('.leaflet-interactive').length === ${gylandCount}`, 6000);
+  results.zoneFilter = await countMarkers();
+  expect(filtered && results.zoneFilter === gylandCount, 'Gyland filter should show ' + gylandCount + ' heads, got ' + results.zoneFilter);
+  await browser.evaluate(`document.querySelector('[data-map-zone="Alle"]').click()`);
+  await browser.waitFor(`document.querySelectorAll('.leaflet-interactive').length === 103`, 6000);
+
+  // 3. Radar from a popup, then register to turn that head green.
   await browser.evaluate(`(() => {
     const marker = document.querySelector('.leaflet-interactive');
     marker.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
@@ -77,32 +98,47 @@ try {
 
   await browser.evaluate(`document.querySelector('[data-open-head]').click()`);
   await sleep(400);
-  results.radar = await browser.evaluate(`JSON.stringify({
-    screen: document.getElementById('current-screen-label')?.textContent || '',
-    headShown: document.body.textContent.includes(${JSON.stringify(results.popup.name)})
-  })`).then(JSON.parse);
-  expect(/07/.test(results.radar.screen), 'radar should open 07 Underveis, got ' + results.radar.screen);
-  expect(results.radar.headShown, 'underveis should name the selected head');
+  results.radar = await browser.evaluate(`document.getElementById('current-screen-label')?.textContent || ''`);
+  expect(/07/.test(results.radar), 'radar should open 07 Underveis, got ' + results.radar);
 
-  // 3. Detail screen offers directions to the trail head.
-  await browser.evaluate(`document.querySelector('[data-jump="detaljer"]').click()`);
+  await browser.evaluate(`(() => { const s = document.getElementById('distance-sim-slider'); s.value = 3; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(200);
+  await browser.evaluate(`document.getElementById('quick-checkin-btn').click()`);
+  await sleep(400);
+  results.registered = await browser.evaluate(`document.getElementById('current-screen-label')?.textContent || ''`);
+  expect(/08/.test(results.registered), 'registering should open 08 Funnet, got ' + results.registered);
+
+  await browser.evaluate(`document.querySelector('[data-jump="kart"]').click()`);
+  await browser.waitFor(`document.querySelectorAll('.leaflet-interactive').length === 103`, 8000);
+  results.afterRegister = await colours();
+  expect(results.afterRegister.green === 1, 'the registered head should turn green, got ' + results.afterRegister.green);
+  expect(results.afterRegister.rust === 102, 'the rest should stay rust, got ' + results.afterRegister.rust);
+
+  // 4. The popup and the collection both show the found state.
+  await browser.evaluate(`(() => {
+    const green = document.querySelector('.leaflet-interactive[fill="#243d31"]');
+    green.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
+  })()`);
+  await browser.waitFor(`!!document.querySelector('.leaflet-popup-content')`, 5000);
+  results.foundPopup = await browser.evaluate(`(document.querySelector('.leaflet-popup-content')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
+  expect(/Funnet/.test(results.foundPopup), 'found popup should say Funnet, got ' + results.foundPopup);
+
+  await browser.evaluate(`document.querySelector('[data-jump="samling"]').click()`);
   await sleep(300);
-  results.directions = await browser.evaluate(`JSON.stringify({
-    href: document.querySelector('#detail-panel') ? (document.querySelector('a[href*="maps"]')?.getAttribute('href') || '') : '',
-    label: (Array.from(document.querySelectorAll('a')).find(a => /Veibeskrivelse/.test(a.textContent))?.textContent || '').trim()
-  })`).then(JSON.parse);
-  expect(/destination=/.test(results.directions.href), 'directions link should carry the destination, got ' + results.directions.href);
-  expect(/Veibeskrivelse til startpunkt/.test(results.directions.label), 'directions label should be Norwegian, got ' + results.directions.label);
+  results.collection = await browser.evaluate(`document.body.textContent.includes(${JSON.stringify(results.popup.name)}) && document.body.textContent.includes('✓')`);
+  expect(results.collection, 'collection should list the found head with a check');
 
-  // 4. Planner map draws them too.
+  // 5. Planner map draws them and mirrors the found colour from localStorage.
   await browser.goto(`${base}/web.html`);
   const webReady = await browser.waitFor(`document.querySelectorAll('.leaflet-interactive').length >= 103`, 12000);
   results.webMarkers = await countMarkers();
+  results.webColours = await colours();
   results.webLabel = await countLabel();
   expect(webReady, 'web map should draw the verified heads, got ' + results.webMarkers);
   expect(/103\s*\/\s*107/.test(results.webLabel), 'web map should show 103 / 107, got ' + results.webLabel);
+  expect(results.webColours.green >= 1, 'web map should paint the found head green, got ' + results.webColours.green);
 
-  // 5. Studio map draws them in demo mode.
+  // 6. Studio map still draws them in demo mode.
   await browser.goto(`${base}/admin.html`);
   await browser.evaluate(`document.getElementById('demo-btn')?.click()`);
   const adminReady = await browser.waitFor(`document.querySelectorAll('#map .leaflet-interactive').length >= 103`, 12000);

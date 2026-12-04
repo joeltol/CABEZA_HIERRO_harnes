@@ -639,6 +639,44 @@
       align-items: center;
       pointer-events: none;
     }
+    .map-legend {
+      position: absolute;
+      top: 56px;
+      left: 16px;
+      z-index: 500;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink);
+      pointer-events: none;
+    }
+    .map-legend i {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 4px;
+      border: 1.5px solid var(--paper);
+      vertical-align: -1px;
+    }
+    .zone-chips {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 2px 0 4px;
+      margin-top: 10px;
+    }
+    .zone-chips .chip { white-space: nowrap; flex: 0 0 auto; }
+
     .map-pill {
       pointer-events: auto;
       background: var(--surface-glass);
@@ -1540,6 +1578,8 @@
       gpsWatch: null,
       selectedHead: null,
       verifiedMeta: null,
+      foundHeadIds: [],
+      mapZone: 'Alle',
       pushTriggered30m: false,
       unlockedAlerted: false,
       unlockedPulse: false,
@@ -1584,6 +1624,8 @@
               unlockedAlerted: false
             });
           }
+          if (!Array.isArray(state.foundHeadIds)) state.foundHeadIds = [];
+          if (typeof state.mapZone !== 'string') state.mapZone = 'Alle';
         } catch {}
       },
       save() {
@@ -1995,6 +2037,11 @@
       } else if (state.foundCount < state.totalHeads) {
         state.foundCount += 1;
       }
+      // El cabeza verificada elegida en el mapa pasa a «funnet» y se repinta al instante.
+      if (state.selectedHead && !isHeadFound(state.selectedHead)) {
+        state.foundHeadIds.push(state.selectedHead.id);
+        if (leafletMap) drawVerifiedHeads(false);
+      }
       setIsland(`Funnet · ${state.foundCount}/${state.totalHeads}`, true);
       navigate('funnet', 'push');
     }
@@ -2394,6 +2441,10 @@
                 </button>
               </div>
               <div id="app-leaflet-map" class="map-canvas"></div>
+              <div class="map-legend" aria-label="Tegnforklaring">
+                <span><i style="background:#243d31"></i>Funnet</span>
+                <span><i style="background:#a44c2d"></i>Ikke funnet</span>
+              </div>
               <div class="bottom-sheet ${state.sheetExpanded ? 'expanded' : ''}" id="draggable-sheet">
                 <div class="sheet-grabber" id="sheet-handle" title="Dra for å utvide"></div>
                 <div class="row between">
@@ -2402,6 +2453,11 @@
                     <p class="xs muted">Høydekurver og terreng fra Kartverket</p>
                   </div>
                   <button class="chip" data-nav="filtre">${icons.sliders} Filtrer</button>
+                </div>
+                <div class="zone-chips" role="group" aria-label="Filtrer etter område">
+                  ${['Alle', ...HEAD_ZONES].map(zone =>
+                    `<button class="chip ${state.mapZone === zone ? 'active' : ''}" data-map-zone="${escapeHtml(zone)}">${escapeHtml(zone)}</button>`
+                  ).join('')}
                 </div>
                 <div class="sheet-extra mt-3">
                   <p class="xs muted">Kartgrunnlaget viser terreng og stier rundt Flekkefjord. Last ned utsnittet før avreise hvis du går i områder uten dekning.</p>
@@ -2708,6 +2764,7 @@
 
         case 'samling': {
           const deg = Math.round((state.foundCount / state.totalHeads) * 360);
+          const foundHeads = verifiedHeads.filter(isHeadFound);
           const filteredCollection = state.collectionTab === 'Alle'
             ? state.trails
             : state.collectionTab === 'Funnet'
@@ -2728,6 +2785,19 @@
                 ${['Alle', 'Funnet', 'Mangler'].map(t =>
                   `<button class="seg-btn ${state.collectionTab === t ? 'active' : ''}" data-ctab="${t}">${t}</button>`
                 ).join('')}
+              </div>
+
+              <div class="card mt-3">
+                <div class="row between">
+                  <b class="small">Verifiserte hoder</b>
+                  <span class="pill-badge tabular">${foundHeads.length} / ${state.verifiedMeta ? state.verifiedMeta.totalTarget : 107}</span>
+                </div>
+                <p class="xs muted mt-2">${foundHeads.length
+                  ? 'Registrert fra kartet og 07 Underveis.'
+                  : 'Ingen verifiserte hoder registrert ennå — åpne kartet og velg en rød prikk.'}</p>
+                ${foundHeads.length
+                  ? `<div class="row wrap mt-2" style="gap:6px">${foundHeads.slice(0, 10).map(head => `<span class="pill-badge pill-forest">✓ ${escapeHtml(head.name)}</span>`).join('')}${foundHeads.length > 10 ? `<span class="xs muted">+${foundHeads.length - 10}</span>` : ''}</div>`
+                  : ''}
               </div>
 
               <div class="collection-grid" id="collection-grid">
@@ -3021,12 +3091,22 @@
     let leafletMap = null;
     let headLayer = null;
     let verifiedHeads = [];
+    const HEAD_ZONES = ['Sentrum', 'Hidra & Andabeløy', 'Kyst & Brufjell', 'Sira & Fjell', 'Gyland'];
 
     // ---------- 103 verifiserte jernhoder (WGS84) ----------
     function escapeHtml(value) {
       return String(value == null ? '' : value).replace(/[&<>"']/g, ch => (
         { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
       ));
+    }
+
+    function isHeadFound(head) {
+      return Array.isArray(state.foundHeadIds) && state.foundHeadIds.indexOf(head.id) !== -1;
+    }
+
+    function visibleHeads() {
+      if (!state.mapZone || state.mapZone === 'Alle') return verifiedHeads;
+      return verifiedHeads.filter(head => head.zone === state.mapZone);
     }
 
     function directionsUrl(lat, lng) {
@@ -3061,6 +3141,7 @@
       return `<div style="min-width:172px">
         <b style="font-size:13px">${escapeHtml(head.name)}</b>
         <p class="xs muted" style="margin:2px 0 0">${escapeHtml(head.zone)}</p>
+        ${isHeadFound(head) ? '<p class="xs" style="margin:4px 0 0;font-weight:700;color:#243d31">✓ Funnet</p>' : ''}
         <div class="row" style="gap:6px;margin-top:8px">
           <button class="btn btn-primary" style="min-height:34px;padding:0 10px;font-size:12px" data-open-head="${escapeHtml(head.id)}">Radar hit</button>
           <a class="btn btn-secondary" style="min-height:34px;padding:0 10px;font-size:12px" href="${directionsUrl(head.latitude, head.longitude)}" target="_blank" rel="noopener noreferrer">Kjør dit</a>
@@ -3068,22 +3149,23 @@
       </div>`;
     }
 
-    function drawVerifiedHeads() {
+    function drawVerifiedHeads(fit = true) {
       if (!leafletMap || !window.L) return;
       if (!headLayer) headLayer = L.layerGroup().addTo(leafletMap);
       headLayer.clearLayers();
       const bounds = [];
-      verifiedHeads.forEach(head => {
+      visibleHeads().forEach(head => {
         bounds.push([head.latitude, head.longitude]);
+        // Jernrust = ikke funnet; skoggrønn = funnet. Kanten er alltid cremefarget.
         L.circleMarker([head.latitude, head.longitude], {
-          radius: 5,
-          color: '#ffffff',
-          weight: 1.5,
-          fillColor: '#a44c2d',
-          fillOpacity: 0.95
+          radius: 5.5,
+          color: '#f5f3ed',
+          weight: 1.6,
+          fillColor: isHeadFound(head) ? '#243d31' : '#a44c2d',
+          fillOpacity: 1
         }).bindPopup(headPopupHtml(head)).addTo(headLayer);
       });
-      if (bounds.length) {
+      if (fit && bounds.length) {
         leafletMap.fitBounds(L.latLngBounds(bounds), { padding: [26, 26] });
       }
     }
@@ -3515,6 +3597,16 @@
           if (leafletMap) leafletMap.closePopup();
           navigate('underveis', 'push');
         }
+        return;
+      }
+
+      const zoneButton = e.target.closest('[data-map-zone]');
+      if (zoneButton) {
+        state.mapZone = zoneButton.dataset.mapZone;
+        document.querySelectorAll('[data-map-zone]').forEach(button => {
+          button.classList.toggle('active', button.dataset.mapZone === state.mapZone);
+        });
+        drawVerifiedHeads(true);
         return;
       }
 
