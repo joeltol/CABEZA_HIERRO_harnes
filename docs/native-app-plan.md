@@ -118,7 +118,11 @@ Estos adaptadores se cargan dinámicamente (`Capacitor.isNativePlatform()`) para
   (`navigator.vibrate` y `Notification`). Umbrales con **histéresis**: la alerta de
   30 m se re-arma solo al pasar de 40 m, y la de 5 m al pasar de 10 m, así que oscilar
   en el borde no repite avisos. El simulador no dispara haptics ni notificaciones.
-- [ ] Compartir usa la hoja nativa del sistema.
+- [x] Compartir usa la hoja nativa del sistema.
+  `shareContent()` en `src/app.html`: `@capacitor/share` en la app, `navigator.share` en el
+  navegador y, si no existe o falla, copia al portapapeles (`navigator.clipboard` y
+  `execCommand` de respaldo). Cubre los dos flujos: la ruta en 05 Detaljer y la tarjeta de
+  hallazgo `#finnhodet` en 08 Funnet. Cancelar la hoja no muestra aviso ni copia nada.
 - [ ] Registro con cámara y QR en campo.
 - [ ] Persistencia sobrevive a reinstalar (preferences/SQLite + Supabase).
 - [ ] Subida de foto a `head-photos` desde la app del artista.

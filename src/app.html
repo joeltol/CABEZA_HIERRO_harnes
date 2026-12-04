@@ -1851,6 +1851,68 @@
       }
     }
 
+    // ---------- Compartir: hoja nativa (@capacitor/share) + web ----------
+    // En la app usa la hoja del sistema; en el navegador, navigator.share y, si no
+    // existe o falla, copia al portapapeles con aviso.
+    const SHARE_URL = 'https://christiansunde.no/finnhodet';
+
+    function sharePlugin() {
+      const cap = typeof window !== 'undefined' ? window.Capacitor : null;
+      if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform()) return null;
+      return (cap.Plugins && cap.Plugins.Share) || null;
+    }
+
+    async function copyToClipboard(text) {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch {}
+      try {
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        temp.setAttribute('readonly', '');
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        const copied = document.execCommand('copy');
+        document.body.removeChild(temp);
+        return copied;
+      } catch {
+        return false;
+      }
+    }
+
+    async function shareContent(payload) {
+      const Share = sharePlugin();
+      const canWebShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+      if (Share || canWebShare) {
+        try {
+          if (Share) {
+            await Share.share({ title: payload.title, text: payload.text, url: payload.url, dialogTitle: payload.title });
+          } else {
+            await navigator.share({ title: payload.title, text: payload.text, url: payload.url });
+          }
+          return 'shared';
+        } catch (error) {
+          const aborted = error && (error.name === 'AbortError' || /abort|cancel/i.test(String(error.message || '')));
+          if (aborted) return 'cancelled';
+          // Si la hoja falla, seguimos al portapapeles.
+        }
+      }
+      const copied = await copyToClipboard(`${payload.text} ${payload.url}`);
+      return copied ? 'copied' : 'failed';
+    }
+
+    async function shareAndToast(payload) {
+      const result = await shareContent(payload);
+      if (result === 'shared') showToast('Delt');
+      else if (result === 'copied') showToast('Delingstekst kopiert (#finnhodet)');
+      else if (result === 'failed') showToast('Kunne ikke dele. Kopier teksten manuelt.');
+    }
+
     function setIsland(text, expanded = false) {
       const island = document.getElementById('dynamic-island');
       document.getElementById('island-label').textContent = text;
@@ -2592,7 +2654,7 @@
                 <button class="xs" id="save-guestbook-btn" style="border:0;background:none;color:var(--forest);font-weight:800;cursor:pointer">Lagre</button>
               </div>
 
-              <button class="btn btn-primary mt-3" id="share-card-btn">${icons.share} Kopier delingstekst (#finnhodet)</button>
+              <button class="btn btn-primary mt-3" id="share-card-btn">${icons.share} Del funnet (#finnhodet)</button>
               <button class="btn btn-secondary mt-2" data-nav="samling">Gå til samlingen min</button>
             </div>`;
 
@@ -3321,16 +3383,22 @@
         location.reload();
       }
 
-      if (e.target.closest('#share-trail') || e.target.closest('#share-card-btn')) {
-        const t = getSelectedTrail();
-        const shareText = `Jernhoder · ${state.foundCount}/${state.totalHeads} funnet (${t.title}) #finnhodet`;
-        const temp = document.createElement('textarea');
-        temp.value = shareText;
-        document.body.appendChild(temp);
-        temp.select();
-        try { document.execCommand('copy'); } catch {}
-        document.body.removeChild(temp);
-        showToast('Delingstekst kopiert (#finnhodet)');
+      if (e.target.closest('#share-trail')) {
+        const trail = getSelectedTrail();
+        return shareAndToast({
+          title: 'Jernhoder · Flekkefjord',
+          text: `Jernhoder · ${trail.title} · ${state.foundCount}/${state.totalHeads} funnet #finnhodet`,
+          url: SHARE_URL
+        });
+      }
+
+      if (e.target.closest('#share-card-btn')) {
+        const trail = getSelectedTrail();
+        return shareAndToast({
+          title: 'Jernhoder · Flekkefjord',
+          text: `Jeg fant «${trail.headTitle || trail.title}» i Flekkefjord · ${state.foundCount}/${state.totalHeads} #finnhodet`,
+          url: SHARE_URL
+        });
       }
 
       if (e.target.closest('#add-team-find')) {

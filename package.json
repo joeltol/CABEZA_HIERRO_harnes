@@ -15,7 +15,8 @@
     "cap:open:android": "cap open android",
     "cap:open:ios": "cap open ios",
     "cap:doctor": "cap doctor",
-    "build:app": "node scripts/build-app.mjs"
+    "build:app": "node scripts/build-app.mjs",
+    "test:app": "node scripts/tests/run-app-tests.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.0.0",

@@ -31,6 +31,17 @@ npm run build:app   # minifica JS/CSS y genera app.html + app.css
 La app ya usa **GPS real** con un adaptador único: `navigator.geolocation` en el navegador y
 `@capacitor/geolocation` en la app nativa (permisos y estados de error incluidos). El slider
 del inspector queda como simulador de respaldo y se oculta mientras el GPS está activo.
+Compartir usa la hoja nativa (`@capacitor/share`) con `navigator.share` y portapapeles como
+respaldo; las alertas de 30 m / 5 m combinan haptics y notificación local.
+
+## Pruebas de la app
+
+```bash
+npm run test:app   # GPS, alertas y compartir en Chrome headless (src/app.html + app.html)
+```
+
+Necesita Chrome o Edge (o `CHROME_PATH`) y Node ≥ 20. Si el `node` del PATH es más antiguo,
+el runner se reejecuta solo con el Node que trae Harness.
 
 ## Contexto para agentes / desarrollo
 
