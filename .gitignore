@@ -28,3 +28,6 @@ appold.html
 .env
 .env.*
 !.env.example
+# Claves y archivos locales sueltos
+opnerouter.env
+New Text Document.txt
