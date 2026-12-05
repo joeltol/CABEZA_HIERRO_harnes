@@ -4546,7 +4546,18 @@
 
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        // updateViaCache:'none' => el navegador revalida sw.js en cada navegación,
+        // sin quedarse con la copia HTTP cacheada hasta 24 h.
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
+        // Si ya había un service worker y se activa uno nuevo, recarga una sola vez
+        // para que la app pinte el código nuevo sin que el usuario haga nada.
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let refreshed = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!hadController || refreshed) return;
+          refreshed = true;
+          location.reload();
+        });
       });
     }
 

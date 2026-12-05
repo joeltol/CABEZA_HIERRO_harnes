@@ -60,10 +60,11 @@ Sin esto, Chrome puede ignorar el manifest y la app no será instalable.
 
 1. `npm run build:app && npm run build:public` en local.
 2. Sube los archivos cambiados (`app.html`, `app.css`, `landing.html`, `sw.js`…).
-3. El service worker `jernhoder-v2` pide **CSS y JS a la red primero**, así que el cambio se ve en
+3. El service worker `jernhoder-v3` pide **CSS y JS a la red primero**, así que el cambio se ve en
    la siguiente carga; el HTML también va a la red y solo usa caché sin conexión.
 4. Si un visitante tiene una versión vieja, una recarga normal basta. No hace falta borrar cachés
-   del servidor: el HTML y el manifest se sirven sin caché.
+   del servidor: el HTML y el manifest se sirven sin caché. Al subir `sw.js` con una `CACHE` nueva,
+   el SW se reinstala, toma el control y la página se recarga sola una vez (`controllerchange`).
 
 ## 6. Verificación después de subir
 
