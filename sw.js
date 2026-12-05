@@ -1,7 +1,7 @@
 // Service worker mínimo de Jernhoder.
 // Navegación: red primero (la app nunca se queda vieja) y caché como respaldo sin conexión.
 // Recursos mismos-origen: caché primero, con relleno en segundo plano.
-const CACHE = 'jernhoder-v3';
+const CACHE = 'jernhoder-v4';
 const SHELL = [
   './app.html',
   './landing.html',

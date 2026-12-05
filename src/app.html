@@ -722,6 +722,14 @@
       border-bottom: 1px solid var(--line-soft);
     }
     .catalog-row:last-child { border-bottom: 0; }
+    /* Fila resaltada al llegar desde «Vis i samling» en el mapa. */
+    .catalog-row.is-highlight {
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+      outline: 2px solid var(--accent);
+      outline-offset: -1px;
+      border-radius: 10px;
+      padding-inline: 8px;
+    }
 
     .map-pill {
       pointer-events: auto;
@@ -2575,6 +2583,7 @@
     let mapGpsNearest = null;
     let mapGpsNearArmed = true;
     let mapGpsUnlockArmed = true;
+    let mapFoundArmed = true;
     let mapHintRequested = false;
 
     function setMapGpsStatus(text, kind) {
@@ -2608,6 +2617,20 @@
         if (!best || meters < best.meters) best = { head, meters };
       });
       return best;
+    }
+
+    // Cabeza más cercana de cada tipo: primero interesa una NUEVA (sin encontrar)
+    // y solo si no hay ninguna se cae a una YA ENCONTRADA.
+    function nearestHeadsByState(lat, lng) {
+      const result = { unfound: null, found: null };
+      if (!Array.isArray(verifiedHeads)) return result;
+      verifiedHeads.forEach((head) => {
+        if (typeof head.latitude !== 'number' || typeof head.longitude !== 'number') return;
+        const meters = haversineMeters(lat, lng, head.latitude, head.longitude);
+        const bucket = isHeadFound(head) ? 'found' : 'unfound';
+        if (!result[bucket] || meters < result[bucket].meters) result[bucket] = { head, meters };
+      });
+      return result;
     }
 
     function ensureMapGpsLayer() {
@@ -2659,14 +2682,32 @@
       const banner = document.getElementById('map-near-banner');
       const text = document.getElementById('map-near-text');
       const open = document.getElementById('map-near-open');
+      const hint = document.getElementById('map-near-hint');
       if (!banner || !text) return;
       if (meters != null) mapGpsNearest = head ? { head, meters } : mapGpsNearest;
-      text.textContent = 'Du er i søkesonen. Se deg godt rundt i fjell, murer og krinker og kroker — her er et jernhode gjemt.';
+
+      if (kind === 'found') {
+        // Ya está en la colección: el botón principal pasa a enseñarla.
+        const label = head ? (head.name || ('#' + head.id)) : '';
+        text.textContent = `Du er ved et funnet jernhode${label ? ' (' + label + ')' : ''} — allerede i samlingen din.`;
+        if (open) {
+          open.hidden = false;
+          open.textContent = 'Vis i samling';
+          open.dataset.action = 'collection';
+        }
+      } else {
+        text.textContent = 'Du er i søkesonen. Se deg godt rundt i fjell, murer og krinker og kroker — her er et jernhode gjemt.';
+        if (open) {
+          open.hidden = false;
+          open.textContent = 'Jeg fant hodet!';
+          open.dataset.action = 'unlock';
+        }
+      }
+      if (hint) hint.hidden = false;
       banner.dataset.state = kind;
       banner.hidden = false;
-      if (open) open.hidden = false;
       clearTimeout(banner._timer);
-      banner._timer = setTimeout(hideMapNearBanner, kind === 'unlock' ? 12000 : 9000);
+      banner._timer = setTimeout(hideMapNearBanner, kind === 'near' ? 9000 : 12000);
     }
 
     function mapVibrate() {
@@ -2698,7 +2739,17 @@
       send();
     }
 
-    function updateMapGpsProximity(meters, head) {
+    function updateMapGpsProximity(meters, head, alreadyFound) {
+      if (alreadyFound) {
+        // Un jernhode que ya está en la colección no dispara «nuevo hallazgo»:
+        // solo muestra el banner para poder enseñárselo a alguien.
+        if (meters > MAP_GPS_ALERT.nearReset) mapFoundArmed = true;
+        if (meters <= MAP_GPS_ALERT.near && mapFoundArmed) {
+          mapFoundArmed = false;
+          showMapNearBanner('found', meters, head);
+        }
+        return;
+      }
       if (meters > MAP_GPS_ALERT.nearReset) mapGpsNearArmed = true;
       if (meters > MAP_GPS_ALERT.unlockReset) mapGpsUnlockArmed = true;
       const inUnlock = meters <= MAP_GPS_ALERT.unlock;
@@ -2724,10 +2775,14 @@
       const accuracy = Math.round(position.coords.accuracy || 0);
       renderMapGpsFix(lat, lng, accuracy, !mapGpsFirstFix);
       mapGpsFirstFix = true;
-      mapGpsNearest = nearestVerifiedHead(lat, lng);
+      // Prioridad: una cabeza NUEVA dentro del radio; si no hay, una ya encontrada.
+      const near = nearestHeadsByState(lat, lng);
+      const inside = (entry) => entry !== null && entry.meters <= MAP_GPS_ALERT.near;
+      const target = inside(near.unfound) ? near.unfound : inside(near.found) ? near.found : null;
+      mapGpsNearest = target || nearestVerifiedHead(lat, lng);
       const nearest = mapGpsNearest ? ' · nærmeste ' + Math.round(mapGpsNearest.meters) + ' m' : '';
       setMapGpsStatus('GPS aktiv · ±' + accuracy + ' m' + nearest, 'active');
-      if (mapGpsNearest) updateMapGpsProximity(Math.round(mapGpsNearest.meters), mapGpsNearest.head);
+      if (target) updateMapGpsProximity(Math.round(target.meters), target.head, isHeadFound(target.head));
     }
 
     function onMapGpsError(error) {
@@ -2753,6 +2808,7 @@
       mapGpsFirstFix = false;
       mapGpsNearArmed = true;
       mapGpsUnlockArmed = true;
+      mapFoundArmed = true;
       hideMapNearBanner();
       hideMapGpsStatus();
       const btn = document.getElementById('map-gps-btn');
@@ -2786,6 +2842,7 @@
       mapGpsFirstFix = false;
       mapGpsNearArmed = true;
       mapGpsUnlockArmed = true;
+      mapFoundArmed = true;
       setMapGpsStatus('Søker GPS…', 'searching');
       if (!options.silent) requestMapNotificationPermission();
       try {
@@ -2887,6 +2944,28 @@
       mapHintRequested = true;
       hideMapNearBanner();
       navigate('underveis', 'push');
+    }
+
+    // «Vis i samling»: abre la colección en la cabeza que el usuario acaba de
+    // encontrar, resaltada, para poder enseñársela a alguien.
+    function showNearestHeadInCollection() {
+      const head = mapGpsNearest && mapGpsNearest.head;
+      if (!head) return;
+      state.selectedHead = {
+        id: head.id,
+        name: head.name,
+        zone: head.zone,
+        lat: head.latitude,
+        lng: head.longitude
+      };
+      state.collectionTab = 'Funnet';
+      hideMapNearBanner();
+      navigate('samling', 'push');
+      requestAnimationFrame(() => {
+        const row = document.getElementById('col-head-' + head.id);
+        if (!row) return;
+        if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      });
     }
 
     function syncDownloadButton() {
@@ -3415,7 +3494,8 @@
                 ${foundHeads.length
                   ? `<div class="mt-2">${foundHeads.slice(0, 12).map(head => {
                       const foundDate = formatFoundDate(state.foundHeadDates[head.id]);
-                      return `<div class="catalog-row"><b class="xs">#${headNumber(head)} · ${escapeHtml(head.name)}</b><span class="xs muted">${foundDate || 'Funnet'}</span></div>`;
+                      const isSelected = state.selectedHead && state.selectedHead.id === head.id;
+                      return `<div class="catalog-row${isSelected ? ' is-highlight' : ''}" id="col-head-${head.id}"><b class="xs">#${headNumber(head)} · ${escapeHtml(head.name)}</b><span class="xs muted">${foundDate || 'Funnet'}</span></div>`;
                     }).join('')}${foundHeads.length > 12 ? `<p class="xs muted mt-2">+${foundHeads.length - 12} flere i samlingen</p>` : ''}</div>`
                   : ''}
               </div>
@@ -4298,7 +4378,10 @@
       if (e.target.closest('#gps-toggle')) return toggleGps();
       if (e.target.closest('#map-gps-btn')) return centerMapOnUser();
       if (e.target.closest('#map-gps-off')) return turnOffGpsFromMap();
-      if (e.target.closest('#map-near-open')) return openNearestHeadFromMap();
+      const nearOpen = e.target.closest('#map-near-open');
+      if (nearOpen) {
+        return nearOpen.dataset.action === 'collection' ? showNearestHeadInCollection() : openNearestHeadFromMap();
+      }
       if (e.target.closest('#map-near-hint')) return openMapHint();
       if (e.target.closest('#quick-checkin-btn')) return registerNewHead();
 
