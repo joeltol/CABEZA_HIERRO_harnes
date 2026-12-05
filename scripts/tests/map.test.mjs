@@ -67,10 +67,13 @@ try {
   const appReady = await browser.waitFor(`document.querySelectorAll('.leaflet-interactive').length >= 103`, 12000);
   results.appMarkers = await countMarkers();
   results.appLabel = await countLabel();
+  results.appBadge = await browser.evaluate(`document.getElementById('nav-badge')?.textContent || ''`);
   results.initialColours = await colours();
   results.legend = await browser.evaluate(`(document.querySelector('.map-legend')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
   expect(appReady, 'app map should draw 103 verified heads, got ' + results.appMarkers);
-  expect(/103\s*\/\s*107/.test(results.appLabel), 'app map should show 103 / 107, got ' + results.appLabel);
+  // El contador del mapa es el de cabezas encontradas, igual que la insignia de Samling.
+  expect(/^\d+\s*\/\s*107$/.test(results.appLabel.trim()), 'app map counter should read findCount / 107, got ' + results.appLabel);
+  expect(results.appLabel.trim().startsWith(results.appBadge.trim()), 'app map counter should match the Samling badge (' + results.appBadge + '), got ' + results.appLabel);
   expect(/Funnet/.test(results.legend) && /Ikke funnet/.test(results.legend), 'map legend should name both states, got ' + results.legend);
   expect(results.initialColours.search === 103, 'unfound heads should draw search areas, got ' + results.initialColours.search);
   expect(results.initialColours.green === 0, 'nothing should be green before registering');
@@ -94,8 +97,9 @@ try {
     hasRadar: !!document.querySelector('[data-open-head]'),
     hasDirections: !!document.querySelector('.leaflet-popup-content a[href*="maps"]')
   })`).then(JSON.parse);
-  expect(results.popup.hasRadar, 'popup should offer the radar action');
-  expect(results.popup.hasDirections, 'popup should offer directions');
+  expect(results.popup.hasRadar, 'popup should offer the main action (Let her)');
+  // «Kjør dit» sólo aparece con GPS activo y a más de 1.500 m; sin sesión no se ofrece.
+  expect(!results.popup.hasDirections, 'popup should hide directions without an active GPS session');
   expect(results.popup.name.length > 1, 'popup should name the head');
 
   await browser.evaluate(`document.querySelector('[data-open-head]').click()`);
