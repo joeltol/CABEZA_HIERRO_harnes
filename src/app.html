@@ -592,6 +592,8 @@
       z-index: 650;
       display: flex;
       justify-content: flex-end;
+      align-items: center;
+      gap: 6px;
     }
     .map-pill.map-gps-btn {
       border: 0;
@@ -601,6 +603,15 @@
       color: #fff;
       box-shadow: 0 6px 18px rgba(20, 33, 27, 0.35);
     }
+    .map-pill.map-gps-off {
+      border: 0;
+      cursor: pointer;
+      background: rgba(20, 33, 27, 0.72);
+      color: #fff;
+      font-size: 11px;
+      opacity: 0.9;
+    }
+    .map-pill.map-gps-off[hidden] { display: none; }
     .map-gps-status {
       position: absolute;
       top: 96px;
@@ -2573,6 +2584,8 @@
       pill.setAttribute('data-state', kind || 'active');
       const btn = document.getElementById('map-gps-btn');
       if (btn) btn.setAttribute('aria-pressed', String(mapGpsActive));
+      const off = document.getElementById('map-gps-off');
+      if (off) off.hidden = false;
     }
 
     function hideMapGpsStatus() {
@@ -2581,6 +2594,8 @@
         pill.hidden = true;
         pill.textContent = '';
       }
+      const off = document.getElementById('map-gps-off');
+      if (off) off.hidden = true;
     }
 
     function nearestVerifiedHead(lat, lng) {
@@ -2779,15 +2794,33 @@
       }
     }
 
-    function toggleMapGps() {
-      // Samme globale økt: «Min posisjon» slår på/av GPS for hele appen.
-      if (mapGpsActive) {
-        stopMapGps();
-        if (state.gpsActive) stopGpsWatch(true);
-      } else {
-        startMapGps();
-        if (!state.gpsActive) startGpsWatch({ silent: true });
+    // «Min posisjon» betyr alltid «ta meg dit jeg er» (som UT.no / Google Maps):
+    // sentrerer kartet på siste kjente posisjon og slår ALDRI av GPS-en.
+    function centerMapOnUser() {
+      const last = mapGpsLastFix;
+      if (last) {
+        renderMapGpsFix(last.lat, last.lng, last.accuracy, true);
+        syncMapGpsFromLastFix();
+        showToast('Sentrert på din posisjon');
+        return;
       }
+      if (mapGpsActive || state.gpsActive) {
+        // Økten er allerede på, men første fiks har ikke kommet ennå.
+        if (!mapGpsActive) startMapGps({ silent: true });
+        showToast('Venter på GPS-posisjon …');
+        return;
+      }
+      // GPS av: start den globale økten; kartet sentreres ved første fiks.
+      startMapGps();
+      if (!state.gpsActive) startGpsWatch({ silent: true });
+      showToast('Slår på GPS …');
+    }
+
+    // Diskret manuell avslåing på kartet. Hovedveien er fortsatt bryteren i
+    // 07 Underveis, som er stedet GPS-en hører hjemme.
+    function turnOffGpsFromMap() {
+      if (mapGpsActive) stopMapGps();
+      if (state.gpsActive) stopGpsWatch(true);
     }
 
     function autoStartMapGps() {
@@ -3014,6 +3047,7 @@
                 </div>
                 <div class="map-gps-controls">
                   <button class="map-pill map-gps-btn" type="button" id="map-gps-btn" aria-pressed="false">${icons.pin} Min posisjon</button>
+                  <button class="map-pill map-gps-off" type="button" id="map-gps-off" hidden>Slå av</button>
                 </div>
                 <div class="map-legend" aria-label="Tegnforklaring">
                   <span><i style="background:#243d31"></i>Funnet</span>
@@ -4244,7 +4278,8 @@
       }
 
       if (e.target.closest('#gps-toggle')) return toggleGps();
-      if (e.target.closest('#map-gps-btn')) return toggleMapGps();
+      if (e.target.closest('#map-gps-btn')) return centerMapOnUser();
+      if (e.target.closest('#map-gps-off')) return turnOffGpsFromMap();
       if (e.target.closest('#map-near-open')) return openNearestHeadFromMap();
       if (e.target.closest('#map-near-hint')) return openMapHint();
       if (e.target.closest('#quick-checkin-btn')) return registerNewHead();
