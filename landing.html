@@ -175,15 +175,29 @@
     });
 
     if ('serviceWorker' in navigator) {
+      // Una sola recarga por versión nueva: la marca vive en sessionStorage y se
+      // respeta un margen mínimo para que una activación doble no encadene recargas.
+      const RELOAD_STAMP_KEY = 'jernhoder_sw_reload_at';
+      const RELOAD_MIN_INTERVAL = 10000;
+      const reloadOnce = () => {
+        let last = 0;
+        try { last = Number(sessionStorage.getItem(RELOAD_STAMP_KEY)) || 0; } catch { last = 0; }
+        if (Date.now() - last < RELOAD_MIN_INTERVAL) return;
+        try { sessionStorage.setItem(RELOAD_STAMP_KEY, String(Date.now())); } catch {}
+        location.reload();
+      };
+      // Una página restaurada desde bfcache no se recarga.
+      let restoredFromBfcache = false;
+      window.addEventListener('pageshow', event => {
+        if (event.persisted) restoredFromBfcache = true;
+      });
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
         // Un SW nuevo activo recarga la página una sola vez para estrenar el código.
         const hadController = Boolean(navigator.serviceWorker.controller);
-        let refreshed = false;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
-          if (!hadController || refreshed) return;
-          refreshed = true;
-          location.reload();
+          if (!hadController || restoredFromBfcache) return;
+          reloadOnce();
         });
       });
     }

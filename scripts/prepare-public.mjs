@@ -43,12 +43,22 @@ DirectoryIndex index.html
   Header set X-Frame-Options "SAMEORIGIN"
 </IfModule>
 
-# El service worker debe revalidarse siempre.
+# El service worker debe revalidarse siempre: si el navegador se queda con una copia
+# de sw.js, la versión nueva nunca se instala y el móvil sigue con la app vieja.
 <Files "sw.js">
   <IfModule mod_headers.c>
-    Header set Cache-Control "no-cache"
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
   </IfModule>
 </Files>
+
+# Todas las páginas HTML del sitio (index.html, landing.html, app.html, web.html) con
+# la misma política: cada visita revalida contra el servidor y una versión nueva se ve
+# sin que el usuario tenga que limpiar la caché del navegador.
+<FilesMatch "[.]html$">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </IfModule>
+</FilesMatch>
 
 # HTTPS: descomenta cuando el certificado del panel esté activo (lo exige la PWA).
 # <IfModule mod_rewrite.c>

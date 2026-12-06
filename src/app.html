@@ -1609,41 +1609,266 @@
       ]
     };
 
+    // ---------- Guardado local: validación defensiva ----------
+    // Un guardado de otra versión (o manipulado) no puede dejar la app en blanco: se
+    // valida clave por clave, con tipos, antes de tocar el estado. Si los datos no son
+    // recuperables se apartan en .bak y la app arranca con los valores por defecto.
+    const SCHEMA_VERSION = 2;
+    const STATE_DEFAULTS = JSON.parse(JSON.stringify(state));
+
+    function isPlainObject(value) {
+      return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    function isFiniteNumber(value) {
+      return typeof value === 'number' && Number.isFinite(value);
+    }
+
+    function isBoundedNumber(value, min, max) {
+      return isFiniteNumber(value) && value >= min && value <= max;
+    }
+
+    function stringList(value) {
+      return Array.isArray(value) ? value.filter(item => typeof item === 'string') : null;
+    }
+
+    function validTrailPayload(trail) {
+      return isPlainObject(trail)
+        && typeof trail.id === 'string' && trail.id.trim() !== ''
+        && typeof trail.title === 'string'
+        && typeof trail.headTitle === 'string'
+        && typeof trail.area === 'string'
+        && isFiniteNumber(trail.km) && trail.km > 0
+        && isFiniteNumber(trail.ascent)
+        && Array.isArray(trail.accessibility)
+        && Array.isArray(trail.elevation) && trail.elevation.length > 1;
+    }
+
+    function elevationList(value, fallback) {
+      const list = (Array.isArray(value) ? value : []).filter(isFiniteNumber);
+      if (list.length > 1) return list;
+      return (Array.isArray(fallback) ? fallback : []).filter(isFiniteNumber);
+    }
+
+    function reviewList(value, fallback) {
+      const list = Array.isArray(value) ? value : (Array.isArray(fallback) ? fallback : []);
+      return list.filter(isPlainObject).map(item => ({
+        author: typeof item.author === 'string' ? item.author : '',
+        surface: typeof item.surface === 'string' ? item.surface : '',
+        kidFriendly: Boolean(item.kidFriendly),
+        perceivedDiff: typeof item.perceivedDiff === 'string' ? item.perceivedDiff : '',
+        note: typeof item.note === 'string' ? item.note : ''
+      }));
+    }
+
+    function guestbookList(value, fallback) {
+      const list = Array.isArray(value) ? value : (Array.isArray(fallback) ? fallback : []);
+      return list.filter(isPlainObject).map(item => ({
+        author: typeof item.author === 'string' ? item.author : '',
+        date: typeof item.date === 'string' ? item.date : '',
+        text: typeof item.text === 'string' ? item.text : ''
+      }));
+    }
+
+    // Un trail guardado se completa con su gemelo de initialTrails: si le falta un
+    // campo, se pinta el valor por defecto en lugar de romper la vista.
+    function normalizeTrail(trail) {
+      const base = initialTrails.find(item => item.id === trail.id) || {};
+      const text = key => (typeof trail[key] === 'string' ? trail[key] : (typeof base[key] === 'string' ? base[key] : ''));
+      const number = key => (isFiniteNumber(trail[key]) ? trail[key] : (isFiniteNumber(base[key]) ? base[key] : 0));
+      return {
+        id: String(trail.id),
+        lat: number('lat'),
+        lng: number('lng'),
+        title: text('title'),
+        area: text('area'),
+        difficulty: text('difficulty'),
+        km: number('km'),
+        ascent: number('ascent'),
+        minutes: number('minutes'),
+        accessibility: stringList(trail.accessibility) || stringList(base.accessibility) || [],
+        headTitle: text('headTitle'),
+        artist: text('artist'),
+        artVariant: number('artVariant'),
+        found: typeof trail.found === 'boolean' ? trail.found : Boolean(base.found),
+        hint: text('hint'),
+        story: text('story'),
+        elevation: elevationList(trail.elevation, base.elevation),
+        guestbook: guestbookList(trail.guestbook, base.guestbook),
+        reviews: reviewList(trail.reviews, base.reviews)
+      };
+    }
+
+    // Saneadores por clave: cada uno devuelve el valor limpio o null para descartarlo.
+    const SAVED_FIELD_SANITIZERS = {
+      trails(value) {
+        if (!Array.isArray(value) || !value.length) return null;
+        if (!value.every(validTrailPayload)) return null;
+        return value.map(normalizeTrail);
+      },
+      foundHeadIds(value) {
+        return stringList(value);
+      },
+      foundHeadDates(value) {
+        if (!isPlainObject(value)) return null;
+        const clean = {};
+        for (const key of Object.keys(value)) {
+          if (typeof value[key] === 'string') clean[key] = value[key];
+        }
+        return clean;
+      },
+      foundCount(value) {
+        return isBoundedNumber(value, 0, 100000) ? Math.round(value) : null;
+      },
+      totalHeads(value) {
+        return isBoundedNumber(value, 1, 100000) ? Math.round(value) : null;
+      },
+      maxKm(value) {
+        return isBoundedNumber(value, 0.5, 50) ? value : null;
+      },
+      sharedChallenge(value) {
+        return isBoundedNumber(value, 0, 5) ? Math.round(value) : null;
+      },
+      mapStyle(value) {
+        return value === 'topo' || value === 'topograatone' ? value : null;
+      },
+      user(value) {
+        if (!isPlainObject(value)) return null;
+        const clean = Object.assign({}, STATE_DEFAULTS.user);
+        if (typeof value.name === 'string') clean.name = value.name;
+        if (typeof value.role === 'string') clean.role = value.role;
+        if (typeof value.autoHints === 'boolean') clean.autoHints = value.autoHints;
+        if (typeof value.highContrast === 'boolean') clean.highContrast = value.highContrast;
+        if (typeof value.newHeadAlerts === 'boolean') clean.newHeadAlerts = value.newHeadAlerts;
+        if (isBoundedNumber(value.extraKmWalked, 0, 100000)) clean.extraKmWalked = value.extraKmWalked;
+        if (isBoundedNumber(value.extraAscent, 0, 1000000)) clean.extraAscent = value.extraAscent;
+        return clean;
+      },
+      bucketlist(value) {
+        if (!Array.isArray(value)) return null;
+        return value
+          .filter(item => isPlainObject(item) && typeof item.id === 'string' && typeof item.title === 'string')
+          .map(item => ({
+            id: item.id,
+            trailId: typeof item.trailId === 'string' ? item.trailId : null,
+            title: item.title,
+            meta: typeof item.meta === 'string' ? item.meta : '',
+            done: Boolean(item.done)
+          }));
+      },
+      offlineMaps(value) {
+        if (!isPlainObject(value)) return null;
+        const clean = Object.assign({}, STATE_DEFAULTS.offlineMaps);
+        for (const key of Object.keys(clean)) {
+          if (typeof value[key] === 'boolean') clean[key] = value[key];
+        }
+        return clean;
+      },
+      draftReview(value) {
+        if (!isPlainObject(value)) return null;
+        const clean = Object.assign({}, STATE_DEFAULTS.draftReview);
+        if (typeof value.surface === 'string') clean.surface = value.surface;
+        if (typeof value.kidFriendly === 'boolean') clean.kidFriendly = value.kidFriendly;
+        if (typeof value.perceivedDiff === 'string') clean.perceivedDiff = value.perceivedDiff;
+        if (typeof value.note === 'string') clean.note = value.note;
+        return clean;
+      }
+    };
+
+    // Claves sin saneador propio: sólo pasan si conservan el tipo por defecto.
+    function sameShapeAsDefault(key, value) {
+      const fallback = STATE_DEFAULTS[key];
+      if (typeof fallback === 'string') return typeof value === 'string';
+      if (typeof fallback === 'number') return isFiniteNumber(value);
+      if (typeof fallback === 'boolean') return typeof value === 'boolean';
+      return false;
+    }
+
     const AppStorage = {
       key: 'jernhoder_app_v3',
-      load() {
+      backupKey: 'jernhoder_app_v3.bak',
+      // Copia aparte de lo que no se ha podido leer, sin borrar nada antes de guardarla.
+      quarantine(raw) {
+        let copied = false;
         try {
-          const saved = JSON.parse(localStorage.getItem(this.key));
-          const chapter = JSON.parse(localStorage.getItem(PROGRESS_KEY));
-          const merged = Object.assign({}, saved || {});
-          // Compatibilidad: el progreso nuevo vive en hiddenheads_progress_v1.*,
-          // pero seguimos leyendo la clave antigua jernhoder_app_v3.
-          if (chapter && Array.isArray(chapter.foundHeadIds)) {
-            merged.foundHeadIds = chapter.foundHeadIds;
-            if (typeof chapter.foundCount === 'number') merged.foundCount = chapter.foundCount;
-          }
-          if (Object.keys(merged).length) {
-            delete merged.gpsWatchId;
-            // GPS er levende tilstand: en lagret posisjon kan ikke gjenopptas uten en ny watch.
-            Object.assign(state, merged, {
-              history: [],
-              reviewModalOpen: false,
-              gpsActive: false,
-              gpsWatch: null,
-              gpsAccuracy: null,
-              pushTriggered30m: false,
-              unlockedAlerted: false
-            });
-          }
-          if (!Array.isArray(state.foundHeadIds)) state.foundHeadIds = [];
-          if (typeof state.mapZone !== 'string') state.mapZone = 'Alle';
+          localStorage.setItem(this.backupKey, raw);
+          copied = true;
         } catch {}
+        if (copied) {
+          try { localStorage.removeItem(this.key); } catch {}
+        }
+      },
+      sanitize(saved) {
+        const clean = {};
+        if (!isPlainObject(saved)) return clean;
+        for (const key of Object.keys(STATE_DEFAULTS)) {
+          if (!(key in saved)) continue;
+          const sanitizer = SAVED_FIELD_SANITIZERS[key];
+          const value = sanitizer
+            ? sanitizer(saved[key])
+            : (sameShapeAsDefault(key, saved[key]) ? saved[key] : null);
+          if (value !== null && value !== undefined) clean[key] = value;
+        }
+        return clean;
+      },
+      load() {
+        let raw = null;
+        try { raw = localStorage.getItem(this.key); } catch { raw = null; }
+
+        let saved = null;
+        let readable = true;
+        if (raw) {
+          try {
+            saved = JSON.parse(raw);
+          } catch {
+            readable = false;
+          }
+        }
+        // Un guardado de una versión posterior se lee igual: el saneador descarta lo
+        // que no conoce y conserva lo que sí comparte el esquema actual.
+        const clean = readable ? this.sanitize(saved) : {};
+
+        // Compatibilidad: el progreso nuevo vive en hiddenheads_progress_v1.*,
+        // pero seguimos leyendo la clave antigua jernhoder_app_v3.
+        let chapter = null;
+        try { chapter = JSON.parse(localStorage.getItem(PROGRESS_KEY)); } catch { chapter = null; }
+        if (chapter && Array.isArray(chapter.foundHeadIds)) {
+          clean.foundHeadIds = stringList(chapter.foundHeadIds);
+          if (isFiniteNumber(chapter.foundCount)) clean.foundCount = Math.max(0, Math.round(chapter.foundCount));
+        }
+
+        // Si no hay forma de reutilizar los datos, se apartan en .bak y se sigue con
+        // los valores por defecto (nunca pantalla en blanco).
+        if (raw && (!readable || !clean.trails)) this.quarantine(raw);
+
+        for (const key of Object.keys(clean)) {
+          if (key in STATE_DEFAULTS) state[key] = clean[key];
+        }
+
+        // GPS er levende tilstand: en lagret posisjon kan ikke gjenopptas uten en ny watch.
+        state.history = [];
+        state.reviewModalOpen = false;
+        state.gpsActive = false;
+        state.gpsWatch = null;
+        state.gpsAccuracy = null;
+        state.pushTriggered30m = false;
+        state.unlockedAlerted = false;
+
+        if (!Array.isArray(state.trails) || !state.trails.length) {
+          state.trails = JSON.parse(JSON.stringify(initialTrails));
+        }
+        if (!Array.isArray(state.foundHeadIds)) state.foundHeadIds = [];
+        if (typeof state.mapZone !== 'string') state.mapZone = 'Alle';
+        if (!state.trails.some(trail => trail.id === state.selectedTrailId)) {
+          state.selectedTrailId = state.trails[0].id;
+        }
       },
       save() {
         try {
           const wasGpsActive = state.gpsActive;
           const { history, reviewModalOpen, gpsActive, gpsWatch, gpsAccuracy, ...clean } = state;
           if (wasGpsActive) delete clean.distanceMeters;
+          clean.schemaVersion = SCHEMA_VERSION;
           localStorage.setItem(this.key, JSON.stringify(clean));
           // Progreso por capítulo (HiddenHeads) sin romper la clave anterior.
           localStorage.setItem(PROGRESS_KEY, JSON.stringify({
@@ -4628,6 +4853,23 @@
     });
 
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      // Una sola recarga por versión nueva: la marca vive en sessionStorage y se
+      // respeta un margen mínimo para que una activación doble no encadene recargas.
+      const RELOAD_STAMP_KEY = 'jernhoder_sw_reload_at';
+      const RELOAD_MIN_INTERVAL = 10000;
+      const reloadOnce = () => {
+        let last = 0;
+        try { last = Number(sessionStorage.getItem(RELOAD_STAMP_KEY)) || 0; } catch { last = 0; }
+        if (Date.now() - last < RELOAD_MIN_INTERVAL) return;
+        try { sessionStorage.setItem(RELOAD_STAMP_KEY, String(Date.now())); } catch {}
+        location.reload();
+      };
+      // Una página restaurada desde bfcache no se recarga: el SW nuevo ya controla
+      // la siguiente navegación y recargar aquí sólo produciría parpadeos.
+      let restoredFromBfcache = false;
+      window.addEventListener('pageshow', event => {
+        if (event.persisted) restoredFromBfcache = true;
+      });
       window.addEventListener('load', () => {
         // updateViaCache:'none' => el navegador revalida sw.js en cada navegación,
         // sin quedarse con la copia HTTP cacheada hasta 24 h.
@@ -4635,17 +4877,21 @@
         // Si ya había un service worker y se activa uno nuevo, recarga una sola vez
         // para que la app pinte el código nuevo sin que el usuario haga nada.
         const hadController = Boolean(navigator.serviceWorker.controller);
-        let refreshed = false;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
-          if (!hadController || refreshed) return;
-          refreshed = true;
-          location.reload();
+          if (!hadController || restoredFromBfcache) return;
+          reloadOnce();
         });
       });
     }
 
     window.onload = function () {
-      render('fade');
+      // Un fallo al pintar la primera pantalla no debe impedir los datos del mapa
+      // (puntos verificados) ni el tiempo: la app sigue viva y avisa por consola.
+      try {
+        render('fade');
+      } catch (error) {
+        console.warn('Jernhoder: el primer render falló', error);
+      }
       loadVerifiedHeads();
       refreshWeather();
     };
