@@ -54,8 +54,15 @@ visitante; el estudio del artista es herramienta interna.
 ## Aceptación
 
 - **«Entregado» en este proyecto** = `npm run build:app` en verde + tests relevantes en verde
-  (`npm run test:app` o los afectados) + `git push origin main` realizado. El despliegue
-  automático de la PWA/hosting ya corre tras el push: no hace falta ningún paso manual adicional.
+  (`npm run test:app` o los afectados) + `git push origin main` realizado. **El push a `main` NO
+  despliega por sí solo al hosting compartido**: el sitio público se sirve desde `public/`, que hay
+  que generar con `npm run build:public` y subir por FTP/SFTP (ver
+  `docs/deploy-shared-hosting.md`). Tras el push, el despliegue queda como **paso manual
+  pendiente**: subir `app.html`, `app.css`, `landing.html` y `sw.js` (más `assets/`, `data/` y
+  `.htaccess` si cambiaron) al directorio raíz web del hosting (`public_html/`, `www/` o `htdocs/`),
+  conservando subcarpetas y excluyendo `admin.html`, `supabase/`, `docs/`, `designs/`, `scripts/`,
+  `node_modules/`, `_backups/` y `.harness-sync/`. Si no hay credenciales FTP/SFTP disponibles, la
+  tarjeta **no se cierra como entregada** hasta que el usuario confirme la subida.
 - La ley de ingeniería es el `AGENTS.md` del proyecto: `npm run build:app` y `npm run test:app`
   (o solo los tests afectados de `scripts/tests/*.test.mjs`), y cierre con commit/push según su
   regla de auto-cierre.
