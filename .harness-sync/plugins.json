@@ -1,4 +1,4 @@
-{
+﻿{
   "version": 1,
   "description": "Entorno global de Harness que se replica entre Casa y Oficina. Unico origen de verdad: sync-env.ps1 genera el bundle MCP a partir de este archivo.",
   "profile": "desktop",
@@ -71,10 +71,10 @@
       "id": "frontend-design",
       "label": "Frontend Design",
       "kind": "skill",
-      "path": ".agents/skills/frontend-design",
+      "path": "~/.dsh/skills/frontend-design",
       "source": "https://github.com/anthropics/skills/tree/main/skills/frontend-design",
       "requires": [],
-      "notes": "No es un plugin: es una skill de diseno. Vive en .agents/skills y la carga el proveedor de skills del workspace."
+      "notes": "No es un plugin: es una skill global de usuario. Vive en ~/.dsh/skills (ya no dentro del repo) y la carga el proveedor de skills de DSH."
     }
   ]
 }

@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 .SYNOPSIS
   Replica el entorno global de Harness (Casa <-> Oficina) en este PC.
@@ -108,7 +108,9 @@ foreach ($plugin in $manifest.plugins) {
   }
 
   if ($plugin.kind -eq 'skill') {
-    $skillPath = Join-Path $repoRoot $plugin.path
+    $skillPath = $plugin.path
+    if ($skillPath.StartsWith('~')) { $skillPath = Join-Path $HOME ($skillPath.Substring(1).TrimStart('\', '/')) }
+    elseif (-not [System.IO.Path]::IsPathRooted($skillPath)) { $skillPath = Join-Path $repoRoot $skillPath }
     $present = Test-Path (Join-Path $skillPath 'SKILL.md')
     $plan.Add([pscustomobject]@{ Plugin = $plugin.id; Kind = 'skill'; State = $(if ($present) { 'ok' } else { 'falta' }); Reason = $plugin.path })
     continue
