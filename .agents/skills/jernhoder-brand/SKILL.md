@@ -25,6 +25,15 @@ Alcance: app móvil (`app.html`), planificador web (`web.html`), señalética f�
 
 Auxiliares: `--paper-dark #EAE7DE`, `--accent-soft #F0DFD5`, `--forest-light #2F4F40`, versión negativa del descriptor `#F5B99E`.
 
+### Subpaleta cartográfica y de estados (v11)
+Extensión funcional de la paleta, de **uso exclusivo sobre el mapa base `Gråtone`** (capas y glifos), aprobada para garantizar contraste y legibilidad WCAG 2.1 AA. No son colores editoriales.
+
+| Token | HEX | Estado / colección | Forma |
+|---|---|---|---|
+| Jernhoder (óxido) | `#B85A3A` | Escultura Jernhoder no encontrada | Sólida |
+| Hidden heads (pizarra/fiordo) | `#3B6E7C` | Colección hermana (preview) | Anillo abierto |
+| Funnet (musgo) | `#5C7A67` | Pieza encontrada | Punto calmado |
+
 ## Tipografía
 - Familia única: **Inter** (400/500/600/700/800/900). Nunca mezclar familias ni usar decorativas.
 - Cifras tabulares (`font-variant-numeric: tabular-nums`) en distancias, altitudes y contadores.
@@ -50,7 +59,7 @@ Auxiliares: `--paper-dark #EAE7DE`, `--accent-soft #F0DFD5`, `--forest-light #2F
 5. Separar claramente Flekkefjord (107) de Knaben y Åseral.
 
 **Nunca**
-1. Neones, degradados sintéticos o colores fuera de paleta.
+1. Neones, degradados sintéticos o colores fuera de paleta (la subpaleta cartográfica v11 solo en mapa, nunca en textos ni superficies editoriales).
 2. Leaderboards, gamificación agresiva o competitividad.
 3. Banners publicitarios o logos comerciales encima del mapa topográfico.
 4. Login obligatorio para explorar rutas o ver el mapa.
