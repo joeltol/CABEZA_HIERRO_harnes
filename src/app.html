@@ -708,7 +708,9 @@
     }
     .map-near-open[hidden] { display: none; }
     .gps-user-dot { filter: drop-shadow(0 1px 3px rgba(20, 33, 27, 0.45)); }
-    .search-zone-ring { filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9)); }
+    /* LOD lejano: los glifos llevan halo de papel para separarse del mapa.
+       La mancha cercana no lo lleva: es translúcida, no un contorno. */
+    .search-zone-glyph { filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9)); }
 
     /* «Nytt jernhode»: aviso editorial flotante sobre el borde inferior del mapa.
        Compacto a propósito: se cierra con la × sin mover el mapa. */
@@ -843,6 +845,63 @@
       outline-offset: -1px;
       border-radius: 10px;
       padding-inline: 8px;
+    }
+    .catalog-main { flex: 1; min-width: 0; }
+    .catalog-main b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .catalog-thumb {
+      flex: 0 0 auto;
+      width: 72px;
+      border-radius: 9px;
+      overflow: hidden;
+    }
+    /* En la miniatura de la lista la marca ocupa la base del recorte: se lee
+       entera a 8,5 px y no se corta con puntos suspensivos. */
+    .catalog-thumb .photo-missing {
+      left: 0;
+      right: 0;
+      bottom: 0;
+      max-width: none;
+      border-radius: 0 0 9px 9px;
+      border: 0;
+      padding: 2px 0 3px;
+      font-size: 8.5px;
+      letter-spacing: 0.02em;
+      text-align: center;
+    }
+
+    /* «Mangler foto»: marca de agua editorial sobre el foto de proyecto.
+       No es un aviso de error: es el estado honesto del archivo hasta que
+       llegue la foto de campo. */
+    .head-photo {
+      position: relative;
+      overflow: hidden;
+      border-radius: 11px;
+      background: #eae7de;
+    }
+    .head-photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .photo-missing {
+      position: absolute;
+      left: 6px;
+      bottom: 6px;
+      max-width: calc(100% - 12px);
+      padding: 3px 7px 2px;
+      border-radius: 999px;
+      background: rgba(245, 243, 237, 0.92);
+      border: 1px solid rgba(32, 44, 40, 0.14);
+      color: var(--ink);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
     }
 
     .map-pill {
@@ -1681,7 +1740,7 @@
       selectedTrailId: 'stein-og-skog',
       detailTab: 'Om',
       collectionTab: 'Alle',
-      mapStyle: 'topo',
+      mapStyle: 'topograatone',
       sharedChallenge: 3,
       sheetExpanded: false,
       showHintInHike: false,
@@ -3456,7 +3515,7 @@
                 <span class="map-pill" id="verified-count">${icons.jernhoder}<span class="tabular" id="verified-count-value">${state.foundCount} / ${state.totalHeads}</span></span>
                 <span class="map-pill weather-pill" id="weather-kart" hidden></span>
                 <button class="map-pill" id="toggle-map-layer" style="border:0;cursor:pointer">
-                  ${icons.layers} <span id="map-layer-label">${state.mapStyle === 'topo' ? 'Topografisk' : 'Gråtone'}</span>
+                  ${icons.layers} <span id="map-layer-label">${mapStyleLabel()}</span>
                 </button>
               </div>
               <div class="map-stage">
@@ -3474,8 +3533,8 @@
                   <button class="map-pill map-gps-off" type="button" id="map-gps-off" hidden>Slå av</button>
                 </div>
                 <div class="map-legend" aria-label="Tegnforklaring">
-                  <span><i style="background:var(--forest)"></i>Funnet</span>
-                  <span><i style="background:var(--accent-jernhoder);opacity:.6"></i>Ikke funnet</span>
+                  <span><i style="background:var(--accent-found)"></i>Funnet</span>
+                  <span><i style="background:var(--accent-jernhoder)"></i>Ikke funnet</span>
                 </div>
               </div>
               <div class="bottom-sheet ${state.sheetExpanded ? 'expanded' : ''}" id="draggable-sheet">
@@ -3839,7 +3898,12 @@
                   ? `<div class="mt-2">${foundHeads.slice(0, 12).map(head => {
                       const foundDate = formatFoundDate(state.foundHeadDates[head.id]);
                       const isSelected = state.selectedHead && state.selectedHead.id === head.id;
-                      return `<div class="catalog-row${isSelected ? ' is-highlight' : ''}" id="col-head-${head.id}"><b class="xs">#${headNumber(head)} · ${escapeHtml(head.name)}</b><span class="xs muted">${foundDate || 'Funnet'}</span></div>`;
+                      const sub = `${headCollection(head) === 'hidden_head' ? 'Hidden head · ' : ''}${escapeHtml(head.zone)}`;
+                      return `<div class="catalog-row${isSelected ? ' is-highlight' : ''}" id="col-head-${head.id}">
+                        <div class="catalog-thumb">${headPhotoHtml(head, 52)}</div>
+                        <div class="catalog-main"><b class="xs">#${headNumber(head)} · ${escapeHtml(head.name)}</b><span class="xs muted">${sub}</span></div>
+                        <span class="xs muted">${foundDate || 'Funnet'}</span>
+                      </div>`;
                     }).join('')}${foundHeads.length > 12 ? `<p class="xs muted mt-2">+${foundHeads.length - 12} flere i samlingen</p>` : ''}</div>`
                   : ''}
               </div>
@@ -4135,6 +4199,48 @@
       return Array.isArray(state.foundHeadIds) && state.foundHeadIds.indexOf(head.id) !== -1;
     }
 
+    // Modelo único de pieza: la colección se normaliza y la foto es opcional.
+    function normalizeHead(raw) {
+      const head = raw && typeof raw === 'object' ? raw : {};
+      const latitude = Number(head.latitude);
+      const longitude = Number(head.longitude);
+      return {
+        id: String(head.id == null ? '' : head.id),
+        name: String(head.name == null ? '' : head.name),
+        zone: String(head.zone == null ? '' : head.zone),
+        latitude: isFinite(latitude) ? latitude : null,
+        longitude: isFinite(longitude) ? longitude : null,
+        image: typeof head.image === 'string' && head.image ? head.image : null,
+        collection: head.collection === 'hidden_head' ? 'hidden_head' : 'jernhode',
+        isPreview: head.isPreview === true
+      };
+    }
+
+    function headCollection(head) {
+      return head && head.collection === 'hidden_head' ? 'hidden_head' : 'jernhode';
+    }
+
+    // Foto de la pieza cuando existe; si no, foto del proyecto con la marca
+    // «Mangler foto». No se inventan fotos ni URLs: el estado es honesto.
+    const PROJECT_PHOTO = './assets/15.webp';
+
+    function headPhotoHtml(head, height) {
+      const image = head && typeof head.image === 'string' && head.image ? head.image : null;
+      const src = image || PROJECT_PHOTO;
+      const alt = image
+        ? `${head.name} i Flekkefjord`
+        : 'Prosjektfoto fra Flekkefjord';
+      return `<div class="head-photo" style="height:${height}px">
+        <img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" loading="lazy" onerror="this.onerror=null;this.style.opacity='0'">
+        ${image ? '' : '<span class="photo-missing">Mangler foto</span>'}
+      </div>`;
+    }
+
+    function headCoordinates(head) {
+      if (typeof head.latitude !== 'number' || typeof head.longitude !== 'number') return '';
+      return `${head.latitude.toFixed(4)}° N, ${head.longitude.toFixed(4)}° Ø`;
+    }
+
     function visibleHeads() {
       if (!state.mapZone || state.mapZone === 'Alle') return verifiedHeads;
       return verifiedHeads.filter(head => head.zone === state.mapZone);
@@ -4166,13 +4272,18 @@
     async function loadVerifiedHeads() {
       const data = await fetchVerifiedHeadsData();
       if (!data) return false;
-      verifiedHeads = data.points;
+      // Modelo normalizado: colección con fallback y foto opcional.
+      const jernhoder = data.points
+        .map(normalizeHead)
+        .filter(head => head.id && head.latitude !== null && head.longitude !== null);
+      verifiedHeads = jernhoder;
       state.verifiedMeta = {
-        published: data.published || data.points.length,
+        published: jernhoder.length,
         totalTarget: data.totalTarget || 107
       };
       // Primera visita (o aviso de esculturas nuevas): nunca rompe el arranque.
-      registerVerifiedHeads(data.points);
+      // Sólo los Jernhoder publicados cuentan para el aviso «Nytt jernhode».
+      registerVerifiedHeads(jernhoder);
       drawVerifiedHeads(false);
       syncVerifiedCount();
       return true;
@@ -4192,15 +4303,22 @@
       const drive = far
         ? `<a href="${directionsUrl(head.latitude, head.longitude)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:8px;color:inherit;text-decoration:none;font-size:12px;font-weight:600;opacity:.75">Kjør dit</a>`
         : '';
-      return `<div style="min-width:172px">
-        <b style="font-size:13px">${escapeHtml(head.name)}</b>
-        <p class="xs muted" style="margin:2px 0 0">${escapeHtml(head.zone)}</p>
-        ${isHeadFound(head) ? '<p class="xs" style="margin:6px 0 0;display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;background:var(--accent-found-soft);color:var(--accent-found);font-weight:700">✓ Funnet</p>' : ''}
-        <div class="row" style="gap:6px;margin-top:8px">
-          <button class="btn btn-primary" style="min-height:34px;padding:0 10px;font-size:12px" data-open-head="${escapeHtml(head.id)}">Let her</button>
+      const hidden = headCollection(head) === 'hidden_head';
+      const coords = headCoordinates(head);
+      return `<div style="min-width:184px" data-head-id="${escapeHtml(head.id)}" data-collection="${hidden ? 'hidden_head' : 'jernhode'}">
+        ${headPhotoHtml(head, 104)}
+        <div style="margin-top:8px">
+          ${hidden ? '<span class="xs" style="display:inline-block;margin-bottom:3px;font-weight:700;letter-spacing:.06em;text-transform:uppercase">Hidden head</span>' : ''}
+          <b style="font-size:13px">${escapeHtml(head.name)}</b>
+          <p class="xs muted" style="margin:2px 0 0">${escapeHtml(head.zone)}</p>
+          ${coords ? `<p class="xs muted tabular" style="margin:2px 0 0">${coords}</p>` : ''}
+          ${isHeadFound(head) ? '<p class="xs" style="margin:6px 0 0;display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;background:var(--accent-found-soft);color:var(--accent-found);font-weight:700">✓ Funnet</p>' : ''}
+          <div class="row" style="gap:6px;margin-top:8px">
+            <button class="btn btn-primary" style="min-height:44px;padding:0 14px;font-size:12.5px" data-open-head="${escapeHtml(head.id)}">Let her</button>
+          </div>
+          ${nearLine}
+          ${drive}
         </div>
-        ${nearLine}
-        ${drive}
       </div>`;
     }
 
@@ -4220,10 +4338,34 @@
       };
     }
 
-    // Colecciones: óxido para Jernhoder, musgo para lo ya encontrado. El relleno
-    // es el token soft (mismo color con fill-opacity .10 / .06): sin degradado
-    // ni núcleo que delate dónde está el hode.
-    const SEARCH_ZONE_ACCENT = { jernhoder: '#B85A3A', found: '#5C7A67' };
+    // Colecciones: óxido para Jernhoder, pizarra para Hidden heads y musgo
+    // para lo ya encontrado. Los hex no cambian (ver docs/compliance-checklist.md).
+    const SEARCH_ZONE_ACCENT = {
+      jernhode: '#B85A3A',
+      hidden_head: '#3B6E7C',
+      found: '#5C7A67'
+    };
+    const HEAD_HALO = '#F5F3ED';
+
+    // LOD de dos niveles: por debajo del corte el mapa dibuja glifos de tamaño
+    // fijo en px CSS (todo el municipio se lee sin manchas gigantes); a partir
+    // del corte, el área de búsqueda orgánica en metros.
+    const LOD_BLOB_MIN_ZOOM = 15;
+    const GLYPH_RADIUS = 8;        // 16 px de diámetro
+    const GLYPH_RADIUS_FOUND = 6.5; // 13 px: lo encontrado manda y ocupa menos
+    // Mancha cercana translúcida, dentro de la banda 0.16-0.20; trazo del mismo
+    // color con opacidad muy baja (nunca un bolígrafo).
+    const BLOB_FILL_OPACITY = 0.18;
+    const BLOB_STROKE_OPACITY = 0.35;
+
+    function mapStyleLabel() {
+      return state.mapStyle === 'topograatone' ? 'Gråtone' : 'Topografisk';
+    }
+
+    function headAccent(head, found) {
+      if (found) return SEARCH_ZONE_ACCENT.found;
+      return headCollection(head) === 'hidden_head' ? SEARCH_ZONE_ACCENT.hidden_head : SEARCH_ZONE_ACCENT.jernhode;
+    }
 
     // Trazo fino por tramo de zoom: gana nitidez de cerca sin volverse opaco.
     function searchZoneWeight(zoom) {
@@ -4279,23 +4421,67 @@
       return points;
     }
 
-    function searchZoneLayer(head, options = {}) {
-      const found = options.found === true;
-      const color = found ? SEARCH_ZONE_ACCENT.found : SEARCH_ZONE_ACCENT.jernhoder;
+    // Mancha orgánica (zoom >= 15): misma curva de 56 puntos y mismo centro
+    // desplazado 18-25 m; sin stroke duro, sin núcleo ni degradado.
+    function searchZoneBlob(head, found) {
+      const color = headAccent(head, found);
       return L.polygon(searchZoneOutline(head), {
         color,
+        opacity: BLOB_STROKE_OPACITY,
         fillColor: color,
-        // 0.10 = --accent-jernhoder-soft · 0.06 = --accent-found-soft.
-        fillOpacity: found ? 0.06 : 0.10,
-        weight: searchZoneWeight(leafletMap ? leafletMap.getZoom() : 14),
+        fillOpacity: BLOB_FILL_OPACITY,
+        weight: searchZoneWeight(leafletMap ? leafletMap.getZoom() : LOD_BLOB_MIN_ZOOM),
         dashArray: null,
         // Sin simplificar: con smoothFactor 1 Leaflet colapsa la curva a ~10
         // puntos por zoom y el contorno vuelve a verse facetado.
         smoothFactor: 0,
         lineJoin: 'round',
         lineCap: 'round',
-        interactive: options.interactive !== false,
-        className: 'search-zone-ring'
+        interactive: true,
+        className: `search-zone-blob${found ? ' is-found' : ''}${headCollection(head) === 'hidden_head' ? ' is-hidden-head' : ''}`
+      });
+    }
+
+    // Glifo (zoom < 15): tamaño fijo en px CSS con halo de papel. La forma
+    // distingue estados y colecciones sin depender del color:
+    //   Jernhoder sin encontrar -> disco macizo óxido.
+    //   Hidden head (preview)   -> anillo hueco pizarra (interior papel).
+    //   Encontrada              -> disco macizo musgo, más pequeño.
+    function searchGlyph(head, found) {
+      const hidden = headCollection(head) === 'hidden_head';
+      const color = headAccent(head, found);
+      const ring = hidden && !found;
+      return L.circleMarker([head.latitude, head.longitude], {
+        radius: found ? GLYPH_RADIUS_FOUND : GLYPH_RADIUS,
+        color: ring ? color : HEAD_HALO,
+        weight: ring ? 2.6 : (found ? 1.6 : 1.8),
+        fillColor: ring ? HEAD_HALO : color,
+        fillOpacity: 1,
+        interactive: true,
+        className: `search-zone-glyph${found ? ' is-found' : ''}${hidden ? ' is-hidden-head' : ''}`
+      });
+    }
+
+    function headMarkerLabel(head) {
+      const kind = headCollection(head) === 'hidden_head' ? 'Hidden head' : 'Jernhode';
+      const status = isHeadFound(head) ? 'funnet' : 'ikke funnet';
+      return `${kind}: ${head.name}, ${head.zone}. ${status}.`;
+    }
+
+    // Los trazos del mapa son SVG: se anuncian y responden a Enter/Espacio.
+    // tabindex="-1" los deja fuera del orden de tabulación (103 puntos serían
+    // una trampa de teclado); la lista de Min samling es la ruta completa.
+    function bindHeadAccessibility(marker, head) {
+      const node = marker && typeof marker.getElement === 'function' ? marker.getElement() : null;
+      if (!node || !node.setAttribute) return;
+      node.setAttribute('role', 'button');
+      node.setAttribute('aria-label', headMarkerLabel(head));
+      node.setAttribute('tabindex', '-1');
+      node.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          marker.openPopup();
+        }
       });
     }
 
@@ -4305,29 +4491,22 @@
       headLayer.clearLayers();
       headMarkers.clear();
       const bounds = [];
-      visibleHeads().forEach(head => {
+      const far = leafletMap.getZoom() < LOD_BLOB_MIN_ZOOM;
+      // Lo encontrado se dibuja al final: con glifos solapados manda el hallazgo.
+      const heads = visibleHeads()
+        .slice()
+        .sort((a, b) => Number(isHeadFound(a)) - Number(isHeadFound(b)));
+      heads.forEach(head => {
         bounds.push([head.latitude, head.longitude]);
         const id = String(head.id);
         const found = isHeadFound(head);
-        // Funnet: el contorno se queda en musgo muy tenue, sin capturar el
-        // toque (la ficha y el punto exacto viven en el marcador verde).
-        if (found) searchZoneLayer(head, { found: true, interactive: false }).addTo(headLayer);
-        const marker = found
-          // Funnet: nøyaktig grønt punkt.
-          ? L.circleMarker([head.latitude, head.longitude], {
-            radius: 5.5,
-            color: '#f5f3ed',
-            weight: 1.6,
-            fillColor: '#243d31',
-            fillOpacity: 1
-          })
-          // Ikke funnet: åpent søkeområde der hodet ligger innenfor, ikke i sentrum.
-          : searchZoneLayer(head);
+        const marker = far ? searchGlyph(head, found) : searchZoneBlob(head, found);
         // Si el marcador acaba de aparecer, conserva el pulso aunque se redibuje.
         if (newlyAddedHeadIds.has(id)) {
           marker.options.className = `${marker.options.className || ''} is-newly-added`.trim();
         }
         marker.bindPopup(headPopupHtml(head)).addTo(headLayer);
+        bindHeadAccessibility(marker, head);
         headMarkers.set(id, marker);
       });
       if (fit && bounds.length) {
@@ -4822,7 +5001,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v8';
+    const APP_VERSION_FALLBACK = 'jernhoder-v9';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -4972,7 +5151,7 @@
       if (e.target.closest('#toggle-map-layer')) {
         state.mapStyle = state.mapStyle === 'topo' ? 'topograatone' : 'topo';
         const label = document.getElementById('map-layer-label');
-        if (label) label.textContent = state.mapStyle === 'topo' ? 'Topografisk' : 'Gråtone';
+        if (label) label.textContent = mapStyleLabel();
         if (leafletMap) {
           leafletMap.eachLayer(layer => {
             if (layer instanceof L.TileLayer) {
