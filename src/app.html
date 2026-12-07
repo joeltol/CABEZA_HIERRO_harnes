@@ -4249,15 +4249,16 @@
       };
     }
 
-    // Contorno orgánico: 10-14 vértices, radio base 50 m (vértices ~44-56 m) y
-    // dos armónicos suaves, para que no se lea como un círculo ni como una
-    // elipse. El centro del polígono es el área de búsqueda desplazada, nunca
-    // el punto real del hode.
+    // Contorno orgánico: el radio se muestrea como una curva continua en 56
+    // puntos (sin jitter por vértice) con dos armónicos suaves y fase
+    // determinista por id. Radio base 50 m (curva ~44-56 m): se lee redondeado,
+    // nunca un polígono de lados rectos. El centro es el área de búsqueda
+    // desplazada, nunca el punto real del hode.
     function searchZoneOutline(head) {
       const center = headSearchCenter(head);
       const seed = zoneSeed(head);
       const random = zoneRandom(seed);
-      const count = 10 + (seed % 5);
+      const count = 56;
       const baseRadius = 50;
       const phase1 = random() * Math.PI * 2;
       const phase2 = random() * Math.PI * 2;
@@ -4265,11 +4266,10 @@
       const metersPerDegLng = metersPerDegLat * Math.cos((center.lat * Math.PI) / 180);
       const points = [];
       for (let i = 0; i < count; i++) {
-        const angle = (i / count) * Math.PI * 2 + (random() - 0.5) * 0.3;
+        const angle = (i / count) * Math.PI * 2;
         const shape = 1
           + 0.075 * Math.sin(2 * angle + phase1)
-          + 0.035 * Math.sin(3 * angle + phase2)
-          + (random() - 0.5) * 0.02;
+          + 0.035 * Math.sin(3 * angle + phase2);
         const radius = baseRadius * shape;
         points.push([
           center.lat + (radius * Math.cos(angle)) / metersPerDegLat,
@@ -4289,6 +4289,9 @@
         fillOpacity: found ? 0.06 : 0.10,
         weight: searchZoneWeight(leafletMap ? leafletMap.getZoom() : 14),
         dashArray: null,
+        // Sin simplificar: con smoothFactor 1 Leaflet colapsa la curva a ~10
+        // puntos por zoom y el contorno vuelve a verse facetado.
+        smoothFactor: 0,
         lineJoin: 'round',
         lineCap: 'round',
         interactive: options.interactive !== false,

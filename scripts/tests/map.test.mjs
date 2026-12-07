@@ -52,31 +52,32 @@ let browser;
 
 const countMarkers = () => browser.evaluate(`document.querySelectorAll('.leaflet-interactive').length`);
 const countLabel = () => browser.evaluate(`document.getElementById('verified-count')?.textContent || ''`);
-const colours = () => browser.evaluate(`JSON.stringify({
-  search: Array.from(document.querySelectorAll('.leaflet-interactive'))
-    .filter(p => (p.getAttribute('fill') || '').toLowerCase() === '#b85a3a').length,
-  green: Array.from(document.querySelectorAll('.leaflet-interactive'))
-    .filter(p => (p.getAttribute('fill') || '').toLowerCase() === '#243d31').length
-})`).then(JSON.parse);
+// Las zonas de búsqueda llevan la clase propia del contorno orgánico (también
+// las encontradas, pero esas son interactive:false y no cuentan aquí).
+const countZones = () => browser.evaluate(`document.querySelectorAll('.leaflet-interactive.search-zone-ring').length`);
+// Un hode encontrado es el único punto con opacidad plena y borde color papel
+// (el punto de GPS usa borde blanco): no depende del literal de color.
+const countFound = () => browser.evaluate(`document.querySelectorAll('.leaflet-interactive[fill-opacity="1"][stroke="#f5f3ed"]').length`);
 
 try {
   browser = await openBrowser({ url: `${base}${appPath}`, port: PORT });
 
-  // 1. App map: 103 verified heads, all rust, with the legend.
+  // 1. App map: 103 verified heads, all drawing the search outline, with the legend.
   await browser.evaluate(`document.querySelector('[data-jump="kart"]').click()`);
   const appReady = await browser.waitFor(`document.querySelectorAll('.leaflet-interactive').length >= 103`, 12000);
   results.appMarkers = await countMarkers();
   results.appLabel = await countLabel();
   results.appBadge = await browser.evaluate(`document.getElementById('nav-badge')?.textContent || ''`);
-  results.initialColours = await colours();
+  results.initialZones = await countZones();
+  results.initialFound = await countFound();
   results.legend = await browser.evaluate(`(document.querySelector('.map-legend')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
   expect(appReady, 'app map should draw 103 verified heads, got ' + results.appMarkers);
   // El contador del mapa es el de cabezas encontradas, igual que la insignia de Samling.
   expect(/^\d+\s*\/\s*107$/.test(results.appLabel.trim()), 'app map counter should read findCount / 107, got ' + results.appLabel);
   expect(results.appLabel.trim().startsWith(results.appBadge.trim()), 'app map counter should match the Samling badge (' + results.appBadge + '), got ' + results.appLabel);
   expect(/Funnet/.test(results.legend) && /Ikke funnet/.test(results.legend), 'map legend should name both states, got ' + results.legend);
-  expect(results.initialColours.search === 103, 'unfound heads should draw search areas, got ' + results.initialColours.search);
-  expect(results.initialColours.green === 0, 'nothing should be green before registering');
+  expect(results.initialZones === 103, 'unfound heads should draw search areas, got ' + results.initialZones);
+  expect(results.initialFound === 0, 'nothing should be marked found before registering');
 
   // 2. Zone filter narrows the markers and Alle restores them.
   await browser.evaluate(`document.querySelector('[data-map-zone="Gyland"]').click()`);
@@ -116,13 +117,14 @@ try {
 
   await browser.evaluate(`document.querySelector('[data-jump="kart"]').click()`);
   await browser.waitFor(`document.querySelectorAll('.leaflet-interactive').length === 103`, 8000);
-  results.afterRegister = await colours();
-  expect(results.afterRegister.green === 1, 'the registered head should turn green, got ' + results.afterRegister.green);
-  expect(results.afterRegister.search === 102, 'the rest should stay as search areas, got ' + results.afterRegister.search);
+  results.afterZones = await countZones();
+  results.afterFound = await countFound();
+  expect(results.afterFound === 1, 'the registered head should turn green, got ' + results.afterFound);
+  expect(results.afterZones === 102, 'the rest should stay as search areas, got ' + results.afterZones);
 
   // 4. The popup and the collection both show the found state.
   await browser.evaluate(`(() => {
-    const green = document.querySelector('.leaflet-interactive[fill="#243d31"]');
+    const green = document.querySelector('.leaflet-interactive[fill-opacity="1"][stroke="#f5f3ed"]');
     green.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
   })()`);
   await browser.waitFor(`!!document.querySelector('.leaflet-popup-content')`, 5000);
@@ -138,11 +140,12 @@ try {
   await browser.goto(`${base}/web.html`);
   const webReady = await browser.waitFor(`document.querySelectorAll('.leaflet-interactive').length >= 103`, 12000);
   results.webMarkers = await countMarkers();
-  results.webColours = await colours();
+  results.webFound = await browser.evaluate(`Array.from(document.querySelectorAll('.leaflet-interactive'))
+    .filter(p => (p.getAttribute('fill') || '').toLowerCase() === '#243d31').length`);
   results.webLabel = await countLabel();
   expect(webReady, 'web map should draw the verified heads, got ' + results.webMarkers);
   expect(/103\s*\/\s*107/.test(results.webLabel), 'web map should show 103 / 107, got ' + results.webLabel);
-  expect(results.webColours.green >= 1, 'web map should paint the found head green, got ' + results.webColours.green);
+  expect(results.webFound >= 1, 'web map should paint the found head green, got ' + results.webFound);
 
   // 6. Studio map still draws them in demo mode.
   await browser.goto(`${base}/admin.html`);
