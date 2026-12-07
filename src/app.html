@@ -1035,16 +1035,44 @@
       max-height: 0;
       opacity: 0;
     }
-    .sheet-extra {
-      max-height: 0;
-      opacity: 0;
-      overflow: hidden;
-      transition: max-height var(--t-view) var(--ease-ios), opacity var(--t-ui) var(--ease-out);
+    /* Dos estados: plegada (selector + más cercana) y desplegada (zonas +
+       descarga). El cuerpo sólo se ve desplegado; nada de párrafos técnicos. */
+    .sheet-collections {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      min-width: 0;
+      flex: 1 1 auto;
     }
-    .bottom-sheet.expanded .sheet-extra {
-      max-height: 150px;
-      opacity: 1;
+    .sheet-collections .chip {
+      flex: 0 0 auto;
+      white-space: nowrap;
+      padding: 7px 10px;
+      font-size: 11.5px;
     }
+    .sheet-nearest {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+    }
+    .sheet-nearest .nearest {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      min-height: 44px;
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      font-size: 13px;
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+    }
+    .sheet-nearest .nearest b { font-weight: 700; }
+    .sheet-nearest .tabular { color: var(--forest); font-weight: 700; }
+    .sheet-nearest .icon { width: 14px; height: 14px; color: var(--forest); }
 
     /* Range Slider */
     .ios-range {
@@ -1824,6 +1852,7 @@
       trails: JSON.parse(JSON.stringify(initialTrails)),
       foundCount: 24,
       totalHeads: CHAPTER_CONFIG.total,
+      mapCollection: 'Alle',
       category: 'Alle',
       difficulty: 'Alle',
       accessibility: 'Alle',
@@ -1834,7 +1863,7 @@
       collectionTab: 'Alle',
       mapStyle: 'topograatone',
       sharedChallenge: 3,
-      sheetMode: 'medium',
+      sheetMode: 'expanded',
       showHintInHike: false,
       offlineMaps: {
         'stein-og-skog': false,
@@ -2001,6 +2030,14 @@
       },
       mapStyle(value) {
         return value === 'topo' || value === 'topograatone' ? value : null;
+      },
+      // El filtro de colección y la hoja son preferencias de vista: el payload
+      // antiguo (sin clave, o con "medium") cae en un valor válido.
+      mapCollection(value) {
+        return value === 'jernhode' || value === 'hidden_head' ? value : 'Alle';
+      },
+      sheetMode(value) {
+        return value === 'compact' ? 'compact' : 'expanded';
       },
       user(value) {
         if (!isPlainObject(value)) return null;
@@ -3126,12 +3163,13 @@
       if (off) off.hidden = true;
     }
 
-    function nearestVerifiedHead(lat, lng) {
-      if (!Array.isArray(verifiedHeads) || !verifiedHeads.length) return null;
+    function nearestVerifiedHead(lat, lng, list) {
+      const pool = Array.isArray(list) ? list : verifiedHeads;
+      if (!Array.isArray(pool) || !pool.length) return null;
       let best = null;
       // El radar y el aviso de proximidad son sólo de Jernhoder: los testpunkts
       // de Hidden heads no abren registro ni tocan los contadores.
-      verifiedHeads.filter(head => headCollection(head) !== 'hidden_head').forEach((head) => {
+      pool.filter(head => headCollection(head) !== 'hidden_head').forEach((head) => {
         if (typeof head.latitude !== 'number' || typeof head.longitude !== 'number') return;
         const meters = haversineMeters(lat, lng, head.latitude, head.longitude);
         if (!best || meters < best.meters) best = { head, meters };
@@ -3302,6 +3340,7 @@
       mapGpsNearest = target || nearestVerifiedHead(lat, lng);
       const nearest = mapGpsNearest ? ' · nærmeste ' + Math.round(mapGpsNearest.meters) + ' m' : '';
       setMapGpsStatus('GPS aktiv · ±' + accuracy + ' m' + nearest, 'active');
+      syncSheetNearest();
       if (target) updateMapGpsProximity(Math.round(target.meters), target.head, isHeadFound(target.head));
     }
 
@@ -3331,6 +3370,7 @@
       mapFoundArmed = true;
       hideMapNearBanner();
       hideMapGpsStatus();
+      syncSheetNearest();
       const btn = document.getElementById('map-gps-btn');
       if (btn) {
         btn.disabled = false;
@@ -3364,6 +3404,7 @@
       mapGpsUnlockArmed = true;
       mapFoundArmed = true;
       setMapGpsStatus('Søker GPS…', 'searching');
+      syncSheetNearest();
       if (!options.silent) requestMapNotificationPermission();
       try {
         mapGpsWatch = navigator.geolocation.watchPosition(onMapGpsFix, onMapGpsError, MAP_GPS_OPTIONS);
@@ -3492,12 +3533,13 @@
       const btn = document.querySelector('[data-download-map]');
       if (!btn) return;
       const key = btn.dataset.downloadMap;
-      const size = key === 'flekkefjord-area' ? '12,4 MB' : '4,2 MB';
       const saved = state.offlineMaps[key];
       const busy = state.downloadingMapId === key;
       if (key === 'flekkefjord-area') {
-        btn.innerHTML = saved ? `${icons.check} Kartet er lagret for turen` : busy ? 'Lagrer kartet …' : `${icons.download} Lagre kartet for turen uten nett (${size})`;
+        // Sin MB ni párrafos técnicos: el tamaño no ayuda a decidir aquí.
+        btn.innerHTML = saved ? `${icons.check} Kartet er lagret` : busy ? 'Lagrer kartet …' : `${icons.download} Lagre kart uten nett`;
       } else {
+        const size = '4,2 MB';
         btn.innerHTML = saved ? `${icons.check} Kart og høydeprofil er lagret (${size})` : busy ? 'Lagrer rutekartet …' : `${icons.download} Lagre rutekartet for turen (${size})`;
       }
     }
@@ -3657,18 +3699,19 @@
               </div>
               <div class="bottom-sheet ${sheetModeClass(state.sheetMode)}" id="draggable-sheet" data-sheet-mode="${state.sheetMode}">
                 <div class="sheet-grabber" id="sheet-handle" title="Dra for å justere panelet" aria-hidden="true"></div>
-                <div class="row between">
-                  <div>
-                    <b style="font-size:16px">Kartet over Flekkefjord</b>
-                    <p class="xs muted">Stier, vann og byrom — følg sporene etter jernhodene.</p>
+                <div class="row between" style="gap:8px">
+                  <div class="sheet-collections" role="group" aria-label="Filtrer etter samling">
+                    ${[['Alle', 'Alle', ''], ['jernhode', 'Jernhoder', icons.jernhoder]]
+                      .concat(previewModeEnabled() ? [['hidden_head', 'Hidden heads', icons.hiddenHead]] : [])
+                      .map(([value, label, glyph]) =>
+                        `<button class="chip ${state.mapCollection === value ? 'active' : ''}" type="button" data-map-collection="${value}" aria-pressed="${state.mapCollection === value}">${glyph}${label}</button>`
+                      ).join('')}
                   </div>
-                  <div class="row" style="gap:4px">
-                    <button class="chip" data-nav="filtre">${icons.sliders} Filtrer</button>
-                    <button class="sheet-toggle" id="sheet-toggle" type="button" aria-controls="sheet-body" aria-expanded="${state.sheetMode !== 'compact'}" aria-label="${state.sheetMode === 'compact' ? 'Vis kartpanelet' : 'Skjul kartpanelet'}" title="${state.sheetMode === 'compact' ? 'Vis kartpanelet' : 'Skjul kartpanelet'}">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
-                    </button>
-                  </div>
+                  <button class="sheet-toggle" id="sheet-toggle" type="button" aria-controls="sheet-body" aria-expanded="${state.sheetMode !== 'compact'}" aria-label="${state.sheetMode === 'compact' ? 'Vis kartpanelet' : 'Skjul kartpanelet'}" title="${state.sheetMode === 'compact' ? 'Vis kartpanelet' : 'Skjul kartpanelet'}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+                  </button>
                 </div>
+                <div class="sheet-nearest" id="sheet-nearest">${sheetNearestHtml()}</div>
                 <div class="sheet-body" id="sheet-body">
                   <p class="weather-alert" id="weather-alert-kart" hidden></p>
                   <div class="zone-chips" role="group" aria-label="Filtrer etter område">
@@ -3676,19 +3719,13 @@
                       `<button class="chip ${state.mapZone === zone ? 'active' : ''}" data-map-zone="${escapeHtml(zone)}">${escapeHtml(zone)}</button>`
                     ).join('')}
                   </div>
-                  <div class="sheet-extra mt-3">
-                    <p class="xs muted">Stier, vann og byrom rundt Flekkefjord. Lagre kartet før turer uten dekning.</p>
-                    <p class="xs muted" id="verified-summary">Dempede felt viser hvor et jernhode ennå gjemmer seg · 107 er målet.</p>
-                    ${previewModeEnabled() ? '<p class="xs muted" id="preview-note">Testpunkter fra HiddenHeads — ikke feltverifisert.</p>' : ''}
-                  </div>
                   <button class="btn btn-secondary mt-3" data-download-map="flekkefjord-area">
                     ${state.offlineMaps['flekkefjord-area']
-                      ? `${icons.check} Kartet er lagret for turen`
+                      ? `${icons.check} Kartet er lagret`
                       : state.downloadingMapId === 'flekkefjord-area'
                         ? 'Lagrer kartet …'
-                        : `${icons.download} Lagre kartet for turen uten nett (12,4 MB)`}
+                        : `${icons.download} Lagre kart uten nett`}
                   </button>
-                  <button class="btn btn-primary mt-2" data-nav="detaljer">Utforsk «${trail.title}» →</button>
                 </div>
               </div>
             </div>`;
@@ -4381,8 +4418,10 @@
     }
 
     function visibleHeads() {
-      if (!state.mapZone || state.mapZone === 'Alle') return verifiedHeads;
-      return verifiedHeads.filter(head => head.zone === state.mapZone);
+      const collection = state.mapCollection;
+      return verifiedHeads.filter(head =>
+        (!state.mapZone || state.mapZone === 'Alle' || head.zone === state.mapZone)
+        && (!collection || collection === 'Alle' || headCollection(head) === collection));
     }
 
     function directionsUrl(lat, lng) {
@@ -4445,6 +4484,9 @@
         published: jernhoder.length,
         totalTarget: data.totalTarget || 107
       };
+      // Hidden heads sólo existen con el preview activo: un guardado de una
+      // sesión de prueba no puede dejar el mapa vacío en la app normal.
+      if (state.mapCollection === 'hidden_head' && !previewModeEnabled()) state.mapCollection = 'Alle';
       // Primera visita (o aviso de esculturas nuevas): nunca rompe el arranque.
       // Sólo los Jernhoder publicados cuentan para el aviso «Nytt jernhode».
       registerVerifiedHeads(jernhoder);
@@ -4689,6 +4731,8 @@
       if (fit && bounds.length) {
         leafletMap.fitBounds(L.latLngBounds(bounds), { padding: [26, 26] });
       }
+      // La fila «Nærmeste» sigue al filtro activo (zona + colección).
+      syncSheetNearest();
     }
 
     function syncVerifiedCount() {
@@ -4699,12 +4743,6 @@
       // Samme teller som badgen i Samling: hoder brukeren har funnet, ikke
       // antall verifiserte punkter som er publisert.
       if (label) label.textContent = `${state.foundCount} / ${total}`;
-      const summary = document.getElementById('verified-summary');
-      if (summary) {
-        summary.textContent = meta
-          ? `${meta.published} verifiserte hoder er merket med felt · ${meta.totalTarget} er målet.`
-          : 'Verifiserte hoder vises som dempede felt på kartet.';
-      }
     }
 
     // ---------- «Nytt jernhode»: detección de esculturas nuevas ----------
@@ -5149,15 +5187,53 @@
       return (pxPerSecond / 1000) * deceleration / (1 - deceleration);
     }
 
-    // Tres posiciones de la hoja: compacta (asa + título), media (chips) y
-    // expandida (nota de campo). La hoja vive en el flujo, así que al plegarse
-    // el mapa gana altura real; el canvas se re-mide al terminar el snap.
-    const SHEET_MODES = ['compact', 'medium', 'expanded'];
+    // Dos estados de la hoja: plegada (fila 1 selector + fila 2 más cercana) y
+    // desplegada (zonas + descarga). La hoja vive en el flujo, así que al
+    // plegarse el mapa gana altura real; el canvas se re-mide al terminar el snap.
+    const SHEET_MODES = ['compact', 'expanded'];
 
     function sheetModeClass(mode) {
-      if (mode === 'compact') return 'collapsed';
-      if (mode === 'expanded') return 'expanded';
-      return '';
+      return mode === 'compact' ? 'collapsed' : '';
+    }
+
+    // Fila 2 de la hoja, en una sola línea. Sin GPS: atajo breve para activarlo.
+    function formatSheetDistance(meters) {
+      return meters < 1000
+        ? `${Math.round(meters)} m`
+        : `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
+    }
+
+    function sheetNearestHead() {
+      const last = mapGpsLastFix;
+      if (!mapGpsActive || !last) return null;
+      const heads = visibleHeads();
+      if (state.mapCollection === 'hidden_head') {
+        // Testpunkter: sólo se abre su ficha en el mapa, nunca el radar.
+        let best = null;
+        heads.forEach(head => {
+          if (typeof head.latitude !== 'number' || typeof head.longitude !== 'number') return;
+          const meters = haversineMeters(last.lat, last.lng, head.latitude, head.longitude);
+          if (!best || meters < best.meters) best = { head, meters };
+        });
+        return best;
+      }
+      return nearestVerifiedHead(last.lat, last.lng, heads.filter(head => !isHeadFound(head)));
+    }
+
+    function sheetNearestHtml() {
+      if (!mapGpsActive) {
+        return `<button class="nearest" type="button" id="sheet-gps-cta">${icons.pin}Slå på GPS</button>`;
+      }
+      const best = sheetNearestHead();
+      if (!best) {
+        return `<span class="nearest xs muted">${mapGpsLastFix ? 'Alle funnet' : 'Søker GPS …'}</span>`;
+      }
+      return `<button class="nearest" type="button" data-sheet-nearest="${escapeHtml(best.head.id)}"><span class="xs muted">Nærmeste:</span><b>${escapeHtml(best.head.name)}</b><span class="tabular">· ${formatSheetDistance(best.meters)}</span></button>`;
+    }
+
+    function syncSheetNearest() {
+      const box = document.getElementById('sheet-nearest');
+      if (box) box.innerHTML = sheetNearestHtml();
     }
 
     function resizeLeafletSoon() {
@@ -5172,13 +5248,12 @@
     }
 
     function applySheetMode(mode, options = {}) {
-      if (SHEET_MODES.indexOf(mode) === -1) mode = 'medium';
+      if (SHEET_MODES.indexOf(mode) === -1) mode = 'expanded';
       const previous = state.sheetMode;
       state.sheetMode = mode;
       const sheet = document.getElementById('draggable-sheet');
       if (sheet) {
         sheet.classList.toggle('collapsed', mode === 'compact');
-        sheet.classList.toggle('expanded', mode === 'expanded');
         sheet.dataset.sheetMode = mode;
         const expanded = mode !== 'compact';
         ['sheet-toggle'].forEach(id => {
@@ -5192,6 +5267,9 @@
       }
       resizeLeafletSoon();
       if (options.haptic && previous !== mode) triggerHaptic(12);
+      // El estado de la hoja se queda plegado también al re-renderizar y al
+      // volver a abrir la app: se guarda como preferencia de vista.
+      if (previous !== mode) AppStorage.save();
       return previous !== mode;
     }
 
@@ -5206,7 +5284,7 @@
       let lastT = 0;
       let velocity = 0;
       let dragging = false;
-      let startMode = 'medium';
+      let startMode = 'expanded';
 
       // Límites elásticos: dentro del recorrido 1:1; fuera, delta * 0.25.
       function dragOffset(raw) {
@@ -5264,9 +5342,8 @@
       const toggle = document.getElementById('sheet-toggle');
       if (toggle) {
         toggle.addEventListener('click', () => {
-          // Control explícito: compacta <-> media. El arrastre conserva la
-          // posición expandida como tercer escalón.
-          const next = state.sheetMode === 'compact' ? 'medium' : 'compact';
+          // El botón alterna entero: plegada <-> desplegada.
+          const next = state.sheetMode === 'compact' ? 'expanded' : 'compact';
           applySheetMode(next, { haptic: true });
         });
       }
@@ -5388,7 +5465,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v10';
+    const APP_VERSION_FALLBACK = 'jernhoder-v11';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -5673,6 +5750,19 @@
         return;
       }
 
+      const collectionButton = e.target.closest('[data-map-collection]');
+      if (collectionButton) {
+        state.mapCollection = collectionButton.dataset.mapCollection;
+        document.querySelectorAll('[data-map-collection]').forEach(button => {
+          const active = button.dataset.mapCollection === state.mapCollection;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-pressed', String(active));
+        });
+        drawVerifiedHeads(true);
+        AppStorage.save();
+        return;
+      }
+
       const zoneButton = e.target.closest('[data-map-zone]');
       if (zoneButton) {
         state.mapZone = zoneButton.dataset.mapZone;
@@ -5681,6 +5771,18 @@
         });
         drawVerifiedHeads(true);
         return;
+      }
+
+      if (e.target.closest('#sheet-gps-cta')) return centerMapOnUser();
+      const sheetNearest = e.target.closest('[data-sheet-nearest]');
+      if (sheetNearest) {
+        const head = verifiedHeads.find(item => item.id === sheetNearest.dataset.sheetNearest);
+        if (!head) return;
+        // Testpunkt: ficha en el mapa. Jernhode: mismo camino que el radar.
+        if (headCollection(head) === 'hidden_head') return focusHeadOnMap(head);
+        const best = sheetNearestHead();
+        if (best) mapGpsNearest = best;
+        return openNearestHeadFromMap();
       }
 
       if (e.target.closest('#gps-toggle')) return toggleGps();

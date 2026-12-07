@@ -32,6 +32,28 @@ const FIELD_ANCHORS = [
   { label: 'Andabeløy', lat: 58.2331, lng: 6.668 },
   { label: 'Brufjell', lat: 58.2723, lng: 6.3913 }
 ];
+// Fix de GPS determinista para la fila «Nærmeste» de la hoja. El permiso se
+// queda en «prompt» para que el auto-arranque del mapa no encienda el GPS solo.
+const GPS_FIX = { lat: 58.3039, lng: 6.6653, accuracy: 5 };
+const GPS_STUB = `
+window.__fix = { latitude: ${GPS_FIX.lat}, longitude: ${GPS_FIX.lng}, accuracy: ${GPS_FIX.accuracy} };
+Object.defineProperty(navigator, 'geolocation', {
+  configurable: true,
+  value: {
+    watchPosition: function (ok) {
+      window.__gpsWatchCalls = (window.__gpsWatchCalls || 0) + 1;
+      setTimeout(function () { ok({ coords: window.__fix, timestamp: Date.now() }); }, 60);
+      return 42;
+    },
+    clearWatch: function () {},
+    getCurrentPosition: function (ok) { ok({ coords: window.__fix }); }
+  }
+});
+Object.defineProperty(navigator, 'permissions', {
+  configurable: true,
+  value: { query: function () { return Promise.resolve({ state: 'prompt' }); } }
+});
+`;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -112,6 +134,31 @@ const sheetHeights = () => browser.evaluate(`(() => ({
   sheet: Math.round(document.getElementById('draggable-sheet')?.getBoundingClientRect().height || 0),
   legend: Math.round(document.querySelector('.map-legend')?.getBoundingClientRect().height || 0)
 }))()`);
+// Contenido real de la hoja: qué se ve plegada y qué sólo al desplegar.
+const sheetState = () => browser.evaluate(`(() => {
+  const sheet = document.getElementById('draggable-sheet');
+  const body = document.getElementById('sheet-body');
+  const download = document.querySelector('#sheet-body [data-download-map]');
+  const toggle = document.getElementById('sheet-toggle');
+  const nearest = document.getElementById('sheet-nearest');
+  const bodyHeight = body ? Math.round(body.getBoundingClientRect().height) : -1;
+  const downloadRect = download ? download.getBoundingClientRect() : null;
+  return {
+    mode: sheet?.dataset.sheetMode || '',
+    expanded: toggle?.getAttribute('aria-expanded') || '',
+    label: toggle?.getAttribute('aria-label') || '',
+    text: (sheet?.textContent || '').replace(/\\s+/g, ' ').trim(),
+    bodyHeight,
+    downloadText: (download?.textContent || '').replace(/\\s+/g, ' ').trim(),
+    downloadVisible: Boolean(downloadRect && downloadRect.height > 0 && bodyHeight > 0),
+    zones: document.querySelectorAll('#sheet-body [data-map-zone]').length,
+    collections: Array.from(document.querySelectorAll('[data-map-collection]')).map(b => b.dataset.mapCollection),
+    nearest: (nearest?.textContent || '').replace(/\\s+/g, ' ').trim(),
+    nearestCta: (document.getElementById('sheet-gps-cta')?.textContent || '').trim(),
+    nearestHead: document.querySelector('[data-sheet-nearest]')?.dataset.sheetNearest || '',
+    extra: Boolean(document.querySelector('.sheet-extra'))
+  };
+})()`);
 
 // El mapa vive dentro del IIFE de la app: se envuelve L.map una sola vez para
 // poder cambiar de zoom desde el test sin exponer estado en producción.
@@ -189,7 +236,7 @@ async function dragNewHeadCard(fromY, toY) {
 }
 
 try {
-  browser = await openBrowser({ url: `${base}${appPath}`, port: PORT });
+  browser = await openBrowser({ url: `${base}${appPath}`, port: PORT, stub: GPS_STUB });
   // Viewport de móvil real (390×844, DPR 2): la hoja plegable sólo puede dar
   // altura al mapa si el layout no está ya al mínimo de 360 px.
   await browser.send('Emulation.setDeviceMetricsOverride', {
@@ -272,6 +319,30 @@ try {
   expect(filtered && results.zoneFilter === gylandCount, 'Gyland filter should show ' + gylandCount + ' glyphs, got ' + results.zoneFilter);
   await browser.evaluate(`document.querySelector('[data-map-zone="Alle"]').click(), true`);
   await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 6000);
+
+  // 2b. Colección: Jernhoder 103, Hidden heads 7 (con preview) y Alle 110.
+  await browser.evaluate(`document.querySelector('[data-map-collection="jernhode"]').click(), true`);
+  const jernhodeFiltered = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 6000);
+  results.collectionJernhode = { glyphs: await countGlyphs(), hidden: await countHiddenGlyphs() };
+  expect(jernhodeFiltered && results.collectionJernhode.glyphs === totalHeads,
+    'Jernhoder filter should show ' + totalHeads + ' glyphs, got ' + results.collectionJernhode.glyphs);
+  expect(results.collectionJernhode.hidden === 0, 'Jernhoder filter should hide the Hidden heads, got ' + results.collectionJernhode.hidden);
+  results.activeCollection = await browser.evaluate(`document.querySelector('[data-map-collection].active')?.dataset.mapCollection || ''`);
+  expect(results.activeCollection === 'jernhode', 'active collection chip should be jernhode, got ' + results.activeCollection);
+
+  await browser.evaluate(`document.querySelector('[data-map-collection="hidden_head"]').click(), true`);
+  const hiddenFiltered = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${previewCount}`, 6000);
+  results.collectionHidden = { glyphs: await countGlyphs(), hidden: await countHiddenGlyphs() };
+  expect(hiddenFiltered && results.collectionHidden.glyphs === previewCount,
+    'Hidden heads filter should show ' + previewCount + ' test points, got ' + results.collectionHidden.glyphs);
+  expect(results.collectionHidden.hidden === previewCount,
+    'Hidden heads filter should draw only rings, got ' + results.collectionHidden.hidden);
+
+  await browser.evaluate(`document.querySelector('[data-map-collection="Alle"]').click(), true`);
+  const allFiltered = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 6000);
+  results.collectionAlle = { glyphs: await countGlyphs(), hidden: await countHiddenGlyphs() };
+  expect(allFiltered && results.collectionAlle.glyphs === allHeads && results.collectionAlle.hidden === previewCount,
+    'Alle should restore ' + allHeads + ' glyphs (' + previewCount + ' Hidden heads), got ' + JSON.stringify(results.collectionAlle));
 
   // 3. LOD cercano (zoom >= 15): 110 manchas orgánicas y 110 glifos encima.
   expect(await setMapZoom(BLOB_MIN_ZOOM + 1), 'test should be able to set the map to zoom ' + (BLOB_MIN_ZOOM + 1));
@@ -422,55 +493,102 @@ try {
   expect(results.offHidden === 0, '?preview=0 should draw no Hidden heads, got ' + results.offHidden);
   expect(/\/\s*107$/.test(results.offLabel.trim()), '?preview=0 counter should stay findCount / 107, got ' + results.offLabel);
   expect(!/Hidden heads/.test(results.offLegend), '?preview=0 should hide the Hidden heads legend entry, got ' + results.offLegend);
+  await browser.evaluate(`document.querySelector('[data-map-collection="jernhode"]').click(), true`);
+  const offJernhodeReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 6000);
+  results.offJernhode = await countGlyphs();
+  expect(offJernhodeReady && results.offJernhode === totalHeads,
+    '?preview=0 Jernhoder filter should keep ' + totalHeads + ' glyphs, got ' + results.offJernhode);
+  results.offHiddenChip = await browser.evaluate(`Boolean(document.querySelector('[data-map-collection="hidden_head"]'))`);
+  expect(!results.offHiddenChip, '?preview=0 should not offer the Hidden heads filter');
+  await browser.evaluate(`document.querySelector('[data-map-collection="Alle"]').click(), true`);
+  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 6000);
 
-  // 9. Hoja plegable: control accesible + arrastre con snap y háptica.
-  results.sheetInitial = await sheetHeights();
-  expect(results.sheetInitial.mode === 'medium', 'sheet should start in the medium position, got ' + results.sheetInitial.mode);
+  // 9. Hoja en dos estados: desplegada (zonas + descarga) y plegada.
+  results.sheetInitial = await sheetState();
+  expect(results.sheetInitial.mode === 'expanded', 'sheet should start expanded, got ' + results.sheetInitial.mode);
+  expect(results.sheetInitial.expanded === 'true' && results.sheetInitial.label === 'Skjul kartpanelet',
+    'expanded control should expose aria-expanded=true and Skjul kartpanelet, got ' + JSON.stringify(results.sheetInitial));
+  expect(results.sheetInitial.bodyHeight > 60, 'expanded sheet should show its body, got ' + results.sheetInitial.bodyHeight + 'px');
+  expect(results.sheetInitial.downloadVisible, 'download button should be visible when expanded');
+  expect(/Lagre kart uten nett/.test(results.sheetInitial.downloadText) && !/MB/.test(results.sheetInitial.text),
+    'download should read «Lagre kart uten nett» without MB, got "' + results.sheetInitial.downloadText + '"');
+  expect(results.sheetInitial.zones >= 4, 'expanded sheet should list the zone chips, got ' + results.sheetInitial.zones);
+  expect(results.sheetInitial.collections.join(',') === 'Alle,jernhode',
+    '?preview=0 should offer only Alle + Jernhoder, got ' + results.sheetInitial.collections.join(','));
+  expect(!results.sheetInitial.extra, 'the long sheet-extra block should be gone');
+  expect(results.sheetInitial.nearestCta === 'Slå på GPS',
+    'without GPS the nearest row should offer Slå på GPS, got "' + results.sheetInitial.nearest + '"');
+
+  const sheetExpanded = await sheetHeights();
   await installHaptics();
   await browser.evaluate(`document.getElementById('sheet-toggle').click(), true`);
   const collapsedReady = await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'compact'`, 4000);
   await sleep(400);
-  results.sheetCollapsed = await sheetHeights();
+  results.sheetCollapsed = await sheetState();
+  results.sheetCollapsedSizes = await sheetHeights();
   results.sheetCollapsedHaptics = await browser.evaluate(`window.__haptics.slice()`);
   expect(collapsedReady && results.sheetCollapsed.mode === 'compact', 'toggle should collapse the sheet, got ' + results.sheetCollapsed.mode);
   expect(results.sheetCollapsed.expanded === 'false' && results.sheetCollapsed.label === 'Vis kartpanelet',
     'collapsed control should expose aria-expanded=false and Vis kartpanelet, got ' + JSON.stringify(results.sheetCollapsed));
-  expect(results.sheetCollapsed.map >= results.sheetInitial.map + 60,
-    'collapsed sheet should give real height to the map (' + results.sheetInitial.map + ' -> ' + results.sheetCollapsed.map + ')');
-  expect(results.sheetCollapsed.sheet <= results.sheetInitial.sheet - 100,
-    'collapsed sheet should shrink (' + results.sheetInitial.sheet + ' -> ' + results.sheetCollapsed.sheet + ')');
-  expect(results.sheetCollapsed.legend > 0, 'the legend must stay visible with the sheet collapsed');
+  expect(results.sheetCollapsed.bodyHeight === 0 && !results.sheetCollapsed.downloadVisible,
+    'collapsed sheet must hide the download and the zone chips, got body ' + results.sheetCollapsed.bodyHeight + 'px');
+  expect(!/MB/.test(results.sheetCollapsed.text), 'collapsed sheet must not mention MB, got "' + results.sheetCollapsed.text + '"');
+  expect(/Slå på GPS/.test(results.sheetCollapsed.nearest), 'collapsed sheet should keep the nearest row');
+  expect(results.sheetCollapsedSizes.map >= sheetExpanded.map + 60,
+    'collapsed sheet should give real height to the map (' + sheetExpanded.map + ' -> ' + results.sheetCollapsedSizes.map + ')');
+  expect(results.sheetCollapsedSizes.sheet <= sheetExpanded.sheet - 100,
+    'collapsed sheet should shrink (' + sheetExpanded.sheet + ' -> ' + results.sheetCollapsedSizes.sheet + ')');
+  expect(results.sheetCollapsedSizes.legend > 0, 'the legend must stay visible with the sheet collapsed');
   expect(results.sheetCollapsedHaptics.filter(pattern => pattern === 12).length === 1,
     'snapping the sheet should fire one 12 ms pulse, got ' + JSON.stringify(results.sheetCollapsedHaptics));
 
-  await browser.evaluate(`document.getElementById('sheet-toggle').click(), true`);
-  await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'medium'`, 4000);
-  await sleep(400);
-  results.sheetRestored = await sheetHeights();
-  expect(results.sheetRestored.expanded === 'true' && results.sheetRestored.label === 'Skjul kartpanelet',
-    'restored control should expose aria-expanded=true and Skjul kartpanelet, got ' + JSON.stringify(results.sheetRestored));
-  expect(Math.abs(results.sheetRestored.map - results.sheetInitial.map) <= 12,
-    'restoring the sheet should return the map height (' + results.sheetInitial.map + ' vs ' + results.sheetRestored.map + ')');
+  // La hoja plegada sobrevive al re-render (otra pantalla y volver al mapa).
+  await browser.evaluate(`document.querySelector('[data-jump="samling"]').click(), true`);
+  await sleep(350);
+  await openMapScreen();
+  await browser.waitFor(`!!document.getElementById('draggable-sheet')`, 6000);
+  results.sheetAfterRender = await sheetState();
+  results.sheetSaved = await browser.evaluate(`JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}').sheetMode || ''`);
+  expect(results.sheetAfterRender.mode === 'compact' && results.sheetAfterRender.expanded === 'false'
+    && results.sheetAfterRender.bodyHeight === 0,
+    'collapsed sheet should survive a re-render, got ' + JSON.stringify(results.sheetAfterRender));
+  expect(results.sheetSaved === 'compact', 'collapsed sheet should be saved as a view preference, got ' + results.sheetSaved);
 
-  // Arrastre real (pointer events): abajo -> compacta, arriba -> media.
+  await browser.evaluate(`document.getElementById('sheet-toggle').click(), true`);
+  await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'expanded'`, 4000);
+  await sleep(400);
+  results.sheetRestored = await sheetState();
+  results.sheetRestoredSizes = await sheetHeights();
+  expect(results.sheetRestored.expanded === 'true' && results.sheetRestored.label === 'Skjul kartpanelet'
+    && results.sheetRestored.downloadVisible,
+    'restored control should expose aria-expanded=true and Skjul kartpanelet, got ' + JSON.stringify(results.sheetRestored));
+  // La alerta meteorológica aparece de forma asíncrona y puede añadir ~20 px a
+  // la hoja; se comprueba el retorno de espacio, no un píxel exacto.
+  expect(results.sheetRestoredSizes.map < results.sheetCollapsedSizes.map
+    && results.sheetRestoredSizes.sheet > results.sheetCollapsedSizes.sheet + 80,
+    'restoring the sheet should give the space back to the sheet ('
+      + JSON.stringify({ map: results.sheetRestoredSizes.map, sheet: results.sheetRestoredSizes.sheet }) + ')');
+
+  // Arrastre real (pointer events): abajo -> plegada, arriba -> desplegada.
   await installHaptics();
   await dragSheet(420, 540);
   const dragDownReady = await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'compact'`, 4000);
   await sleep(300);
-  results.sheetDragDown = await sheetHeights();
+  results.sheetDragDown = await sheetState();
   results.sheetDragDownHaptics = await browser.evaluate(`window.__haptics.slice()`);
   expect(dragDownReady && results.sheetDragDown.mode === 'compact', 'dragging down should snap the sheet compact, got ' + results.sheetDragDown.mode);
   expect(results.sheetDragDownHaptics.filter(pattern => pattern === 12).length === 1,
     'dragging into compact should fire one 12 ms pulse, got ' + JSON.stringify(results.sheetDragDownHaptics));
   await installHaptics();
   await dragSheet(540, 420);
-  const dragUpReady = await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'medium'`, 4000);
+  const dragUpReady = await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'expanded'`, 4000);
   await sleep(300);
-  results.sheetDragUp = await sheetHeights();
+  results.sheetDragUp = await sheetState();
   results.sheetDragUpHaptics = await browser.evaluate(`window.__haptics.slice()`);
-  expect(dragUpReady && results.sheetDragUp.mode === 'medium', 'dragging up should snap the sheet back to medium, got ' + results.sheetDragUp.mode);
+  expect(dragUpReady && results.sheetDragUp.mode === 'expanded', 'dragging up should snap the sheet back to expanded, got ' + results.sheetDragUp.mode);
+  expect(results.sheetDragUp.downloadVisible, 'dragging up should bring the download back');
   expect(results.sheetDragUpHaptics.filter(pattern => pattern === 12).length === 1,
-    'dragging into medium should fire one 12 ms pulse, got ' + JSON.stringify(results.sheetDragUpHaptics));
+    'dragging into expanded should fire one 12 ms pulse, got ' + JSON.stringify(results.sheetDragUpHaptics));
 
   // reduced-motion: el snap cambia de estado pero no vibra ni anima.
   await browser.send('Emulation.setEmulatedMedia', {
@@ -490,9 +608,28 @@ try {
     features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
   });
   await browser.evaluate(`document.getElementById('sheet-toggle').click(), true`);
-  await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'medium'`, 4000);
+  await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'expanded'`, 4000);
 
-  // 10. Swipe del aviso «Nytt jernhode»: corto devuelve, largo cierra y marca visto.
+  // 10. Fila «Nærmeste» con GPS: distancia corta y ficha de la pieza.
+  await browser.evaluate(`document.getElementById('sheet-gps-cta').click(), true`);
+  const nearestReady = await browser.waitFor(`/Nærmeste:/.test(document.getElementById('sheet-nearest')?.textContent || '')`, 8000);
+  results.sheetNearest = await sheetState();
+  results.nearestName = await browser.evaluate(`document.querySelector('[data-sheet-nearest] b')?.textContent || ''`);
+  expect(nearestReady, 'GPS fix should fill the nearest row, got "' + results.sheetNearest.nearest + '"');
+  expect(results.nearestName === 'Ungdomsskolen', 'nearest head should be Ungdomsskolen, got "' + results.nearestName + '"');
+  expect(/^Nærmeste:\s*Ungdomsskolen\s*·\s*\d+(?:[.,]\d)?\s*(?:m|km)$/.test(results.sheetNearest.nearest),
+    'nearest row should read «Nærmeste: Namn · avstand», got "' + results.sheetNearest.nearest + '"');
+  expect(/·\s*18[0-9]\s*m$/.test(results.sheetNearest.nearest),
+    'nearest distance should be shown in metres, got "' + results.sheetNearest.nearest + '"');
+
+  await browser.evaluate(`document.querySelector('[data-sheet-nearest]').click(), true`);
+  await sleep(400);
+  results.nearestOpened = await browser.evaluate(`document.getElementById('current-screen-label')?.textContent || ''`);
+  results.nearestOpenedName = await browser.evaluate(`(document.getElementById('proximity-status')?.closest('.bottom-sheet')?.textContent || '')`);
+  expect(/07/.test(results.nearestOpened), 'tapping the nearest head should open 07 Underveis, got ' + results.nearestOpened);
+  expect(results.nearestOpenedName.includes('Ungdomsskolen'), 'the opened ficha should name the nearest head, got ' + results.nearestOpenedName);
+
+  // 11. Swipe del aviso «Nytt jernhode»: corto devuelve, largo cierra y marca visto.
   const knownIds = data.points.slice(1).map(point => String(point.id));
   await browser.evaluate(`(() => {
     localStorage.setItem('jernhoder_known_heads_v1', ${JSON.stringify(JSON.stringify(knownIds))});
@@ -542,7 +679,7 @@ try {
   expect(results.swipeClose.haptics.filter(pattern => pattern === 12).length === 1,
     'crossing the swipe threshold should fire exactly one 12 ms pulse, got ' + JSON.stringify(results.swipeClose.haptics));
 
-  // 11. Planner map draws them and mirrors the found colour from localStorage.
+  // 12. Planner map draws them and mirrors the found colour from localStorage.
   // Vuelve al viewport de escritorio del harness para el planificador y el estudio.
   await browser.send('Emulation.clearDeviceMetricsOverride');
   await browser.goto(`${base}/web.html`);
@@ -555,7 +692,7 @@ try {
   expect(/103\s*\/\s*107/.test(results.webLabel), 'web map should show 103 / 107, got ' + results.webLabel);
   expect(results.webFound >= 1, 'web map should paint the found head green, got ' + results.webFound);
 
-  // 12. Studio map still draws them in demo mode.
+  // 13. Studio map still draws them in demo mode.
   await browser.goto(`${base}/admin.html`);
   await browser.evaluate(`document.getElementById('demo-btn')?.click(), true`);
   const adminReady = await browser.waitFor(`document.querySelectorAll('#map .leaflet-interactive').length >= 103`, 12000);
