@@ -679,6 +679,89 @@
     .gps-user-dot { filter: drop-shadow(0 1px 3px rgba(20, 33, 27, 0.45)); }
     .search-zone-ring { filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9)); }
 
+    /* «Nytt jernhode»: aviso editorial flotante sobre el borde inferior del mapa.
+       Compacto a propósito: se cierra con la × sin mover el mapa. */
+    .new-head-card {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 64px;
+      z-index: 680;
+      padding: 12px 46px 13px 14px;
+      border-radius: 16px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      box-shadow: 0 12px 28px rgba(24, 42, 34, 0.18);
+      animation: newHeadCardIn 420ms var(--ease-ios) backwards;
+    }
+    .new-head-card-label {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    .new-head-card-title {
+      display: block;
+      margin-top: 3px;
+      font-size: 14.5px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.25;
+      color: var(--ink);
+    }
+    .new-head-card-text {
+      margin: 3px 0 0;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--muted);
+    }
+    .new-head-card-meta {
+      margin: 2px 0 0;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.4;
+      color: var(--ink);
+    }
+    .new-head-card-actions { margin-top: 10px; }
+    .new-head-card-actions .btn {
+      width: auto;
+      min-height: 34px;
+      padding: 0 15px;
+      font-size: 12.5px;
+    }
+    .new-head-card-close {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 17px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .new-head-card-close:active { background: var(--line-soft); }
+    @keyframes newHeadCardIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    /* Pulso temporal del marcador recién añadido (2,6 s; sin neón, sólo un halo). */
+    .is-newly-added { animation: newHeadPulse 2.6s var(--ease-out) both; }
+    @keyframes newHeadPulse {
+      0% { filter: drop-shadow(0 0 0 rgba(164, 76, 45, 0)); }
+      18% { filter: drop-shadow(0 0 7px rgba(164, 76, 45, 0.9)); }
+      62% { filter: drop-shadow(0 0 4px rgba(164, 76, 45, 0.42)); }
+      100% { filter: drop-shadow(0 0 0 rgba(164, 76, 45, 0)); }
+    }
+
     /* Vær og katalog */
     .weather-pill {
       display: inline-flex;
@@ -1323,6 +1406,8 @@
         animation-duration: 0.01ms !important;
         transition-duration: 0.01ms !important;
       }
+      .new-head-card { animation: none; }
+      .is-newly-added { animation: none; }
     }
   </style>
 </head>
@@ -4001,6 +4086,8 @@
     let leafletMap = null;
     let headLayer = null;
     let verifiedHeads = [];
+    // id del hode -> marcador dibujado, para poder abrir su ficha y pulsarlo.
+    const headMarkers = new Map();
     const HEAD_ZONES = ['Sentrum', 'Hidra & Andabeløy', 'Kyst & Brufjell', 'Sira & Fjell', 'Gyland'];
 
     // ---------- 103 verifiserte jernhoder (WGS84) ----------
@@ -4026,25 +4113,35 @@
         : `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=walking`;
     }
 
-    async function loadVerifiedHeads() {
-      // En producción la app vive en la raíz; en desarrollo se sirve desde /src.
+    // Una sola descarga del JSON, reutilizada por el arranque y por el re-chequeo
+    // al volver a la app. En producción la app vive en la raíz; en desarrollo se
+    // sirve desde /src, así que se prueban las dos rutas.
+    async function fetchVerifiedHeadsData() {
       for (const url of ['./data/jernhoder-verified.json', '../data/jernhoder-verified.json']) {
         try {
           const response = await fetch(url, { cache: 'no-cache' });
           if (!response.ok) continue;
           const data = await response.json();
           if (!data || !Array.isArray(data.points)) continue;
-          verifiedHeads = data.points;
-          state.verifiedMeta = {
-            published: data.published || data.points.length,
-            totalTarget: data.totalTarget || 107
-          };
-          drawVerifiedHeads(false);
-          syncVerifiedCount();
-          return true;
+          return data;
         } catch {}
       }
-      return false;
+      return null;
+    }
+
+    async function loadVerifiedHeads() {
+      const data = await fetchVerifiedHeadsData();
+      if (!data) return false;
+      verifiedHeads = data.points;
+      state.verifiedMeta = {
+        published: data.published || data.points.length,
+        totalTarget: data.totalTarget || 107
+      };
+      // Primera visita (o aviso de esculturas nuevas): nunca rompe el arranque.
+      registerVerifiedHeads(data.points);
+      drawVerifiedHeads(false);
+      syncVerifiedCount();
+      return true;
     }
 
     function headPopupHtml(head) {
@@ -4118,22 +4215,28 @@
       if (!leafletMap || !window.L) return;
       if (!headLayer) headLayer = L.layerGroup().addTo(leafletMap);
       headLayer.clearLayers();
+      headMarkers.clear();
       const bounds = [];
       visibleHeads().forEach(head => {
         bounds.push([head.latitude, head.longitude]);
-        if (isHeadFound(head)) {
+        const id = String(head.id);
+        const marker = isHeadFound(head)
           // Funnet: nøyaktig grønt punkt.
-          L.circleMarker([head.latitude, head.longitude], {
+          ? L.circleMarker([head.latitude, head.longitude], {
             radius: 5.5,
             color: '#f5f3ed',
             weight: 1.6,
             fillColor: '#243d31',
             fillOpacity: 1
-          }).bindPopup(headPopupHtml(head)).addTo(headLayer);
-        } else {
+          })
           // Ikke funnet: åpent søkeområde der hodet ligger innenfor, ikke i sentrum.
-          searchZoneLayer(head).bindPopup(headPopupHtml(head)).addTo(headLayer);
+          : searchZoneLayer(head);
+        // Si el marcador acaba de aparecer, conserva el pulso aunque se redibuje.
+        if (newlyAddedHeadIds.has(id)) {
+          marker.options.className = `${marker.options.className || ''} is-newly-added`.trim();
         }
+        marker.bindPopup(headPopupHtml(head)).addTo(headLayer);
+        headMarkers.set(id, marker);
       });
       if (fit && bounds.length) {
         leafletMap.fitBounds(L.latLngBounds(bounds), { padding: [26, 26] });
@@ -4153,6 +4256,266 @@
           ? `${meta.published} verifiserte hoder er merket rødt · ${meta.totalTarget} er målet.`
           : 'Verifiserte hoder merkes rødt på kartet.';
       }
+    }
+
+    // ---------- «Nytt jernhode»: detección de esculturas nuevas ----------
+    // Sólo se guardan IDs (array). Si el JSON publicado crece entre visitas, la
+    // tarjeta lo avisa una vez; nada se marca como visto hasta que el usuario
+    // actúa sobre la tarjeta (ver o cerrar).
+    const KNOWN_HEADS_KEY = 'jernhoder_known_heads_v1';
+    const KNOWN_HEADS_CHECKED_AT_KEY = 'jernhoder_known_heads_checked_at';
+    const NEW_HEADS_RECHECK_MS = 5 * 60 * 1000;
+
+    let knownHeadIds = [];
+    let pendingNewHeads = [];
+    let newHeadCardDismissed = false;
+    let lastHeadsCheckAt = 0;
+    let headsRechecking = false;
+    let newHeadPulseTimer = null;
+    const newlyAddedHeadIds = new Set();
+
+    function headIds(points) {
+      return points
+        .map(head => (head && head.id != null ? String(head.id) : ''))
+        .filter(id => id !== '');
+    }
+
+    // null = primera visita (o lista corrupta): no se avisa, se aprende en silencio.
+    function readKnownHeadIds() {
+      try {
+        const raw = localStorage.getItem(KNOWN_HEADS_KEY);
+        if (raw == null) return null;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return null;
+        return parsed.filter(id => typeof id === 'string');
+      } catch {
+        return null;
+      }
+    }
+
+    function saveKnownHeadIds(ids) {
+      knownHeadIds = ids.slice();
+      try {
+        localStorage.setItem(KNOWN_HEADS_KEY, JSON.stringify(knownHeadIds));
+      } catch {}
+      markHeadsChecked();
+    }
+
+    // Marca temporal del último chequeo: se usa para no repetir la descarga antes
+    // de 5 minutos al volver a primer plano. Vive también en localStorage para
+    // que una recarga no dispare otra descarga inmediata.
+    function markHeadsChecked() {
+      lastHeadsCheckAt = Date.now();
+      try {
+        localStorage.setItem(KNOWN_HEADS_CHECKED_AT_KEY, String(lastHeadsCheckAt));
+      } catch {}
+    }
+
+    function headsCheckIsDue() {
+      if (headsRechecking) return false;
+      if (lastHeadsCheckAt) return Date.now() - lastHeadsCheckAt > NEW_HEADS_RECHECK_MS;
+      try {
+        const stored = Number(localStorage.getItem(KNOWN_HEADS_CHECKED_AT_KEY)) || 0;
+        return Date.now() - stored > NEW_HEADS_RECHECK_MS;
+      } catch {
+        return true;
+      }
+    }
+
+    // Se llama con cada lectura del JSON (arranque y re-chequeo). Primera visita:
+    // guarda los IDs en silencio. Si hay nuevos: los deja en memoria (sin marcar
+    // como vistos) y pinta la tarjeta. Un localStorage roto no rompe el arranque.
+    function registerVerifiedHeads(points) {
+      try {
+        const ids = headIds(points);
+        const known = readKnownHeadIds();
+        if (!known) {
+          saveKnownHeadIds(ids);
+          return;
+        }
+        knownHeadIds = known;
+        const knownSet = new Set(known);
+        const fresh = points.filter(head => !knownSet.has(String(head.id)));
+        markHeadsChecked();
+        if (fresh.length) {
+          pendingNewHeads = fresh;
+          newHeadCardDismissed = false;
+          syncNewHeadCard();
+          return;
+        }
+        // Sin novedades: se podan los IDs retirados y se actualiza la marca.
+        knownHeadIds = ids;
+        try {
+          localStorage.setItem(KNOWN_HEADS_KEY, JSON.stringify(ids));
+        } catch {}
+      } catch {}
+    }
+
+    // Al volver a primer plano, con más de 5 min desde el último chequeo, se
+    // vuelve a leer el JSON sin recargar la app. Si aparecieron esculturas, la
+    // tarjeta se pinta sobre el mapa y los puntos nuevos entran en caliente.
+    async function recheckNewHeads() {
+      if (headsRechecking) return;
+      headsRechecking = true;
+      try {
+        const data = await fetchVerifiedHeadsData();
+        if (!data) return;
+        const previousKey = headIds(verifiedHeads).join(',');
+        const nextKey = headIds(data.points).join(',');
+        registerVerifiedHeads(data.points);
+        if (nextKey !== previousKey) {
+          verifiedHeads = data.points;
+          state.verifiedMeta = {
+            published: data.published || data.points.length,
+            totalTarget: data.totalTarget || state.totalHeads
+          };
+          drawVerifiedHeads(false);
+          syncVerifiedCount();
+        }
+      } catch {
+      } finally {
+        headsRechecking = false;
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!headsCheckIsDue()) return;
+      recheckNewHeads();
+    });
+
+    function newHeadCardHtml() {
+      const list = pendingNewHeads;
+      const single = list.length === 1;
+      const completed = state.foundCount >= state.totalHeads;
+      const title = single ? 'Nytt jernhode i samlingen' : 'Nye jernhoder i samlingen';
+      let body = '';
+      if (single) {
+        const head = list[0];
+        const name = escapeHtml(head.name);
+        const zone = head.zone ? ` · ${escapeHtml(head.zone)}` : '';
+        // Quien ya tenía el 100 % ve el aviso como una ampliación de la colección.
+        body = completed
+          ? `<p class="new-head-card-text">Samlingen er utvidet — et nytt jernhode har dukket opp</p>
+            <p class="new-head-card-meta">${name}${zone}</p>`
+          : `<p class="new-head-card-meta">${name}${zone}</p>`;
+      } else {
+        body = `<p class="new-head-card-text">${list.length} nye skulpturer lagt til siden sist</p>`;
+      }
+      return `
+        <span class="new-head-card-label">Nytt i samlingen</span>
+        <b class="new-head-card-title">${title}</b>
+        ${body}
+        <div class="new-head-card-actions">
+          <button class="btn btn-primary" type="button" id="new-head-open">Vis på kartet</button>
+        </div>`;
+    }
+
+    // La tarjeta vive sólo en la pantalla del mapa. Si el aviso llega en otra
+    // pantalla se queda en memoria y aparece al abrir «Kart», sin recargar.
+    function syncNewHeadCard() {
+      const stage = document.querySelector('.map-screen .map-stage');
+      const existing = document.getElementById('new-head-card');
+      if (existing) existing.remove();
+      if (!stage || !pendingNewHeads.length || newHeadCardDismissed) return;
+      const card = document.createElement('section');
+      card.className = 'new-head-card';
+      card.id = 'new-head-card';
+      card.setAttribute('role', 'status');
+      card.setAttribute('aria-live', 'polite');
+      card.innerHTML = `
+        <button class="new-head-card-close" type="button" id="new-head-close" aria-label="Lukk" title="Lukk">×</button>
+        ${newHeadCardHtml()}`;
+      stage.appendChild(card);
+    }
+
+    // Cierra la tarjeta y marca como vistos los IDs publicados ahora mismo: no
+    // vuelve a aparecer en esta sesión ni en la siguiente (misma clave guardada).
+    function dismissNewHeadCard() {
+      newHeadCardDismissed = true;
+      pendingNewHeads = [];
+      clearTimeout(newHeadPulseTimer);
+      saveKnownHeadIds(headIds(verifiedHeads));
+      const card = document.getElementById('new-head-card');
+      if (!card) return;
+      const hadFocus = card.contains(document.activeElement);
+      card.remove();
+      if (!hadFocus) return;
+      // El foco no puede quedar en un nodo borrado: pasa a la navegación activa.
+      const fallback = document.querySelector('.tab-item.active') || document.getElementById('app-viewport');
+      if (fallback && typeof fallback.focus === 'function') {
+        try {
+          fallback.focus({ preventScroll: true });
+        } catch {}
+      }
+    }
+
+    function openPendingHeadOnMap() {
+      const head = pendingNewHeads[0];
+      if (!head) return dismissNewHeadCard();
+      const onMap = state.screen === 'kart';
+      dismissNewHeadCard();
+      if (onMap) {
+        focusHeadOnMap(head);
+        return;
+      }
+      navigate('kart', 'push');
+      requestAnimationFrame(() => requestAnimationFrame(() => focusHeadOnMap(head)));
+    }
+
+    // «Vis på kartet»: vuelo suave (~1 s), ficha abierta y pulso en el marcador.
+    function focusHeadOnMap(head) {
+      if (!leafletMap || !head) return;
+      // El filtro por zona puede haber dejado el marcador fuera del mapa.
+      if (state.mapZone && state.mapZone !== 'Alle' && head.zone !== state.mapZone) {
+        state.mapZone = 'Alle';
+        document.querySelectorAll('[data-map-zone]').forEach(button => {
+          button.classList.toggle('active', button.dataset.mapZone === 'Alle');
+        });
+        drawVerifiedHeads(false);
+      }
+      const target = [head.latitude, head.longitude];
+      const zoom = Math.max(leafletMap.getZoom(), 16);
+      const openHead = () => {
+        const marker = headMarkers.get(String(head.id));
+        if (marker && typeof marker.openPopup === 'function') marker.openPopup();
+        pulseNewHeadMarker(head.id);
+      };
+      // La ficha se abre al terminar el movimiento: abrirla antes aborta la
+      // transición de zoom (y el mapa se queda a medio camino).
+      let opened = false;
+      const finish = () => {
+        if (opened) return;
+        opened = true;
+        leafletMap.off('moveend', finish);
+        openHead();
+      };
+      leafletMap.once('moveend', finish);
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) leafletMap.setView(target, zoom, { animate: false });
+      else leafletMap.flyTo(target, zoom, { duration: 1 });
+      // Red de seguridad: si el mapa no emite moveend, la ficha se abre igual.
+      setTimeout(finish, 1600);
+    }
+
+    // Clase temporal en el path del marcador (2,6 s). El CSS la desactiva con
+    // prefers-reduced-motion y el halo desaparece solo al retirar la clase.
+    function pulseNewHeadMarker(headId) {
+      const id = String(headId);
+      newlyAddedHeadIds.add(id);
+      const marker = headMarkers.get(id);
+      const path = marker && typeof marker.getElement === 'function' ? marker.getElement() : null;
+      if (path && path.classList) path.classList.add('is-newly-added');
+      clearTimeout(newHeadPulseTimer);
+      newHeadPulseTimer = setTimeout(() => {
+        // Un redibujado del mapa (zoom) crea un path nuevo: se limpian ambos.
+        newlyAddedHeadIds.delete(id);
+        const current = headMarkers.get(id);
+        const currentPath = current && typeof current.getElement === 'function' ? current.getElement() : null;
+        [path, currentPath].forEach(node => {
+          if (node && node.classList) node.classList.remove('is-newly-added');
+        });
+      }, 2600);
     }
 
     function mountLeaflet() {
@@ -4366,7 +4729,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v6';
+    const APP_VERSION_FALLBACK = 'jernhoder-v7';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -4414,6 +4777,8 @@
         requestAnimationFrame(() => {
           mountLeaflet();
           attachSheetGesture();
+          // El aviso de esculturas nuevas espera a que el mapa esté montado.
+          syncNewHeadCard();
         });
       }
 
@@ -4636,6 +5001,8 @@
         return nearOpen.dataset.action === 'collection' ? showNearestHeadInCollection() : openNearestHeadFromMap();
       }
       if (e.target.closest('#map-near-hint')) return openMapHint();
+      if (e.target.closest('#new-head-open')) return openPendingHeadOnMap();
+      if (e.target.closest('#new-head-close')) return dismissNewHeadCard();
       if (e.target.closest('#quick-checkin-btn')) return registerNewHead();
 
       const dlBtn = e.target.closest('[data-download-map]');
