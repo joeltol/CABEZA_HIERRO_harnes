@@ -54,7 +54,7 @@ const countMarkers = () => browser.evaluate(`document.querySelectorAll('.leaflet
 const countLabel = () => browser.evaluate(`document.getElementById('verified-count')?.textContent || ''`);
 const colours = () => browser.evaluate(`JSON.stringify({
   search: Array.from(document.querySelectorAll('.leaflet-interactive'))
-    .filter(p => (p.getAttribute('fill') || '').toLowerCase() === '#d94e28').length,
+    .filter(p => (p.getAttribute('fill') || '').toLowerCase() === '#b85a3a').length,
   green: Array.from(document.querySelectorAll('.leaflet-interactive'))
     .filter(p => (p.getAttribute('fill') || '').toLowerCase() === '#243d31').length
 })`).then(JSON.parse);

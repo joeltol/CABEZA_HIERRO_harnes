@@ -28,6 +28,15 @@
       --forest: #243d31;
       --forest-light: #2f4f40;
 
+      /* Paleta de colecciones: óxido para Jernhoder, pizarra para las
+         colecciones hermanas (Hidden heads) y musgo para lo ya encontrado. */
+      --accent-jernhoder: #B85A3A;
+      --accent-jernhoder-soft: rgba(184, 90, 58, 0.10);
+      --accent-hidden: #3B6E7C;
+      --accent-hidden-soft: rgba(59, 110, 124, 0.09);
+      --accent-found: #5C7A67;
+      --accent-found-soft: rgba(92, 122, 103, 0.06);
+
       --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 
       /* Apple HIG / Emil Kowalski Motion Curves */
@@ -576,6 +585,28 @@
       margin-top: 10px;
     }
     .zone-chips .chip { white-space: nowrap; flex: 0 0 auto; }
+    /* Acento de colección: subrayado fino en el chip de zona activo y en el
+       contador de jernhoder. Sin texto nuevo, sólo el acento. */
+    .zone-chips .chip.active {
+      border-color: var(--accent-jernhoder);
+      box-shadow: inset 0 -2px 0 var(--accent-jernhoder), 0 2px 8px rgba(36, 61, 49, 0.18);
+    }
+    #verified-count {
+      border-color: var(--accent-jernhoder);
+      background:
+        linear-gradient(var(--accent-jernhoder-soft), var(--accent-jernhoder-soft)),
+        var(--surface-glass);
+    }
+
+    /* Glifos de colección: 1-2 trazos, SVG inline, sin librerías. */
+    .collection-glyph {
+      width: 11px;
+      height: 11px;
+      flex: 0 0 auto;
+      display: inline-block;
+    }
+    .glyph-jernhoder { color: var(--accent-jernhoder); }
+    .glyph-hidden { color: var(--accent-hidden); }
 
     /* GPS på kartet (03 Kart) */
     .map-stage {
@@ -1488,7 +1519,10 @@
       heart: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>',
       check: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>',
       bookmark: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>',
-      plus: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>'
+      plus: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+      // Glifos de colección: rombo macizo (Jernhoder) y lente abierta (Hidden heads).
+      jernhoder: '<svg class="collection-glyph glyph-jernhoder" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.2 10.8 6 6 10.8 1.2 6Z" fill="currentColor"/></svg>',
+      hiddenHead: '<svg class="collection-glyph glyph-hidden" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="5.1" cy="5.1" r="3.3"/><path d="M7.6 7.6 10.4 10.4"/></svg>'
     };
 
     // Real Flekkefjord Jernhoder photography from ./assets/
@@ -2036,7 +2070,7 @@
         <div class="card mt-3">
           <div class="row between">
             <b class="small">${CHAPTER_CONFIG.parentBrand}-pass</b>
-            <span class="pill-badge tabular">${HIDDENHEADS_CHAPTERS.length} samlinger</span>
+            <span class="pill-badge tabular" style="background:var(--accent-hidden-soft);color:var(--accent-hidden)">${HIDDENHEADS_CHAPTERS.length} samlinger</span>
           </div>
           <p class="xs muted mt-2">Jernhoder er kapittel 1 i HiddenHeads. Samme jakt, nye steder — hver samling har sin egen kunstner og historie.</p>
           <div class="mt-3" style="display:grid;gap:8px">
@@ -2046,7 +2080,7 @@
               const inner = `
                 <div class="row between" style="gap:10px">
                   <div style="min-width:0">
-                    <b class="small">${escapeHtml(chapter.name)}</b>
+                    <b class="small" style="display:inline-flex;align-items:center;gap:6px">${chapter.current ? icons.jernhoder : icons.hiddenHead}${escapeHtml(chapter.name)}</b>
                     <p class="xs muted">${escapeHtml(chapter.subtitle)}</p>
                   </div>
                   <span class="pill-badge ${done ? 'pill-forest' : ''}">${escapeHtml(status)}</span>
@@ -3406,7 +3440,7 @@
               <div class="card card-interactive mt-4" data-nav="region">
                 <div class="row between">
                   <div>
-                    <b style="font-size:14px">Hodejakt i regionen</b>
+                    <b style="font-size:14px;display:inline-flex;align-items:center;gap:6px">${icons.hiddenHead}Hodejakt i regionen</b>
                     <p class="xs muted mt-2">Utforsk Knaben, Kvinesdal, Åseral og Rødløper</p>
                   </div>
                   ${icons.right}
@@ -3419,7 +3453,7 @@
           return `
             <div class="map-screen">
               <div class="map-floating-top">
-                <span class="map-pill tabular" id="verified-count">${state.foundCount} / ${state.totalHeads}</span>
+                <span class="map-pill" id="verified-count">${icons.jernhoder}<span class="tabular" id="verified-count-value">${state.foundCount} / ${state.totalHeads}</span></span>
                 <span class="map-pill weather-pill" id="weather-kart" hidden></span>
                 <button class="map-pill" id="toggle-map-layer" style="border:0;cursor:pointer">
                   ${icons.layers} <span id="map-layer-label">${state.mapStyle === 'topo' ? 'Topografisk' : 'Gråtone'}</span>
@@ -3440,8 +3474,8 @@
                   <button class="map-pill map-gps-off" type="button" id="map-gps-off" hidden>Slå av</button>
                 </div>
                 <div class="map-legend" aria-label="Tegnforklaring">
-                  <span><i style="background:#243d31"></i>Funnet</span>
-                  <span><i style="background:#D94E28;opacity:.6"></i>Ikke funnet</span>
+                  <span><i style="background:var(--forest)"></i>Funnet</span>
+                  <span><i style="background:var(--accent-jernhoder);opacity:.6"></i>Ikke funnet</span>
                 </div>
               </div>
               <div class="bottom-sheet ${state.sheetExpanded ? 'expanded' : ''}" id="draggable-sheet">
@@ -3461,7 +3495,7 @@
                 </div>
                 <div class="sheet-extra mt-3">
                   <p class="xs muted">Kartet viser stier, vann og byrom rundt Flekkefjord. Lagre det før avreise hvis du går i områder uten dekning.</p>
-                  <p class="xs muted" id="verified-summary">Røde ringer viser steder der et jernhode ennå gjemmer seg · 107 er målet.</p>
+                  <p class="xs muted" id="verified-summary">Dempede felt viser steder der et jernhode ennå gjemmer seg · 107 er målet.</p>
                 </div>
                 <button class="btn btn-secondary mt-3" data-download-map="flekkefjord-area">
                   ${state.offlineMaps['flekkefjord-area']
@@ -4161,7 +4195,7 @@
       return `<div style="min-width:172px">
         <b style="font-size:13px">${escapeHtml(head.name)}</b>
         <p class="xs muted" style="margin:2px 0 0">${escapeHtml(head.zone)}</p>
-        ${isHeadFound(head) ? '<p class="xs" style="margin:4px 0 0;font-weight:700;color:#243d31">✓ Funnet</p>' : ''}
+        ${isHeadFound(head) ? '<p class="xs" style="margin:6px 0 0;display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;background:var(--accent-found-soft);color:var(--accent-found);font-weight:700">✓ Funnet</p>' : ''}
         <div class="row" style="gap:6px;margin-top:8px">
           <button class="btn btn-primary" style="min-height:34px;padding:0 10px;font-size:12px" data-open-head="${escapeHtml(head.id)}">Let her</button>
         </div>
@@ -4171,7 +4205,7 @@
     }
 
     // Search area for heads that are not found yet: deterministic offset of
-    // 18-25 m from the real point, inside a translucent 50 m radius area.
+    // 18-25 m from the real point, inside an organic 45-55 m outline.
     function headSearchCenter(head) {
       const id = String(head.id);
       let hash = 0;
@@ -4186,29 +4220,80 @@
       };
     }
 
-    const SEARCH_ZONE_STYLE = {
-      color: '#B83A1B',
-      fillColor: '#D94E28',
-      fillOpacity: 0.28,
-      weight: 2.2,
-      dashArray: '5, 5',
-      className: 'search-zone-ring'
-    };
+    // Colecciones: óxido para Jernhoder, musgo para lo ya encontrado. El relleno
+    // es el token soft (mismo color con fill-opacity .10 / .06): sin degradado
+    // ni núcleo que delate dónde está el hode.
+    const SEARCH_ZONE_ACCENT = { jernhoder: '#B85A3A', found: '#5C7A67' };
 
-    function searchZoneLayer(head) {
+    // Trazo fino por tramo de zoom: gana nitidez de cerca sin volverse opaco.
+    function searchZoneWeight(zoom) {
+      if (zoom >= 16) return 1.8;
+      if (zoom >= 14) return 1.5;
+      return 1.2;
+    }
+
+    // Sembrado determinista a partir del id: el mismo hode dibuja siempre el
+    // mismo contorno, también al redibujar en cada zoomend.
+    function zoneSeed(head) {
+      const id = String(head.id);
+      let hash = 2166136261;
+      for (let i = 0; i < id.length; i++) hash = Math.imul(hash ^ id.charCodeAt(i), 16777619);
+      return hash >>> 0;
+    }
+
+    function zoneRandom(seed) {
+      let value = seed >>> 0 || 1;
+      return () => {
+        value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+        return value / 4294967296;
+      };
+    }
+
+    // Contorno orgánico: 10-14 vértices, radio base 50 m (vértices ~44-56 m) y
+    // dos armónicos suaves, para que no se lea como un círculo ni como una
+    // elipse. El centro del polígono es el área de búsqueda desplazada, nunca
+    // el punto real del hode.
+    function searchZoneOutline(head) {
       const center = headSearchCenter(head);
-      const zoom = leafletMap ? leafletMap.getZoom() : 14;
-      if (zoom < 14) {
-        // Zoom ut: radio fijo en pantalla para que el área no desaparezca.
-        return L.circleMarker([center.lat, center.lng], Object.assign({}, SEARCH_ZONE_STYLE, {
-          radius: 13,
-          weight: 2.5
-        }));
+      const seed = zoneSeed(head);
+      const random = zoneRandom(seed);
+      const count = 10 + (seed % 5);
+      const baseRadius = 50;
+      const phase1 = random() * Math.PI * 2;
+      const phase2 = random() * Math.PI * 2;
+      const metersPerDegLat = 111320;
+      const metersPerDegLng = metersPerDegLat * Math.cos((center.lat * Math.PI) / 180);
+      const points = [];
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2 + (random() - 0.5) * 0.3;
+        const shape = 1
+          + 0.075 * Math.sin(2 * angle + phase1)
+          + 0.035 * Math.sin(3 * angle + phase2)
+          + (random() - 0.5) * 0.02;
+        const radius = baseRadius * shape;
+        points.push([
+          center.lat + (radius * Math.cos(angle)) / metersPerDegLat,
+          center.lng + (radius * Math.sin(angle)) / metersPerDegLng
+        ]);
       }
-      // Zoom de calle: área geográfica real de 50 m.
-      return L.circle([center.lat, center.lng], Object.assign({}, SEARCH_ZONE_STYLE, {
-        radius: 50
-      }));
+      return points;
+    }
+
+    function searchZoneLayer(head, options = {}) {
+      const found = options.found === true;
+      const color = found ? SEARCH_ZONE_ACCENT.found : SEARCH_ZONE_ACCENT.jernhoder;
+      return L.polygon(searchZoneOutline(head), {
+        color,
+        fillColor: color,
+        // 0.10 = --accent-jernhoder-soft · 0.06 = --accent-found-soft.
+        fillOpacity: found ? 0.06 : 0.10,
+        weight: searchZoneWeight(leafletMap ? leafletMap.getZoom() : 14),
+        dashArray: null,
+        lineJoin: 'round',
+        lineCap: 'round',
+        interactive: options.interactive !== false,
+        className: 'search-zone-ring'
+      });
     }
 
     function drawVerifiedHeads(fit = true) {
@@ -4220,7 +4305,11 @@
       visibleHeads().forEach(head => {
         bounds.push([head.latitude, head.longitude]);
         const id = String(head.id);
-        const marker = isHeadFound(head)
+        const found = isHeadFound(head);
+        // Funnet: el contorno se queda en musgo muy tenue, sin capturar el
+        // toque (la ficha y el punto exacto viven en el marcador verde).
+        if (found) searchZoneLayer(head, { found: true, interactive: false }).addTo(headLayer);
+        const marker = found
           // Funnet: nøyaktig grønt punkt.
           ? L.circleMarker([head.latitude, head.longitude], {
             radius: 5.5,
@@ -4246,15 +4335,16 @@
     function syncVerifiedCount() {
       const meta = state.verifiedMeta;
       const total = meta ? meta.totalTarget : state.totalHeads;
-      const label = document.getElementById('verified-count');
+      // El texto vive en su propio span: el broche SVG del contador no se borra.
+      const label = document.getElementById('verified-count-value') || document.getElementById('verified-count');
       // Samme teller som badgen i Samling: hoder brukeren har funnet, ikke
       // antall verifiserte punkter som er publisert.
       if (label) label.textContent = `${state.foundCount} / ${total}`;
       const summary = document.getElementById('verified-summary');
       if (summary) {
         summary.textContent = meta
-          ? `${meta.published} verifiserte hoder er merket rødt · ${meta.totalTarget} er målet.`
-          : 'Verifiserte hoder merkes rødt på kartet.';
+          ? `${meta.published} verifiserte hoder er merket med felt · ${meta.totalTarget} er målet.`
+          : 'Verifiserte hoder vises som dempede felt på kartet.';
       }
     }
 
@@ -4729,7 +4819,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v7';
+    const APP_VERSION_FALLBACK = 'jernhoder-v8';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
