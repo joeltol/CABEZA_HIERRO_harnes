@@ -1,7 +1,7 @@
 // Service worker mínimo de Jernhoder.
 // Navegación, código y datos: red primero (la app nunca se queda vieja) y caché como
 // respaldo sin conexión. Las imágenes siguen saliendo del caché para ahorrar datos.
-const CACHE = 'jernhoder-v13';
+const CACHE = 'jernhoder-v14';
 // Una red lenta no debe dejar la app en blanco ni congelar la carga: pasado este
 // tiempo se responde con la copia guardada.
 const NETWORK_TIMEOUT = 4500;

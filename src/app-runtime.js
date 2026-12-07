@@ -162,6 +162,21 @@
       { id: 'rodloper', name: 'Rødløper', subtitle: 'Tollbodplassen · byrommet', total: null, url: 'https://dqrsocial.com/visitflekkefjord/hodejakt.html' }
     ];
 
+    // ---------- Distancia: ocho pasos y «Alle» ----------
+    // Tabla única del selector. `null` = sin límite («Alle») y es el valor por
+    // defecto: la app enseña todo el municipio hasta que el usuario acota.
+    const DISTANCE_STEPS = [1, 2, 5, 10, 20, 35, 50, null];
+
+    function distanceStepIndex(value) {
+      const index = DISTANCE_STEPS.findIndex(step => step === value);
+      return index === -1 ? DISTANCE_STEPS.length - 1 : index;
+    }
+
+    // Texto humano del paso: nunca «0 km». «Inntil 5 km» o «Alle avstander».
+    function maxKmLabel(value) {
+      return value == null ? 'Alle avstander' : `Inntil ${value} km`;
+    }
+
     const state = {
       screen: 'velkommen',
       history: [],
@@ -172,7 +187,7 @@
       category: 'Alle',
       difficulty: 'Alle',
       accessibility: 'Alle',
-      maxKm: 5.0,
+      maxKm: null,
       searchQuery: '',
       selectedTrailId: 'stein-og-skog',
       detailTab: 'Om',
@@ -245,6 +260,25 @@
 
     function stringList(value) {
       return Array.isArray(value) ? value.filter(item => typeof item === 'string') : null;
+    }
+
+    // Un guardado antiguo de v12/v13 (maxKm: 5.0) se sigue leyendo: los valores
+    // fuera de la tabla se normalizan al paso más cercano y un valor imposible
+    // (texto, negativo, > 50) cae en «Alle» en vez de romper el arranque.
+    function normalizeMaxKm(value) {
+      if (value === null) return null;
+      if (!isFiniteNumber(value) || value < 0.5 || value > 50) return null;
+      let best = null;
+      let delta = Infinity;
+      for (const step of DISTANCE_STEPS) {
+        if (step === null) continue;
+        const diff = Math.abs(step - value);
+        if (diff < delta) {
+          delta = diff;
+          best = step;
+        }
+      }
+      return best;
     }
 
     function validTrailPayload(trail) {
@@ -339,7 +373,7 @@
         return isBoundedNumber(value, 1, 100000) ? Math.round(value) : null;
       },
       maxKm(value) {
-        return isBoundedNumber(value, 0.5, 50) ? value : null;
+        return normalizeMaxKm(value);
       },
       sharedChallenge(value) {
         return isBoundedNumber(value, 0, 5) ? Math.round(value) : null;
@@ -537,6 +571,8 @@
         for (const key of allowed) {
           if (parsed.data[key] !== undefined) state[key] = parsed.data[key];
         }
+        // Una copia antigua puede traer cualquier maxKm: se normaliza a la tabla.
+        state.maxKm = normalizeMaxKm(state.maxKm);
         state.pushTriggered30m = false;
         state.unlockedAlerted = false;
         return { ok: true };
@@ -822,7 +858,8 @@
         const matchCat = state.category === 'Alle' || t.area === state.category;
         const matchDiff = state.difficulty === 'Alle' || t.difficulty === state.difficulty;
         const matchAcc = state.accessibility === 'Alle' || t.accessibility.includes(state.accessibility);
-        const matchKm = t.km <= state.maxKm;
+        // «Alle avstander» (null) no filtra por km.
+        const matchKm = state.maxKm == null || t.km <= state.maxKm;
         const matchSearch = !q ||
           t.title.toLowerCase().includes(q) ||
           t.headTitle.toLowerCase().includes(q) ||
@@ -1210,6 +1247,19 @@
       if (count) count.textContent = `Turer som passer (${ids.size})`;
       const apply = document.getElementById('filter-count-btn');
       if (apply) apply.textContent = `Vis ${ids.size} turer som passer`;
+    }
+
+    // El control de distancia vive en «Søk og filtre», pero el paso elegido se
+    // refleja también en el resto de la app (etiqueta accesible incluida).
+    function syncDistanceControl() {
+      const text = maxKmLabel(state.maxKm);
+      const slider = document.getElementById('km-slider');
+      const label = document.getElementById('km-label');
+      if (label) label.textContent = text;
+      if (slider) {
+        slider.value = String(distanceStepIndex(state.maxKm));
+        slider.setAttribute('aria-valuetext', text);
+      }
     }
 
     function applyCollectionVisibility() {
@@ -2091,9 +2141,9 @@
                 ).join('')}
               </div>
 
-              <h2 class="section-label">Maks distanse: <span class="tabular" id="km-label">${state.maxKm.toFixed(1)} km</span></h2>
-              <input type="range" class="ios-range" id="km-slider" min="1.0" max="5.0" step="0.5" value="${state.maxKm}">
-              <div class="row between xs muted tabular"><span>1,0 km</span><span>3,0 km</span><span>5,0 km</span></div>
+              <h2 class="section-label">Maks avstand: <span class="tabular" id="km-label">${maxKmLabel(state.maxKm)}</span></h2>
+              <input type="range" class="ios-range" id="km-slider" min="0" max="${DISTANCE_STEPS.length - 1}" step="1" value="${distanceStepIndex(state.maxKm)}" aria-label="Maks avstand" aria-valuetext="${maxKmLabel(state.maxKm)}">
+              <div class="row between xs muted tabular"><span>1 km</span><span>Alle</span></div>
 
               <button class="btn btn-primary mt-5 tabular" id="filter-count-btn" data-nav="utforsk">Vis ${matchCount} turer som passer</button>
             </div>`;
@@ -2187,7 +2237,8 @@
                 <div class="weather-strip mt-2" id="weather-trip-strip"></div>
               </div>
 
-              <a class="btn btn-secondary mt-3" href="${directionsUrl(trail.lat, trail.lng)}" target="_blank" rel="noopener noreferrer">
+              ${detailHead ? `<button class="btn btn-secondary mt-3" data-open-head="${escapeHtml(detailHead.id)}" aria-label="Vis ${escapeHtml(detailHead.name)} på kartet">${icons.pin} Vis ${escapeHtml(detailHead.name)} på kartet</button>` : ''}
+              <a class="btn btn-secondary ${detailHead ? 'mt-2' : 'mt-3'}" href="${directionsUrl(trail.lat, trail.lng)}" target="_blank" rel="noopener noreferrer">
                 ${icons.pin} Veibeskrivelse til startpunkt
               </a>
 
@@ -2393,7 +2444,8 @@
                       const foundDate = formatFoundDate(state.foundHeadDates[head.id]);
                       const isSelected = state.selectedHead && state.selectedHead.id === head.id;
                       const sub = `${headCollection(head) === 'hidden_head' ? 'Hidden head · ' : ''}${escapeHtml(head.zone)}`;
-                      return `<div class="catalog-row${isSelected ? ' is-highlight' : ''}" id="col-head-${head.id}">
+                      const rowLabel = `Vis ${escapeHtml(head.name)} (#${headNumber(head)}) på kartet, ${escapeHtml(head.zone)}`;
+                      return `<div class="catalog-row${isSelected ? ' is-highlight' : ''}" id="col-head-${head.id}" role="button" tabindex="0" data-open-head="${escapeHtml(head.id)}" aria-label="${rowLabel}">
                         <div class="catalog-thumb">${headPhotoHtml(head, 52)}</div>
                         <div class="catalog-main"><b class="xs">#${headNumber(head)} · ${escapeHtml(head.name)}</b><span class="xs muted">${sub}</span></div>
                         <span class="xs muted">${foundDate || 'Funnet'}</span>
@@ -2761,11 +2813,39 @@
       return `${head.latitude.toFixed(4)}° N, ${head.longitude.toFixed(4)}° Ø`;
     }
 
+    // Punto de referencia del límite de distancia: manda el último fix GPS; sin
+    // GPS, el centro del mapa; y sin mapa montado, el centro de Flekkefjord.
+    // Sin ese respaldo el filtro por km dejaría el mapa vacío en el arranque.
+    function distanceReference() {
+      const last = mapGpsLastFix;
+      if (last && isFiniteNumber(last.lat) && isFiniteNumber(last.lng)) return { lat: last.lat, lng: last.lng };
+      if (leafletMap) {
+        try {
+          const center = leafletMap.getCenter();
+          if (center && isFiniteNumber(center.lat) && isFiniteNumber(center.lng)) {
+            return { lat: center.lat, lng: center.lng };
+          }
+        } catch {}
+      }
+      return { lat: MAP_FALLBACK_CENTER[0], lng: MAP_FALLBACK_CENTER[1] };
+    }
+
+    function headWithinMaxKm(head, reference) {
+      if (state.maxKm == null) return true;
+      if (!head || !isFiniteNumber(head.latitude) || !isFiniteNumber(head.longitude)) return false;
+      const ref = reference || distanceReference();
+      return haversineMeters(ref.lat, ref.lng, head.latitude, head.longitude) <= state.maxKm * 1000;
+    }
+
     function visibleHeads() {
       const collection = state.mapCollection;
+      // Una sola referencia por dibujado: 110 haversines con el mismo punto.
+      const reference = state.maxKm == null ? null : distanceReference();
       return verifiedHeads.filter(head =>
         (!state.mapZone || state.mapZone === 'Alle' || head.zone === state.mapZone)
-        && (!collection || collection === 'Alle' || headCollection(head) === collection));
+        && (!collection || collection === 'Alle' || headCollection(head) === collection)
+        // Los Hidden heads también son piezas: les aplica el mismo límite.
+        && headWithinMaxKm(head, reference));
     }
 
     function directionsUrl(lat, lng) {
@@ -2845,16 +2925,17 @@
       const meters = last && (mapGpsActive || state.gpsActive)
         ? haversineMeters(last.lat, last.lng, head.latitude, head.longitude)
         : null;
-      // «Kjør dit» sólo cuando de verdad hay que conducir: lejos y con GPS.
-      const far = meters != null && meters > 1500;
-      const nearLine = meters != null && !far
+      const nearLine = meters != null
         ? `<p class="xs muted" style="margin:6px 0 0">${Math.round(meters)} m unna</p>`
-        : '';
-      const drive = far
-        ? `<a href="${directionsUrl(head.latitude, head.longitude)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:8px;color:inherit;text-decoration:none;font-size:12px;font-weight:600;opacity:.75">Kjør dit</a>`
         : '';
       const hidden = headCollection(head) === 'hidden_head';
       const coords = headCoordinates(head);
+      // Google Maps es sólo una salida secundaria y explícita dentro de la ficha.
+      // La acción principal de la app nunca abandona la pestaña.
+      const directions = `<a class="popup-link" href="${directionsUrl(head.latitude, head.longitude)}" target="_blank" rel="noopener noreferrer">Veibeskrivelse</a>`;
+      const secondary = hidden
+        ? directions
+        : `<button class="popup-link" type="button" data-hike-head="${escapeHtml(head.id)}">Let her</button><span class="popup-sep" aria-hidden="true">·</span>${directions}`;
       return `<div style="min-width:184px" data-head-id="${escapeHtml(head.id)}" data-collection="${hidden ? 'hidden_head' : 'jernhode'}">
         ${headPhotoHtml(head, 104)}
         <div style="margin-top:8px">
@@ -2866,10 +2947,10 @@
           ${hidden
             ? '<p class="xs muted" style="margin:8px 0 0;font-weight:600">Testpunkt · ikke en del av Jernhoder-samlingen</p>'
             : `<div class="row" style="gap:6px;margin-top:8px">
-            <button class="btn btn-primary" style="min-height:44px;padding:0 14px;font-size:12.5px" data-open-head="${escapeHtml(head.id)}">Let her</button>
+            <button class="btn btn-primary" style="min-height:44px;padding:0 14px;font-size:12.5px" data-open-head="${escapeHtml(head.id)}">Vis på kartet</button>
           </div>`}
           ${nearLine}
-          ${drive}
+          <div class="popup-actions">${secondary}</div>
         </div>
       </div>`;
     }
@@ -3413,6 +3494,28 @@
       requestAnimationFrame(() => requestAnimationFrame(() => focusHeadOnMap(head)));
     }
 
+    // Tocar una pieza nunca expulsa de la app: pestaña Kart, centro en la pieza
+    // (zoom 15-16 de focusHeadOnMap) y su ficha abierta. Google Maps queda sólo
+    // como «Veibeskrivelse» secundario dentro de la ficha.
+    function openHeadOnMap(head) {
+      if (!head) return false;
+      state.selectedHead = {
+        id: head.id,
+        name: head.name,
+        zone: head.zone,
+        lat: head.latitude,
+        lng: head.longitude
+      };
+      hideMapNearBanner();
+      if (leafletMap && state.screen === 'kart') {
+        focusHeadOnMap(head);
+        return true;
+      }
+      navigate('kart', 'push');
+      requestAnimationFrame(() => requestAnimationFrame(() => focusHeadOnMap(head)));
+      return true;
+    }
+
     // «Vis på kartet»: vuelo suave (~1 s), ficha abierta y pulso en el marcador.
     function focusHeadOnMap(head) {
       if (!leafletMap || !head) return;
@@ -3422,6 +3525,13 @@
         document.querySelectorAll('[data-map-zone]').forEach(button => {
           button.classList.toggle('active', button.dataset.mapZone === 'Alle');
         });
+        drawVerifiedHeads(false);
+      }
+      // El límite de distancia puede esconder justo la pieza que el usuario ha
+      // pedido ver: se vuelve a «Alle» y se redibuja, sin esconder su punto.
+      if (!headWithinMaxKm(head)) {
+        state.maxKm = null;
+        syncDistanceControl();
         drawVerifiedHeads(false);
       }
       const target = [head.latitude, head.longitude];
@@ -3866,7 +3976,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v13';
+    const APP_VERSION_FALLBACK = 'jernhoder-v14';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -3975,7 +4085,7 @@
       const target = event.target;
       if (!target || !target.closest) return;
       if (target.tagName === 'BUTTON' || target.tagName === 'A' || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
-      const card = target.closest('[role="button"][data-nav], [role="button"][data-jump], [role="button"][data-trail], [role="button"][data-ctab]');
+      const card = target.closest('[role="button"][data-nav], [role="button"][data-jump], [role="button"][data-trail], [role="button"][data-ctab], [role="button"][data-open-head]');
       if (!card) return;
       event.preventDefault();
       card.click();
@@ -4137,6 +4247,15 @@
       const openHeadButton = e.target.closest('[data-open-head]');
       if (openHeadButton) {
         const head = verifiedHeads.find(item => item.id === openHeadButton.dataset.openHead);
+        if (head) openHeadOnMap(head);
+        return;
+      }
+
+      // «Let her» (07 Underveis / radar) es una acción secundaria y explícita:
+      // vive en la ficha, separada de la navegación interna y de Google Maps.
+      const hikeHeadButton = e.target.closest('[data-hike-head]');
+      if (hikeHeadButton) {
+        const head = verifiedHeads.find(item => item.id === hikeHeadButton.dataset.hikeHead);
         if (head) {
           state.selectedHead = {
             id: head.id,
@@ -4179,11 +4298,10 @@
       if (sheetNearest) {
         const head = verifiedHeads.find(item => item.id === sheetNearest.dataset.sheetNearest);
         if (!head) return;
-        // Testpunkt: ficha en el mapa. Jernhode: mismo camino que el radar.
-        if (headCollection(head) === 'hidden_head') return focusHeadOnMap(head);
-        const best = sheetNearestHead();
+        // La fila «Nærmeste» es una pieza más: se abre en el mapa, con su ficha.
+        const best = headCollection(head) === 'hidden_head' ? null : sheetNearestHead();
         if (best) mapGpsNearest = best;
-        return openNearestHeadFromMap();
+        return openHeadOnMap(head);
       }
 
       if (e.target.closest('#gps-toggle')) return toggleGps();
@@ -4278,15 +4396,12 @@
         state.category = 'Alle';
         state.difficulty = 'Alle';
         state.accessibility = 'Alle';
-        state.maxKm = 5.0;
+        state.maxKm = null;
         state.searchQuery = '';
         syncChips('cat', state.category);
         syncChips('diff', state.difficulty);
         syncChips('acc', state.accessibility);
-        const kmSlider = document.getElementById('km-slider');
-        if (kmSlider) kmSlider.value = state.maxKm;
-        const kmLabel = document.getElementById('km-label');
-        if (kmLabel) kmLabel.textContent = `${state.maxKm.toFixed(1)} km`;
+        syncDistanceControl();
         const input = document.getElementById('search-input');
         if (input) input.value = '';
         const clear = document.getElementById('clear-search');
@@ -4401,10 +4516,13 @@
       }
 
       if (e.target.id === 'km-slider') {
-        state.maxKm = Number(e.target.value);
-        const label = document.getElementById('km-label');
-        if (label) label.textContent = `${state.maxKm.toFixed(1)} km`;
+        // Índice 0-7 del control -> tabla de pasos (7 = null = «Alle»).
+        const index = Math.min(Math.max(Math.round(Number(e.target.value)) || 0, 0), DISTANCE_STEPS.length - 1);
+        state.maxKm = DISTANCE_STEPS[index];
+        syncDistanceControl();
         applyTrailVisibility();
+        // El mapa respeta el mismo límite; en otra pantalla se redibuja al volver.
+        if (leafletMap && state.screen === 'kart') drawVerifiedHeads(false);
       }
 
       if (e.target.id === 'search-input') {

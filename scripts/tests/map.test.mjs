@@ -20,6 +20,40 @@ const totalHeads = data.points.length;
 const previewData = JSON.parse(readFileSyncNode(join(repo, 'data', 'hidden-heads-preview.json'), 'utf8'));
 const previewCount = previewData.points.filter(point => point.collection === 'hidden_head').length;
 const allHeads = totalHeads + previewCount;
+// Índice por id: el test comprueba el encuadre contra la coordenada real de la
+// pieza que la app acaba de centrar, sin repetir números a mano.
+const headById = new Map(
+  data.points.concat(previewData.points.filter(point => point.collection === 'hidden_head'))
+    .map(point => [String(point.id), {
+      name: String(point.name),
+      zone: String(point.zone),
+      lat: Number(point.latitude),
+      lng: Number(point.longitude)
+    }])
+);
+const HEAD_TOLERANCE = 0.01;
+const FOCUS_ZOOM = { min: 15, max: 16 };
+// Pasos del selector de distancia v14: índice del control -> km (null = «Alle»).
+const DISTANCE_STEPS = [1, 2, 5, 10, 20, 35, 50, null];
+const distanceLabel = (km) => (km == null ? 'Alle avstander' : 'Inntil ' + km + ' km');
+const haversine = (lat1, lng1, lat2, lng2) => {
+  const R = 6371000;
+  const rad = (deg) => (deg * Math.PI) / 180;
+  const dLat = rad(lat2 - lat1);
+  const dLng = rad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
+// Cuántas piezas (Jernhoder + Hidden heads) caen dentro del paso desde el centro
+// de respaldo del mapa: sin GPS el límite se mide desde ahí.
+const headsWithin = (km, center) => (km == null
+  ? allHeads
+  : Array.from(headById.values()).filter(head => haversine(center.lat, center.lng, head.lat, head.lng) <= km * 1000).length);
+// Los Hidden heads son piezas: el límite de distancia les aplica igual.
+const hiddenWithin = (km, center) => previewData.points
+  .filter(point => point.collection === 'hidden_head')
+  .filter(point => haversine(center.lat, center.lng, Number(point.latitude), Number(point.longitude)) <= km * 1000)
+  .length;
 // El LOD del mapa: por debajo del corte, glifos de px; a partir de ahí, manchas
 // orgánicas con el glifo encima.
 const BLOB_MIN_ZOOM = 15;
@@ -403,8 +437,21 @@ try {
   })()`, 5000);
   results.popup = await browser.evaluate(`JSON.stringify({
     name: document.querySelector('.leaflet-popup-content b')?.textContent || '',
-    hasRadar: !!document.querySelector('[data-open-head]'),
-    hasDirections: !!document.querySelector('.leaflet-popup-content a[href*="maps"]'),
+    headId: document.querySelector('.leaflet-popup-content [data-head-id]')?.getAttribute('data-head-id') || '',
+    hasRadar: !!document.querySelector('.leaflet-popup-content [data-open-head]'),
+    primaryAction: (document.querySelector('.leaflet-popup-content [data-open-head]')?.textContent || '').trim(),
+    directions: (() => {
+      const link = document.querySelector('.leaflet-popup-content a[href*="maps"]');
+      if (!link) return null;
+      return {
+        text: (link.textContent || '').trim(),
+        href: link.getAttribute('href') || '',
+        target: link.getAttribute('target') || '',
+        rel: link.getAttribute('rel') || '',
+        primary: link.classList.contains('btn-primary') || link.classList.contains('btn')
+      };
+    })(),
+    externalLinks: document.querySelectorAll('.leaflet-popup-content a[target="_blank"]').length,
     missingPhoto: (document.querySelector('.leaflet-popup-content .photo-missing')?.textContent || '').trim(),
     placeholder: !!document.querySelector('.leaflet-popup-content .head-photo.is-placeholder'),
     photoSrc: document.querySelector('.leaflet-popup-content .head-photo img')?.getAttribute('src') || '',
@@ -412,9 +459,20 @@ try {
     photoHeight: document.querySelector('.leaflet-popup-content .head-photo')?.getBoundingClientRect().height || 0,
     coordinates: (document.querySelector('.leaflet-popup-content .tabular')?.textContent || '').trim()
   })`).then(JSON.parse);
-  expect(results.popup.hasRadar, 'popup should offer the main action (Let her)');
-  // «Kjør dit» sólo aparece con GPS activo y a más de 1.500 m; sin sesión no se ofrece.
-  expect(!results.popup.hasDirections, 'popup should hide directions without an active GPS session');
+  const popupHead = headById.get(results.popup.headId);
+  expect(results.popup.hasRadar, 'popup should offer the main action (Vis på kartet)');
+  expect(results.popup.primaryAction === 'Vis på kartet',
+    'the ficha main action should stay in the app, got "' + results.popup.primaryAction + '"');
+  // v14: Google Maps es una salida secundaria explícita, nunca la acción principal.
+  expect(results.popup.directions, 'the ficha should offer «Veibeskrivelse»');
+  expect(results.popup.directions.text === 'Veibeskrivelse',
+    'directions should be labelled «Veibeskrivelse», got "' + (results.popup.directions && results.popup.directions.text) + '"');
+  expect(results.popup.directions.target === '_blank', 'directions should open in a new tab (target=_blank)');
+  expect(/noopener/.test(results.popup.directions.rel) && /noreferrer/.test(results.popup.directions.rel),
+    'directions should carry rel="noopener noreferrer", got "' + results.popup.directions.rel + '"');
+  expect(!results.popup.directions.primary, 'directions must not look like the primary action');
+  expect(results.popup.externalLinks === 1,
+    'Veibeskrivelse should be the only external link in the ficha, got ' + results.popup.externalLinks);
   expect(results.popup.name.length > 1, 'popup should name the head');
   // v13: sin foto real la ficha muestra el placeholder del archivo, sin sello
   // textual: «Mangler foto» queda reservado al modo campo (?field=1).
@@ -426,11 +484,47 @@ try {
     'popup placeholder image should load, got naturalWidth ' + results.popup.photoNaturalWidth);
   expect(results.popup.photoHeight >= 80, 'popup should show the photo block, got ' + results.popup.photoHeight + 'px');
   expect(/\d+\.\d{4}° N, \d+\.\d{4}° Ø/.test(results.popup.coordinates), 'popup should show name coordinates, got "' + results.popup.coordinates + '"');
+  expect(Boolean(popupHead), 'the popup head should exist in the verified dataset, got "' + results.popup.headId + '"');
 
-  await browser.evaluate(`document.querySelector('[data-open-head]').click(), true`);
+  // 4b. La acción principal de la ficha se queda en la app: centra la pieza a
+  // zoom 15-16 y reabre su ficha, sin pestaña nueva ni window.open.
+  await browser.evaluate(`window.__openCalls = 0; window.open = function () { window.__openCalls += 1; return null; }; window.__hrefBefore = location.href; true`);
+  await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-open-head]').click(), true`);
+  const popupFocused = await browser.waitFor(`(() => {
+    const map = window.__testMap;
+    const popup = document.querySelector('.leaflet-popup-content [data-head-id]');
+    if (!map || !popup) return false;
+    const center = map.getCenter();
+    return popup.getAttribute('data-head-id') === ${JSON.stringify(results.popup.headId)}
+      && Math.abs(center.lat - ${popupHead.lat}) <= ${HEAD_TOLERANCE}
+      && Math.abs(center.lng - ${popupHead.lng}) <= ${HEAD_TOLERANCE}
+      && map.getZoom() >= ${FOCUS_ZOOM.min} && map.getZoom() <= ${FOCUS_ZOOM.max};
+  })()`, 8000);
+  results.popupFocus = await browser.evaluate(`(() => {
+    const map = window.__testMap;
+    const center = map ? map.getCenter() : null;
+    return {
+      screen: document.getElementById('current-screen-label')?.textContent || '',
+      zoom: map ? map.getZoom() : 0,
+      lat: center ? Math.round(center.lat * 10000) / 10000 : 0,
+      lng: center ? Math.round(center.lng * 10000) / 10000 : 0,
+      popup: (document.querySelector('.leaflet-popup-content')?.textContent || '').replace(/\\s+/g, ' ').trim(),
+      openCalls: window.__openCalls,
+      sameHref: location.href === window.__hrefBefore
+    };
+  })()`);
+  expect(popupFocused, '«Vis på kartet» should center the head at zoom 15-16 with its ficha open, got ' + JSON.stringify(results.popupFocus));
+  expect(/03/.test(results.popupFocus.screen), '«Vis på kartet» should stay on the map tab, got ' + results.popupFocus.screen);
+  expect(results.popupFocus.popup.includes(results.popup.name),
+    'the ficha should stay open after centering, got "' + results.popupFocus.popup + '"');
+  expect(results.popupFocus.openCalls === 0, 'the main action must not call window.open, got ' + results.popupFocus.openCalls);
+  expect(results.popupFocus.sameHref, 'the main action must not navigate away from the app');
+
+  // 4c. «Let her» sigue existiendo como acción secundaria separada: abre 07.
+  await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-hike-head]').click(), true`);
   await sleep(400);
-  results.radar = await browser.evaluate(`document.getElementById('current-screen-label')?.textContent || ''`);
-  expect(/07/.test(results.radar), 'radar should open 07 Underveis, got ' + results.radar);
+  results.hike = await browser.evaluate(`document.getElementById('current-screen-label')?.textContent || ''`);
+  expect(/07/.test(results.hike), '«Let her» should still open 07 Underveis, got ' + results.hike);
 
   await browser.evaluate(`(() => { const s = document.getElementById('distance-sim-slider'); s.value = 3; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await sleep(200);
@@ -494,6 +588,105 @@ try {
     'collection thumb should use the placeholder heads image, got "' + results.listPhoto.src + '"');
   expect(results.listPhoto.naturalWidth > 0,
     'collection placeholder should load, got naturalWidth ' + results.listPhoto.naturalWidth);
+
+  // 6c. Tocar una pieza no expulsa de la app: fila de Samling -> Kart, centrada
+  // en la pieza a zoom 15-16 con su ficha abierta, sin pestaña nueva.
+  const foundHeadId = await browser.evaluate(`document.querySelector('.catalog-row[data-open-head]')?.dataset.openHead || ''`);
+  const foundHead = headById.get(foundHeadId) || { name: '', zone: '', lat: 0, lng: 0 };
+  results.samlingRow = await browser.evaluate(`(() => {
+    const row = document.querySelector('.catalog-row[data-open-head]');
+    return {
+      id: row?.dataset.openHead || '',
+      role: row?.getAttribute('role') || '',
+      tabindex: row?.getAttribute('tabindex') || '',
+      label: row?.getAttribute('aria-label') || ''
+    };
+  })()`);
+  expect(Boolean(foundHead), 'the found head should exist in the verified dataset, got "' + foundHeadId + '"');
+  expect(results.samlingRow.role === 'button' && results.samlingRow.tabindex === '0',
+    'collection rows should be real buttons, got ' + JSON.stringify(results.samlingRow));
+  expect(/^Vis .+ \(#\d{3}\) på kartet, .+$/.test(results.samlingRow.label),
+    'collection row should expose name, number and zone, got "' + results.samlingRow.label + '"');
+  expect(foundHead && results.samlingRow.label.includes(foundHead.name) && results.samlingRow.label.includes(foundHead.zone),
+    'collection row label should name the head and its zone, got "' + results.samlingRow.label + '"');
+
+  await browser.evaluate(`window.__openCalls = 0; window.open = function () { window.__openCalls += 1; return null; }; window.__hrefBefore = location.href; true`);
+  await browser.evaluate(`document.querySelector('.catalog-row[data-open-head]').click(), true`);
+  const samlingFocused = await browser.waitFor(`(() => {
+    const map = window.__testMap;
+    const popup = document.querySelector('.leaflet-popup-content [data-head-id]');
+    if (!map || !popup) return false;
+    const center = map.getCenter();
+    return popup.getAttribute('data-head-id') === ${JSON.stringify(foundHeadId)}
+      && Math.abs(center.lat - ${foundHead.lat}) <= ${HEAD_TOLERANCE}
+      && Math.abs(center.lng - ${foundHead.lng}) <= ${HEAD_TOLERANCE}
+      && map.getZoom() >= ${FOCUS_ZOOM.min} && map.getZoom() <= ${FOCUS_ZOOM.max};
+  })()`, 12000);
+  results.samlingNav = await browser.evaluate(`(() => {
+    const map = window.__testMap;
+    const center = map ? map.getCenter() : null;
+    return {
+      screen: document.getElementById('current-screen-label')?.textContent || '',
+      zoom: map ? map.getZoom() : 0,
+      lat: center ? Math.round(center.lat * 10000) / 10000 : 0,
+      lng: center ? Math.round(center.lng * 10000) / 10000 : 0,
+      popupName: (document.querySelector('.leaflet-popup-content b')?.textContent || '').trim(),
+      openCalls: window.__openCalls,
+      sameHref: location.href === window.__hrefBefore
+    };
+  })()`);
+  expect(samlingFocused, 'tapping a collection row should center the head at zoom 15-16 with its ficha open, got ' + JSON.stringify(results.samlingNav));
+  expect(/03/.test(results.samlingNav.screen), 'tapping a collection row should land on the map tab, got ' + results.samlingNav.screen);
+  expect(results.samlingNav.popupName === foundHead.name,
+    'the opened ficha should name the head, got "' + results.samlingNav.popupName + '"');
+  expect(results.samlingNav.openCalls === 0, 'tapping a collection row must not call window.open, got ' + results.samlingNav.openCalls);
+  expect(results.samlingNav.sameHref, 'tapping a collection row must not change location.href');
+
+  // La misma fila responde a Enter (role=button + teclado).
+  await browser.evaluate(`document.querySelector('[data-jump="samling"]').click(), true`);
+  await browser.waitFor(`!!document.querySelector('.catalog-row[data-open-head]')`, 6000);
+  await browser.evaluate(`document.querySelector('.catalog-row[data-open-head]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })), true`);
+  const samlingKeyboard = await browser.waitFor(`(() => {
+    const map = window.__testMap;
+    const popup = document.querySelector('.leaflet-popup-content [data-head-id]');
+    if (!map || !popup) return false;
+    const center = map.getCenter();
+    return popup.getAttribute('data-head-id') === ${JSON.stringify(foundHeadId)}
+      && Math.abs(center.lat - ${foundHead.lat}) <= ${HEAD_TOLERANCE}
+      && Math.abs(center.lng - ${foundHead.lng}) <= ${HEAD_TOLERANCE};
+  })()`, 12000);
+  results.samlingKeyboard = await browser.evaluate(`document.getElementById('current-screen-label')?.textContent || ''`);
+  expect(samlingKeyboard && /03/.test(results.samlingKeyboard),
+    'Enter on a collection row should open the head on the map, got ' + results.samlingKeyboard);
+
+  // 6d. La ficha del sendero también lleva la pieza al mapa (nunca fuera).
+  await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
+  await browser.waitFor(`!!document.querySelector('#trail-grid [data-trail]')`, 6000);
+  await browser.evaluate(`document.querySelector('#trail-grid [data-trail]:not([hidden])').click(), true`);
+  await browser.waitFor(`!!document.querySelector('[data-open-head]')`, 6000);
+  results.detailHeadId = await browser.evaluate(`document.querySelector('[data-open-head]')?.dataset.openHead || ''`);
+  const detailHead = headById.get(results.detailHeadId);
+  expect(Boolean(detailHead), 'the trail detail should expose its head, got "' + results.detailHeadId + '"');
+  await browser.evaluate(`document.querySelector('[data-open-head]').click(), true`);
+  const detailFocused = await browser.waitFor(`(() => {
+    const map = window.__testMap;
+    const popup = document.querySelector('.leaflet-popup-content [data-head-id]');
+    if (!map || !popup) return false;
+    const center = map.getCenter();
+    return popup.getAttribute('data-head-id') === ${JSON.stringify(results.detailHeadId)}
+      && Math.abs(center.lat - ${detailHead ? detailHead.lat : 0}) <= ${HEAD_TOLERANCE}
+      && Math.abs(center.lng - ${detailHead ? detailHead.lng : 0}) <= ${HEAD_TOLERANCE}
+      && map.getZoom() >= ${FOCUS_ZOOM.min} && map.getZoom() <= ${FOCUS_ZOOM.max};
+  })()`, 12000);
+  results.detailNav = await browser.evaluate(`(() => ({
+    screen: document.getElementById('current-screen-label')?.textContent || '',
+    zoom: window.__testMap ? window.__testMap.getZoom() : 0,
+    popup: (document.querySelector('.leaflet-popup-content')?.textContent || '').replace(/\\s+/g, ' ').trim()
+  }))()`);
+  expect(detailFocused && /03/.test(results.detailNav.screen),
+    'the trail ficha should open its head on the map, got ' + JSON.stringify(results.detailNav));
+  expect(detailHead && results.detailNav.popup.includes(detailHead.name),
+    'the opened ficha should name the trail head, got "' + results.detailNav.popup + '"');
 
   // 6b. ?field=1: el sello «Mangler foto» vuelve, en la lista y en la ficha.
   await browser.goto(`${base}${appPath}?field=1`);
@@ -686,12 +879,35 @@ try {
   expect(/·\s*18[0-9]\s*m$/.test(results.sheetNearest.nearest),
     'nearest distance should be shown in metres, got "' + results.sheetNearest.nearest + '"');
 
+  await browser.evaluate(`window.__openCalls = 0; window.open = function () { window.__openCalls += 1; return null; }; window.__hrefBefore = location.href; true`);
+  results.nearestId = await browser.evaluate(`document.querySelector('[data-sheet-nearest]')?.dataset.sheetNearest || ''`);
+  const nearestHead = headById.get(results.nearestId);
   await browser.evaluate(`document.querySelector('[data-sheet-nearest]').click(), true`);
-  await sleep(400);
-  results.nearestOpened = await browser.evaluate(`document.getElementById('current-screen-label')?.textContent || ''`);
-  results.nearestOpenedName = await browser.evaluate(`(document.getElementById('proximity-status')?.closest('.bottom-sheet')?.textContent || '')`);
-  expect(/07/.test(results.nearestOpened), 'tapping the nearest head should open 07 Underveis, got ' + results.nearestOpened);
-  expect(results.nearestOpenedName.includes('Ungdomsskolen'), 'the opened ficha should name the nearest head, got ' + results.nearestOpenedName);
+  const nearestFocused = await browser.waitFor(`(() => {
+    const map = window.__testMap;
+    const popup = document.querySelector('.leaflet-popup-content');
+    if (!map || !popup) return false;
+    const center = map.getCenter();
+    return Math.abs(center.lat - ${nearestHead.lat}) <= ${HEAD_TOLERANCE}
+      && Math.abs(center.lng - ${nearestHead.lng}) <= ${HEAD_TOLERANCE}
+      && map.getZoom() >= ${FOCUS_ZOOM.min} && map.getZoom() <= ${FOCUS_ZOOM.max};
+  })()`, 8000);
+  results.nearestOpened = await browser.evaluate(`(() => {
+    const map = window.__testMap;
+    return {
+      screen: document.getElementById('current-screen-label')?.textContent || '',
+      zoom: map ? map.getZoom() : 0,
+      popup: (document.querySelector('.leaflet-popup-content')?.textContent || '').replace(/\\s+/g, ' ').trim(),
+      openCalls: window.__openCalls,
+      sameHref: location.href === window.__hrefBefore
+    };
+  })()`);
+  expect(nearestFocused, 'tapping the nearest row should center the head at zoom 15-16 with its ficha open, got ' + JSON.stringify(results.nearestOpened));
+  expect(/03/.test(results.nearestOpened.screen), 'the nearest row should stay on the map tab, got ' + results.nearestOpened.screen);
+  expect(results.nearestOpened.popup.includes('Ungdomsskolen'),
+    'the opened ficha should name the nearest head, got "' + results.nearestOpened.popup + '"');
+  expect(results.nearestOpened.openCalls === 0, 'the nearest row must not call window.open, got ' + results.nearestOpened.openCalls);
+  expect(results.nearestOpened.sameHref, 'the nearest row must not navigate away from the app');
 
   // 10b. Con la geolocalización concedida el arranque se centra en el usuario a
   // zoom 13-14, sin encuadre municipal y sin saltar al zoom 16 del primer fix.
@@ -777,7 +993,149 @@ try {
   expect(results.swipeClose.haptics.filter(pattern => pattern === 12).length === 1,
     'crossing the swipe threshold should fire exactly one 12 ms pulse, got ' + JSON.stringify(results.swipeClose.haptics));
 
-  // 12. Planner map draws them and mirrors the found colour from localStorage.
+  // 12. Slider de distancia v14: ocho pasos (1, 2, 5, 10, 20, 35, 50, «Alle»)
+  // que filtran la lista de turer y las piezas del mapa; «Alle» restaura.
+  const setDistanceStep = index => browser.evaluate(`(() => {
+    const slider = document.getElementById('km-slider');
+    slider.value = '${index}';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  const expectedLabels = DISTANCE_STEPS.map(distanceLabel);
+  const oneKmHeads = headsWithin(1, FALLBACK_CENTER);
+  const twoKmHeads = headsWithin(2, FALLBACK_CENTER);
+  const fiveKmHeads = headsWithin(5, FALLBACK_CENTER);
+  const oneKmHidden = hiddenWithin(1, FALLBACK_CENTER);
+
+  await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
+  await browser.waitFor(`!!document.getElementById('trail-count')`, 6000);
+  const allTrails = await browser.evaluate(`document.querySelectorAll('#trail-grid [data-trail]:not([hidden])').length`);
+  expect(allTrails === 4, 'baseline should list the 4 trails, got ' + allTrails);
+
+  await browser.evaluate(`document.querySelector('[data-jump="filtre"]').click(), true`);
+  await browser.waitFor(`!!document.getElementById('km-slider')`, 6000);
+  results.kmControl = await browser.evaluate(`(() => {
+    const slider = document.getElementById('km-slider');
+    return {
+      min: slider.min,
+      max: slider.max,
+      step: slider.step,
+      value: slider.value,
+      label: (document.getElementById('km-label')?.textContent || '').trim(),
+      valueText: slider.getAttribute('aria-valuetext') || '',
+      ariaLabel: slider.getAttribute('aria-label') || ''
+    };
+  })()`);
+  expect(results.kmControl.min === '0' && results.kmControl.max === String(DISTANCE_STEPS.length - 1)
+    && results.kmControl.step === '1',
+    'distance control should have 8 integer steps, got ' + JSON.stringify(results.kmControl));
+  expect(results.kmControl.value === '7' && results.kmControl.label === 'Alle avstander'
+    && results.kmControl.valueText === 'Alle avstander',
+    'distance control should start on «Alle avstander», got ' + JSON.stringify(results.kmControl));
+  expect(results.kmControl.ariaLabel === 'Maks avstand',
+    'distance control should be labelled «Maks avstand», got "' + results.kmControl.ariaLabel + '"');
+
+  // Los ocho pasos existen y la etiqueta los nombra sin «0 km».
+  results.distanceLabels = [];
+  for (let index = 0; index < DISTANCE_STEPS.length; index++) {
+    await setDistanceStep(index);
+    results.distanceLabels.push(await browser.evaluate(`(() => ({
+      label: (document.getElementById('km-label')?.textContent || '').trim(),
+      valueText: document.getElementById('km-slider')?.getAttribute('aria-valuetext') || ''
+    }))()`));
+  }
+  expect(results.distanceLabels.map(step => step.label).join('|') === expectedLabels.join('|'),
+    'the 8 steps should read ' + expectedLabels.join(' / ') + ', got ' + results.distanceLabels.map(step => step.label).join(' / '));
+  expect(results.distanceLabels.every((step, index) => step.valueText === expectedLabels[index]),
+    'aria-valuetext should follow the chosen step, got ' + JSON.stringify(results.distanceLabels.map(step => step.valueText)));
+
+  // 1 km: la lista de turer se queda vacía y el mapa sólo dibuja las piezas cercanas.
+  await setDistanceStep(0);
+  results.kmOne = await browser.evaluate(`(() => ({
+    label: (document.getElementById('km-label')?.textContent || '').trim(),
+    button: (document.getElementById('filter-count-btn')?.textContent || '').trim()
+  }))()`);
+  expect(results.kmOne.label === 'Inntil 1 km', '1 km step should read «Inntil 1 km», got "' + results.kmOne.label + '"');
+  expect(/^Vis 0 turer/.test(results.kmOne.button), '1 km should leave no trail to show, got "' + results.kmOne.button + '"');
+
+  await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
+  const emptyList = await browser.waitFor(`(document.getElementById('trail-count')?.textContent || '').includes('(0)')`, 6000);
+  results.kmOneList = await browser.evaluate(`(() => ({
+    count: (document.getElementById('trail-count')?.textContent || '').trim(),
+    cards: document.querySelectorAll('#trail-grid [data-trail]:not([hidden])').length,
+    empty: !document.getElementById('trail-empty')?.hidden
+  }))()`);
+  expect(emptyList && results.kmOneList.cards === 0 && results.kmOneList.empty,
+    '1 km should hide every trail and show the empty state, got ' + JSON.stringify(results.kmOneList));
+
+  expect(await openMapScreen(), 'the map should mount with the 1 km step');
+  const oneKmDrawn = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${oneKmHeads}`, 12000);
+  results.kmOneMap = await browser.evaluate(`(() => ({
+    glyphs: document.querySelectorAll('.search-zone-glyph').length,
+    hidden: document.querySelectorAll('.search-zone-glyph.is-hidden-head').length
+  }))()`);
+  expect(oneKmDrawn && results.kmOneMap.glyphs === oneKmHeads,
+    '1 km should draw the ' + oneKmHeads + ' heads around Flekkefjord, got ' + results.kmOneMap.glyphs);
+  expect(results.kmOneMap.hidden === oneKmHidden,
+    'Hidden heads should obey the distance limit too (' + oneKmHidden + '), got ' + results.kmOneMap.hidden);
+
+  // 2 km: vuelven tres turer y más piezas.
+  await browser.evaluate(`document.querySelector('[data-jump="filtre"]').click(), true`);
+  await browser.waitFor(`!!document.getElementById('km-slider')`, 6000);
+  await setDistanceStep(1);
+  results.kmTwo = await browser.evaluate(`(() => ({
+    label: (document.getElementById('km-label')?.textContent || '').trim(),
+    button: (document.getElementById('filter-count-btn')?.textContent || '').trim()
+  }))()`);
+  expect(results.kmTwo.label === 'Inntil 2 km', '2 km step should read «Inntil 2 km», got "' + results.kmTwo.label + '"');
+  expect(/^Vis 3 turer/.test(results.kmTwo.button), '2 km should leave 3 trails, got "' + results.kmTwo.button + '"');
+  expect(await openMapScreen(), 'the map should mount with the 2 km step');
+  const twoKmDrawn = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${twoKmHeads}`, 12000);
+  results.kmTwoMap = await browser.evaluate(`document.querySelectorAll('.search-zone-glyph').length`);
+  expect(twoKmDrawn && results.kmTwoMap === twoKmHeads,
+    '2 km should draw ' + twoKmHeads + ' heads, got ' + results.kmTwoMap);
+
+  // «Alle avstander» restaura la lista completa y todos los puntos.
+  await browser.evaluate(`document.querySelector('[data-jump="filtre"]').click(), true`);
+  await browser.waitFor(`!!document.getElementById('km-slider')`, 6000);
+  await setDistanceStep(DISTANCE_STEPS.length - 1);
+  results.kmAll = await browser.evaluate(`(() => ({
+    label: (document.getElementById('km-label')?.textContent || '').trim(),
+    button: (document.getElementById('filter-count-btn')?.textContent || '').trim()
+  }))()`);
+  expect(results.kmAll.label === 'Alle avstander' && /^Vis 4 turer/.test(results.kmAll.button),
+    '«Alle» should restore the 4 trails, got ' + JSON.stringify(results.kmAll));
+  expect(await openMapScreen(), 'the map should mount with «Alle»');
+  const allDrawn = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 12000);
+  results.kmAllMap = await browser.evaluate(`document.querySelectorAll('.search-zone-glyph').length`);
+  expect(allDrawn && results.kmAllMap === allHeads,
+    '«Alle» should restore the ' + allHeads + ' heads, got ' + results.kmAllMap);
+
+  // 12b. Compatibilidad: un guardado de v13 con maxKm 5 se sigue leyendo y cae
+  // en el paso «Inntil 5 km» (índice 2 del control).
+  await browser.evaluate(`(() => {
+    const raw = JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}');
+    raw.maxKm = 5;
+    localStorage.setItem('jernhoder_app_v3', JSON.stringify(raw));
+    return true;
+  })()`);
+  await browser.goto(`${base}${appPath}`);
+  await browser.waitFor(`!!document.querySelector('[data-jump="underveis"]')`, 15000);
+  await browser.evaluate(`document.querySelector('[data-jump="filtre"]').click(), true`);
+  await browser.waitFor(`!!document.getElementById('km-slider')`, 6000);
+  results.kmLegacy = await browser.evaluate(`(() => ({
+    value: document.getElementById('km-slider')?.value || '',
+    label: (document.getElementById('km-label')?.textContent || '').trim()
+  }))()`);
+  expect(results.kmLegacy.value === '2' && results.kmLegacy.label === 'Inntil 5 km',
+    'a v13 payload with maxKm 5 should load as the «Inntil 5 km» step, got ' + JSON.stringify(results.kmLegacy));
+  expect(await openMapScreen(), 'the map should mount with the restored legacy step');
+  const legacyDrawn = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${fiveKmHeads}`, 12000);
+  results.kmLegacyMap = await browser.evaluate(`document.querySelectorAll('.search-zone-glyph').length`);
+  expect(legacyDrawn && results.kmLegacyMap === fiveKmHeads,
+    'maxKm 5 should filter the map to ' + fiveKmHeads + ' heads, got ' + results.kmLegacyMap);
+
+  // 13. Planner map draws them and mirrors the found colour from localStorage.
   // Vuelve al viewport de escritorio del harness para el planificador y el estudio.
   await browser.send('Emulation.clearDeviceMetricsOverride');
   await browser.goto(`${base}/web.html`);
@@ -790,7 +1148,7 @@ try {
   expect(/103\s*\/\s*107/.test(results.webLabel), 'web map should show 103 / 107, got ' + results.webLabel);
   expect(results.webFound >= 1, 'web map should paint the found head green, got ' + results.webFound);
 
-  // 13. Studio map still draws them in demo mode.
+  // 14. Studio map still draws them in demo mode.
   await browser.goto(`${base}/admin.html`);
   await browser.evaluate(`document.getElementById('demo-btn')?.click(), true`);
   const adminReady = await browser.waitFor(`document.querySelectorAll('#map .leaflet-interactive').length >= 103`, 12000);

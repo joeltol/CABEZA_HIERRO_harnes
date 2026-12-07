@@ -831,6 +831,14 @@
       border-bottom: 1px solid var(--line-soft);
     }
     .catalog-row:last-child { border-bottom: 0; }
+    /* Las filas de Samling llevan la pieza al mapa: son un control, no un adorno. */
+    .catalog-row[role="button"] { cursor: pointer; }
+    .catalog-row[role="button"]:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -1px;
+      border-radius: 10px;
+    }
+    .catalog-row[role="button"]:active { background: rgba(36, 61, 49, 0.06); }
     /* Fila resaltada al llegar desde «Vis i samling» en el mapa. */
     .catalog-row.is-highlight {
       background: color-mix(in srgb, var(--accent) 12%, transparent);
@@ -1101,6 +1109,36 @@
       transition: transform var(--t-tap) var(--ease-spring);
     }
     .ios-range::-webkit-slider-thumb:active { transform: scale(1.18); }
+
+    /* Acciones secundarias de la ficha del mapa: texto, nunca botón principal. */
+    .popup-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .popup-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--forest);
+      text-decoration: none;
+      opacity: 0.85;
+      cursor: pointer;
+    }
+    .popup-link:hover,
+    .popup-link:focus-visible {
+      opacity: 1;
+      text-decoration: underline;
+    }
+    .popup-sep { color: var(--muted); }
 
     /* Metrics & Segmented Control */
     .metrics-row {
