@@ -1451,6 +1451,12 @@
     let mapGpsMarker = null;
     let mapGpsHalo = null;
     let mapGpsLastFix = null;
+    // Arranque del mapa: el centro en el usuario puede llegar después del primer
+    // pintado, así que sólo se aplica si el usuario no ha movido el mapa aún.
+    let mapUserMoved = false;
+    let mapPendingUserCenter = false;
+    // Un arranque silencioso (permiso ya concedido) no debe saltar a zoom 16.
+    let mapSilentStart = false;
     let mapGpsNearest = null;
     let mapGpsNearArmed = true;
     let mapGpsUnlockArmed = true;
@@ -1647,8 +1653,13 @@
       const lat = position.coords.latitude;
       const lng = position.coords.longitude;
       const accuracy = Math.round(position.coords.accuracy || 0);
-      renderMapGpsFix(lat, lng, accuracy, !mapGpsFirstFix);
+      // Un arranque silencioso no roba el encuadre 13,5 ni salta a zoom 16: si
+      // el usuario pidió la posición, el primer fix sí recentra (comportamiento
+      // de «Min posisjon»).
+      renderMapGpsFix(lat, lng, accuracy, !mapGpsFirstFix && !mapSilentStart);
+      centerMapOnUserFix(lat, lng);
       mapGpsFirstFix = true;
+      mapSilentStart = false;
       // Prioridad: una cabeza NUEVA dentro del radio; si no hay, una ya encontrada.
       const near = nearestHeadsByState(lat, lng);
       const inside = (entry) => entry !== null && entry.meters <= MAP_GPS_ALERT.near;
@@ -1681,6 +1692,7 @@
       }
       mapGpsActive = false;
       mapGpsFirstFix = false;
+      mapSilentStart = false;
       mapGpsNearArmed = true;
       mapGpsUnlockArmed = true;
       mapFoundArmed = true;
@@ -1716,6 +1728,7 @@
       }
       mapGpsActive = true;
       mapGpsFirstFix = false;
+      mapSilentStart = options.silent === true;
       mapGpsNearArmed = true;
       mapGpsUnlockArmed = true;
       mapFoundArmed = true;
@@ -1732,6 +1745,8 @@
     // «Min posisjon» betyr alltid «ta meg dit jeg er» (som UT.no / Google Maps):
     // sentrerer kartet på siste kjente posisjon og slår ALDRI av GPS-en.
     function centerMapOnUser() {
+      // Pulsar «Min posisjon» manda sobre el re-centrado diferido del arranque.
+      mapPendingUserCenter = false;
       const last = mapGpsLastFix;
       if (last) {
         renderMapGpsFix(last.lat, last.lng, last.accuracy, true);
@@ -2691,6 +2706,18 @@
       return PREVIEW_MODE === true;
     }
 
+    // Sello «Mangler foto»: oculto por defecto. La app enseña el placeholder
+    // visual; el texto es material de campo y sólo se enciende con ?field=1
+    // (FIELD_MODE = true lo dejaría fijo antes de entregar al cliente).
+    const FIELD_MODE = false;
+    const FIELD_QUERY = /[?&]field=(0|1)(?:&|$)/;
+
+    function fieldModeEnabled() {
+      const match = FIELD_QUERY.exec(window.location.search);
+      if (match) return match[1] === '1';
+      return FIELD_MODE === true;
+    }
+
     // Modelo único de pieza: la colección se normaliza y la foto es opcional.
     function normalizeHead(raw) {
       const head = raw && typeof raw === 'object' ? raw : {};
@@ -2712,19 +2739,20 @@
       return head && head.collection === 'hidden_head' ? 'hidden_head' : 'jernhode';
     }
 
-    // Foto de la pieza cuando existe; si no, foto del proyecto con la marca
-    // «Mangler foto». No se inventan fotos ni URLs: el estado es honesto.
-    const PROJECT_PHOTO = './assets/15.webp';
+    // Foto de la pieza cuando existe; si no, placeholder del proyecto (WebP
+    // ligero) atenuado por CSS. No se inventan fotos ni URLs: el estado es
+    // honesto y el sello textual «Mangler foto» queda para el modo campo.
+    const ASSET_BASE = /\/src\/[^/]*\.html$/i.test(window.location.pathname) ? '../' : './';
+    const PLACEHOLDER_PHOTO = ASSET_BASE + 'assets/placeholder-heads.webp';
 
     function headPhotoHtml(head, height) {
       const image = head && typeof head.image === 'string' && head.image ? head.image : null;
-      const src = image || PROJECT_PHOTO;
-      const alt = image
-        ? `${head.name} i Flekkefjord`
-        : 'Prosjektfoto fra Flekkefjord';
-      return `<div class="head-photo" style="height:${height}px">
-        <img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" loading="lazy" onerror="this.onerror=null;this.style.opacity='0'">
-        ${image ? '' : '<span class="photo-missing">Mangler foto</span>'}
+      const src = image || PLACEHOLDER_PHOTO;
+      const className = image ? 'head-photo' : 'head-photo is-placeholder';
+      const alt = image ? escapeHtml(head.name + ' i Flekkefjord') : '';
+      return `<div class="${className}" style="height:${height}px">
+        <img src="${escapeHtml(src)}" alt="${alt}" loading="lazy" onerror="this.onerror=null;this.style.opacity='0'">
+        ${!image && fieldModeEnabled() ? '<span class="photo-missing">Mangler foto</span>' : ''}
       </div>`;
     }
 
@@ -3440,23 +3468,75 @@
       }, 2600);
     }
 
-    // Vista inicial de campo: Flekkefjord, Hidra, Andabeløy y Brufjell en el
-    // mismo encuadre. Las anclas son fijas para no encuadrar outliers de las
-    // zonas (Sira/Gyland) que alejarían el mapa del fiordo. Sigue por debajo
-    // del LOD 15: se dibujan glifos, no manchas gigantes.
-    const FIELD_VIEW_ANCHORS = [
-      [58.2975, 6.6625], // Flekkefjord
-      [58.2166, 6.5360], // Hidra · Kirkehamn
-      [58.2331, 6.6680], // Andabeløy · fergeleiet
-      [58.2723, 6.3913]  // Brufjell
-    ];
+    // Encuadre inicial: el usuario, no el municipio. Zoom 13,5 sobre el último
+    // fix si la sesión GPS ya está activa; si no, sobre la posición actual sólo
+    // cuando el permiso ya está concedido (arrancar nunca abre el prompt); y si
+    // no hay ninguna de las dos, el centro de Flekkefjord. El antiguo fitBounds
+    // al conjunto de anclas (Hidra/Andabeløy/Brufjell) deja de ser el contrato.
+    const MAP_INITIAL_ZOOM = 13.5; // zoomSnap 0.25: el 13,5 es exacto
+    const MAP_FALLBACK_CENTER = [58.297, 6.660];
+    const MAP_GRANTED_TIMEOUT = 4000;
 
-    function fitInitialFieldView() {
-      if (!leafletMap || !window.L) return;
-      leafletMap.fitBounds(L.latLngBounds(FIELD_VIEW_ANCHORS), {
-        padding: [36, 36],
-        animate: false
+    // Posición sólo con permiso ya concedido: consultar el permiso no abre el
+    // prompt. La carrera con el reloj evita que el primer pintado espere.
+    function requestGrantedPosition() {
+      let granted;
+      try {
+        granted = !navigator.permissions || typeof navigator.permissions.query !== 'function'
+          ? Promise.resolve(false)
+          : navigator.permissions.query({ name: 'geolocation' })
+            .then(status => Boolean(status && status.state === 'granted'))
+            .catch(() => false);
+      } catch {
+        granted = Promise.resolve(false);
+      }
+      const position = granted.then(ok => {
+        if (!ok) return null;
+        return new Promise(resolve => {
+          try {
+            navigator.geolocation.getCurrentPosition(
+              fix => resolve(fix),
+              () => resolve(null),
+              { enableHighAccuracy: false, timeout: MAP_GRANTED_TIMEOUT, maximumAge: 60000 }
+            );
+          } catch {
+            resolve(null);
+          }
+        });
       });
+      const timeout = new Promise(resolve => setTimeout(() => resolve(null), MAP_GRANTED_TIMEOUT));
+      return Promise.race([position, timeout]);
+    }
+
+    function centerInitialMapView() {
+      if (!leafletMap || !window.L) return;
+      const last = mapGpsLastFix;
+      const atUser = Boolean(state.gpsActive && last);
+      leafletMap.setView(
+        atUser ? [last.lat, last.lng] : MAP_FALLBACK_CENTER,
+        MAP_INITIAL_ZOOM,
+        { animate: false }
+      );
+      if (atUser) return;
+      // El centro puede llegar después del primer pintado: se re-centra con
+      // animación sólo si el usuario no ha movido el mapa mientras tanto.
+      mapPendingUserCenter = true;
+      requestGrantedPosition().then(fix => {
+        if (!fix) {
+          mapPendingUserCenter = false;
+          return;
+        }
+        centerMapOnUserFix(fix.coords.latitude, fix.coords.longitude);
+      });
+    }
+
+    // Posición del usuario con el arranque todavía pendiente: se aplica una vez,
+    // conserva el zoom 13,5 y nunca pisa un mapa que el usuario ya ha movido.
+    function centerMapOnUserFix(lat, lng) {
+      if (!mapPendingUserCenter) return;
+      mapPendingUserCenter = false;
+      if (!leafletMap || mapUserMoved) return;
+      leafletMap.setView([lat, lng], MAP_INITIAL_ZOOM, { animate: true });
     }
 
     function mountLeaflet() {
@@ -3467,7 +3547,9 @@
         leafletMap = null;
         headLayer = null;
       }
-      leafletMap = L.map(box, { zoomControl: false, attributionControl: false, zoomSnap: 0.25 }).setView([58.2975, 6.6625], 14);
+      leafletMap = L.map(box, { zoomControl: false, attributionControl: false, zoomSnap: 0.25 }).setView(MAP_FALLBACK_CENTER, MAP_INITIAL_ZOOM);
+      mapUserMoved = false;
+      mapPendingUserCenter = false;
       mapGpsMarker = null;
       mapGpsHalo = null;
       const gpsPill = document.getElementById('map-gps-status');
@@ -3482,7 +3564,10 @@
         if (state.screen === 'kart') drawVerifiedHeads(false);
       });
       drawVerifiedHeads(false);
-      fitInitialFieldView();
+      centerInitialMapView();
+      // Sólo el movimiento del usuario cancela el re-centrado diferido; los
+      // setView del propio arranque ocurren antes de este punto.
+      leafletMap.on('dragstart zoomstart', () => { mapUserMoved = true; });
       syncVerifiedCount();
       // GPS-økten er global: kommer man til kartet med GPS på fra Underveis,
       // startes kartets sporing med en gang, uten ny tillatelsesprompt.
@@ -3781,7 +3866,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v12';
+    const APP_VERSION_FALLBACK = 'jernhoder-v13';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {

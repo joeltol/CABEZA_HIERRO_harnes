@@ -862,9 +862,7 @@
       text-align: center;
     }
 
-    /* «Mangler foto»: marca de agua editorial sobre el foto de proyecto.
-       No es un aviso de error: es el estado honesto del archivo hasta que
-       llegue la foto de campo. */
+    /* Foto de la pieza o, si no hay, placeholder del archivo (ver abajo). */
     .head-photo {
       position: relative;
       overflow: hidden;
@@ -877,6 +875,27 @@
       object-fit: cover;
       display: block;
     }
+    /* Placeholder de pieza sin foto: imagen del archivo sobre papel cálido,
+       atenuada y con un velo plano para que se lea como ausencia de foto y no
+       compita con las fotos reales de las esculturas. */
+    .head-photo.is-placeholder {
+      background: var(--paper);
+    }
+    .head-photo.is-placeholder img {
+      filter: saturate(0.42) contrast(0.9) brightness(1.04);
+      opacity: 0.88;
+    }
+    .head-photo.is-placeholder::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: rgba(245, 243, 237, 0.24);
+    }
+
+    /* «Mangler foto»: marca de agua editorial, sólo en modo campo (?field=1).
+       No es un aviso de error: es el estado honesto del archivo hasta que
+       llegue la foto de campo. */
     .photo-missing {
       position: absolute;
       left: 6px;

@@ -24,35 +24,45 @@ const allHeads = totalHeads + previewCount;
 // orgánicas con el glifo encima.
 const BLOB_MIN_ZOOM = 15;
 const BLOB_FILL = { min: 0.16, max: 0.2 };
-// Cuatro anclas de la vista inicial de campo. El mapa debe encuadrarlas todas
-// sin que la hoja inferior tape el canvas.
-const FIELD_ANCHORS = [
-  { label: 'Flekkefjord', lat: 58.2975, lng: 6.6625 },
-  { label: 'Hidra', lat: 58.2166, lng: 6.536 },
-  { label: 'Andabeløy', lat: 58.2331, lng: 6.668 },
-  { label: 'Brufjell', lat: 58.2723, lng: 6.3913 }
-];
+// Encuadre inicial v13: zoom 13-14 sobre el usuario o, sin permiso concedido,
+// sobre el centro de Flekkefjord. El encuadre municipal ya no es el contrato.
+const INITIAL_ZOOM = { min: 13, max: 14 };
+const FALLBACK_CENTER = { lat: 58.297, lng: 6.66 };
+const INITIAL_TOLERANCE = 0.02;
 // Fix de GPS determinista para la fila «Nærmeste» de la hoja. El permiso se
 // queda en «prompt» para que el auto-arranque del mapa no encienda el GPS solo.
 const GPS_FIX = { lat: 58.3039, lng: 6.6653, accuracy: 5 };
+// Posición del usuario para el escenario con permiso concedido (CDP override).
+const GRANTED_FIX = { lat: 58.4123, lng: 6.8123, accuracy: 6 };
 const GPS_STUB = `
-window.__fix = { latitude: ${GPS_FIX.lat}, longitude: ${GPS_FIX.lng}, accuracy: ${GPS_FIX.accuracy} };
-Object.defineProperty(navigator, 'geolocation', {
-  configurable: true,
-  value: {
-    watchPosition: function (ok) {
-      window.__gpsWatchCalls = (window.__gpsWatchCalls || 0) + 1;
-      setTimeout(function () { ok({ coords: window.__fix, timestamp: Date.now() }); }, 60);
-      return 42;
-    },
-    clearWatch: function () {},
-    getCurrentPosition: function (ok) { ok({ coords: window.__fix }); }
-  }
-});
-Object.defineProperty(navigator, 'permissions', {
-  configurable: true,
-  value: { query: function () { return Promise.resolve({ state: 'prompt' }); } }
-});
+(function () {
+  window.__fix = { latitude: ${GPS_FIX.lat}, longitude: ${GPS_FIX.lng}, accuracy: ${GPS_FIX.accuracy} };
+  window.__permState = 'prompt';
+  window.__geoReal = false;
+  var realGeo = navigator.geolocation;
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: {
+      watchPosition: function (ok, error, options) {
+        if (window.__geoReal) return realGeo.watchPosition(ok, error, options);
+        window.__gpsWatchCalls = (window.__gpsWatchCalls || 0) + 1;
+        setTimeout(function () { ok({ coords: window.__fix, timestamp: Date.now() }); }, 60);
+        return 42;
+      },
+      clearWatch: function (handle) {
+        if (window.__geoReal) { try { realGeo.clearWatch(handle); } catch (e) {} }
+      },
+      getCurrentPosition: function (ok, error, options) {
+        if (window.__geoReal) return realGeo.getCurrentPosition(ok, error, options);
+        ok({ coords: window.__fix });
+      }
+    }
+  });
+  Object.defineProperty(navigator, 'permissions', {
+    configurable: true,
+    value: { query: function () { return Promise.resolve({ state: window.__permState }); } }
+  });
+})();
 `;
 
 const MIME = {
@@ -271,19 +281,13 @@ try {
   results.initialView = await browser.evaluate(`(() => {
     const map = window.__testMap;
     const size = map.getSize();
+    const center = map.getCenter();
     const mapRect = document.getElementById('app-leaflet-map').getBoundingClientRect();
     const sheetRect = document.getElementById('draggable-sheet').getBoundingClientRect();
     return {
       zoom: map.getZoom(),
-      anchors: ${JSON.stringify(FIELD_ANCHORS)}.map(anchor => {
-        const point = map.latLngToContainerPoint([anchor.lat, anchor.lng]);
-        return {
-          label: anchor.label,
-          within: point.x >= 0 && point.y >= 0 && point.x <= size.x && point.y <= size.y,
-          x: Math.round(point.x),
-          y: Math.round(point.y)
-        };
-      }),
+      lat: Math.round(center.lat * 10000) / 10000,
+      lng: Math.round(center.lng * 10000) / 10000,
       mapHeight: Math.round(mapRect.height),
       mapBottom: Math.round(mapRect.bottom),
       sheetTop: Math.round(sheetRect.top),
@@ -305,9 +309,14 @@ try {
     'glyph diameter should be 15-18 CSS px, got ' + JSON.stringify(results.glyphDiameter));
   // Capa base por defecto: la más neutra (topograatone -> Gråtone).
   expect(results.layerLabel === 'Gråtone', 'default base layer should be topograatone, got label ' + results.layerLabel);
-  expect(results.initialView.zoom < BLOB_MIN_ZOOM, 'initial field view should stay below the LOD cut, got zoom ' + results.initialView.zoom);
-  expect(results.initialView.anchors.every(anchor => anchor.within),
-    'initial view should show Flekkefjord, Hidra, Andabeløy and Brufjell, got ' + JSON.stringify(results.initialView.anchors));
+  // v13: el arranque no encuadra el municipio. Sin permiso concedido se centra
+  // en Flekkefjord a zoom 13-14 (sigue por debajo del LOD: sólo glifos).
+  expect(results.initialView.zoom >= INITIAL_ZOOM.min && results.initialView.zoom <= INITIAL_ZOOM.max,
+    'initial view should be zoom ' + INITIAL_ZOOM.min + '-' + INITIAL_ZOOM.max + ', got ' + results.initialView.zoom);
+  expect(Math.abs(results.initialView.lat - FALLBACK_CENTER.lat) <= INITIAL_TOLERANCE
+    && Math.abs(results.initialView.lng - FALLBACK_CENTER.lng) <= INITIAL_TOLERANCE,
+    'without geolocation permission the map should center on Flekkefjord ' + JSON.stringify(FALLBACK_CENTER)
+    + ', got ' + results.initialView.lat + ',' + results.initialView.lng);
   // La hoja sólo solapa 22 px del canvas (margen negativo); nunca lo tapa.
   expect(results.initialView.mapBottom - results.initialView.sheetTop <= 24,
     'bottom sheet should not cover the map canvas, got ' + (results.initialView.mapBottom - results.initialView.sheetTop) + 'px overlap');
@@ -388,11 +397,18 @@ try {
     marker.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
   })()`);
   await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-open-head]')`, 5000);
+  await browser.waitFor(`(() => {
+    const img = document.querySelector('.leaflet-popup-content .head-photo img');
+    return Boolean(img && img.naturalWidth > 0);
+  })()`, 5000);
   results.popup = await browser.evaluate(`JSON.stringify({
     name: document.querySelector('.leaflet-popup-content b')?.textContent || '',
     hasRadar: !!document.querySelector('[data-open-head]'),
     hasDirections: !!document.querySelector('.leaflet-popup-content a[href*="maps"]'),
     missingPhoto: (document.querySelector('.leaflet-popup-content .photo-missing')?.textContent || '').trim(),
+    placeholder: !!document.querySelector('.leaflet-popup-content .head-photo.is-placeholder'),
+    photoSrc: document.querySelector('.leaflet-popup-content .head-photo img')?.getAttribute('src') || '',
+    photoNaturalWidth: document.querySelector('.leaflet-popup-content .head-photo img')?.naturalWidth || 0,
     photoHeight: document.querySelector('.leaflet-popup-content .head-photo')?.getBoundingClientRect().height || 0,
     coordinates: (document.querySelector('.leaflet-popup-content .tabular')?.textContent || '').trim()
   })`).then(JSON.parse);
@@ -400,8 +416,14 @@ try {
   // «Kjør dit» sólo aparece con GPS activo y a más de 1.500 m; sin sesión no se ofrece.
   expect(!results.popup.hasDirections, 'popup should hide directions without an active GPS session');
   expect(results.popup.name.length > 1, 'popup should name the head');
-  // Sin foto real: foto de proyecto + marca legible «Mangler foto».
-  expect(results.popup.missingPhoto === 'Mangler foto', 'popup should overlay Mangler foto, got "' + results.popup.missingPhoto + '"');
+  // v13: sin foto real la ficha muestra el placeholder del archivo, sin sello
+  // textual: «Mangler foto» queda reservado al modo campo (?field=1).
+  expect(results.popup.missingPhoto === '',
+    'popup should not overlay «Mangler foto» by default, got "' + results.popup.missingPhoto + '"');
+  expect(results.popup.placeholder && /placeholder-heads\.webp$/.test(results.popup.photoSrc),
+    'popup should use the placeholder heads image, got "' + results.popup.photoSrc + '"');
+  expect(results.popup.photoNaturalWidth > 0,
+    'popup placeholder image should load, got naturalWidth ' + results.popup.photoNaturalWidth);
   expect(results.popup.photoHeight >= 80, 'popup should show the photo block, got ' + results.popup.photoHeight + 'px');
   expect(/\d+\.\d{4}° N, \d+\.\d{4}° Ø/.test(results.popup.coordinates), 'popup should show name coordinates, got "' + results.popup.coordinates + '"');
 
@@ -448,13 +470,55 @@ try {
   results.foundPopup = await browser.evaluate(`(document.querySelector('.leaflet-popup-content')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
   expect(/Funnet/.test(results.foundPopup), 'found glyph popup should say Funnet, got ' + results.foundPopup);
 
-  // 6. Collection list: found head with check + «Mangler foto» in the list.
+  // 6. Collection list: found head with check + placeholder image, no seal.
   await browser.evaluate(`document.querySelector('[data-jump="samling"]').click(), true`);
   const nameShown = await browser.waitFor(`document.body.textContent.includes(${JSON.stringify(results.popup.name)})`, 5000);
+  await browser.waitFor(`(() => {
+    const img = document.querySelector('.catalog-row .head-photo img');
+    return Boolean(img && img.naturalWidth > 0);
+  })()`, 5000);
   results.collection = nameShown && await browser.evaluate(`document.body.textContent.includes(${JSON.stringify(String.fromCharCode(10003))})`);
-  results.listMissingPhoto = await browser.evaluate(`(document.querySelector('.catalog-row .photo-missing')?.textContent || '').trim()`);
+  results.listPhoto = await browser.evaluate(`(() => {
+    const img = document.querySelector('.catalog-row .head-photo img');
+    return {
+      missingPhoto: (document.querySelector('.catalog-row .photo-missing')?.textContent || '').trim(),
+      placeholder: !!document.querySelector('.catalog-row .head-photo.is-placeholder'),
+      src: img?.getAttribute('src') || '',
+      naturalWidth: img?.naturalWidth || 0
+    };
+  })()`);
   expect(results.collection, 'collection should list the found head with a check');
-  expect(results.listMissingPhoto === 'Mangler foto', 'collection list should mark Mangler foto, got "' + results.listMissingPhoto + '"');
+  expect(results.listPhoto.missingPhoto === '',
+    'collection list should not mark «Mangler foto» by default, got "' + results.listPhoto.missingPhoto + '"');
+  expect(results.listPhoto.placeholder && /placeholder-heads\.webp$/.test(results.listPhoto.src),
+    'collection thumb should use the placeholder heads image, got "' + results.listPhoto.src + '"');
+  expect(results.listPhoto.naturalWidth > 0,
+    'collection placeholder should load, got naturalWidth ' + results.listPhoto.naturalWidth);
+
+  // 6b. ?field=1: el sello «Mangler foto» vuelve, en la lista y en la ficha.
+  await browser.goto(`${base}${appPath}?field=1`);
+  await browser.evaluate(`document.querySelector('[data-jump="samling"]').click(), true`);
+  const fieldListReady = await browser.waitFor(`!!document.querySelector('.catalog-row .photo-missing')`, 6000);
+  results.fieldList = await browser.evaluate(`(() => ({
+    seal: (document.querySelector('.catalog-row .photo-missing')?.textContent || '').trim(),
+    placeholder: !!document.querySelector('.catalog-row .head-photo.is-placeholder')
+  }))()`);
+  expect(fieldListReady && results.fieldList.seal === 'Mangler foto',
+    '?field=1 should bring the «Mangler foto» seal back to the list, got ' + JSON.stringify(results.fieldList));
+  expect(results.fieldList.placeholder, '?field=1 should keep the placeholder image under the seal');
+  expect(await openMapScreen(), '?field=1 map screen should mount Leaflet');
+  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length >= ${totalHeads}`, 12000);
+  await browser.evaluate(`(() => {
+    const marker = document.querySelector('.leaflet-interactive.search-zone-glyph');
+    marker.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
+  })()`);
+  const fieldPopupReady = await browser.waitFor(`!!document.querySelector('.leaflet-popup-content .photo-missing')`, 5000);
+  results.fieldPopup = await browser.evaluate(`({
+    seal: (document.querySelector('.leaflet-popup-content .photo-missing')?.textContent || '').trim(),
+    placeholder: !!document.querySelector('.leaflet-popup-content .head-photo.is-placeholder')
+  })`);
+  expect(fieldPopupReady && results.fieldPopup.seal === 'Mangler foto',
+    '?field=1 should bring the «Mangler foto» seal back to the ficha, got ' + JSON.stringify(results.fieldPopup));
 
   // 7. ?preview=1 forces the Hidden heads dataset without touching the counters.
   await browser.goto(`${base}${appPath}?preview=1`);
@@ -628,6 +692,40 @@ try {
   results.nearestOpenedName = await browser.evaluate(`(document.getElementById('proximity-status')?.closest('.bottom-sheet')?.textContent || '')`);
   expect(/07/.test(results.nearestOpened), 'tapping the nearest head should open 07 Underveis, got ' + results.nearestOpened);
   expect(results.nearestOpenedName.includes('Ungdomsskolen'), 'the opened ficha should name the nearest head, got ' + results.nearestOpenedName);
+
+  // 10b. Con la geolocalización concedida el arranque se centra en el usuario a
+  // zoom 13-14, sin encuadre municipal y sin saltar al zoom 16 del primer fix.
+  await browser.send('Browser.grantPermissions', { origin: base, permissions: ['geolocation'] });
+  await browser.send('Emulation.setGeolocationOverride', {
+    latitude: GRANTED_FIX.lat, longitude: GRANTED_FIX.lng, accuracy: GRANTED_FIX.accuracy
+  });
+  await browser.goto(`${base}${appPath}`);
+  await browser.evaluate(`window.__permState = 'granted'; window.__geoReal = true; true`);
+  expect(await patchLeaflet(), 'granted page should expose Leaflet before mounting the map');
+  expect(await openMapScreen(), 'granted map screen should mount Leaflet');
+  const grantedCentered = await browser.waitFor(`(() => {
+    const map = window.__testMap;
+    if (!map) return false;
+    const center = map.getCenter();
+    return Math.abs(center.lat - ${GRANTED_FIX.lat}) <= ${INITIAL_TOLERANCE}
+      && Math.abs(center.lng - ${GRANTED_FIX.lng}) <= ${INITIAL_TOLERANCE};
+  })()`, 12000);
+  results.grantedView = await browser.evaluate(`(() => {
+    const map = window.__testMap;
+    const center = map.getCenter();
+    return {
+      zoom: map.getZoom(),
+      lat: Math.round(center.lat * 10000) / 10000,
+      lng: Math.round(center.lng * 10000) / 10000,
+      pill: (document.getElementById('map-gps-status')?.textContent || '').trim()
+    };
+  })()`);
+  expect(grantedCentered, 'with geolocation granted the map should center on the user '
+    + JSON.stringify({ lat: GRANTED_FIX.lat, lng: GRANTED_FIX.lng }) + ', got ' + JSON.stringify(results.grantedView));
+  expect(results.grantedView.zoom >= INITIAL_ZOOM.min && results.grantedView.zoom <= INITIAL_ZOOM.max,
+    'granted start should keep zoom 13-14 (a silent GPS start must not jump to 16), got ' + results.grantedView.zoom);
+  await browser.send('Browser.resetPermissions');
+  await browser.send('Emulation.clearGeolocationOverride');
 
   // 11. Swipe del aviso «Nytt jernhode»: corto devuelve, largo cierra y marca visto.
   const knownIds = data.points.slice(1).map(point => String(point.id));
