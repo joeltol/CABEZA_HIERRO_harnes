@@ -1,0 +1,71 @@
+{
+  "collection": "hidden_head",
+  "preview": true,
+  "note": "Forhåndsvisning av Hidden heads i Flekkefjord. Posisjonene er omtrentlige byrom/strekk og ikke feltverifiserte; brukes bare når PREVIEW_MODE eller ?preview=1 er på. Slett denne fila og flagget for å fjerne previewet.",
+  "totalTarget": 7,
+  "points": [
+    {
+      "id": "hh-tollbukaia",
+      "name": "Tollbukaia",
+      "zone": "Sentrum",
+      "latitude": 58.2968,
+      "longitude": 6.6606,
+      "collection": "hidden_head",
+      "isPreview": true
+    },
+    {
+      "id": "hh-hollenderbyen",
+      "name": "Hollenderbyen",
+      "zone": "Sentrum",
+      "latitude": 58.2974,
+      "longitude": 6.6619,
+      "collection": "hidden_head",
+      "isPreview": true
+    },
+    {
+      "id": "hh-elvegaten",
+      "name": "Elvegaten",
+      "zone": "Sentrum",
+      "latitude": 58.2979,
+      "longitude": 6.6604,
+      "collection": "hidden_head",
+      "isPreview": true
+    },
+    {
+      "id": "hh-sundegaten",
+      "name": "Sundegaten",
+      "zone": "Sentrum",
+      "latitude": 58.2962,
+      "longitude": 6.6588,
+      "collection": "hidden_head",
+      "isPreview": true
+    },
+    {
+      "id": "hh-flekkefjord-kirke",
+      "name": "Flekkefjord kirke",
+      "zone": "Sentrum",
+      "latitude": 58.2989,
+      "longitude": 6.6581,
+      "collection": "hidden_head",
+      "isPreview": true
+    },
+    {
+      "id": "hh-gronnes",
+      "name": "Grønnes",
+      "zone": "Sentrum",
+      "latitude": 58.2923,
+      "longitude": 6.6405,
+      "collection": "hidden_head",
+      "isPreview": true
+    },
+    {
+      "id": "hh-gronnesveien",
+      "name": "Grønnesveien",
+      "zone": "Sentrum",
+      "latitude": 58.2928,
+      "longitude": 6.642,
+      "collection": "hidden_head",
+      "isPreview": true
+    }
+  ]
+}

@@ -17,6 +17,8 @@ const appPath = '/' + relative(repo, appFile).split(sep).join('/');
 const data = JSON.parse(readFileSyncNode(join(repo, 'data', 'jernhoder-verified.json'), 'utf8'));
 const gylandCount = data.points.filter(point => point.zone === 'Gyland').length;
 const totalHeads = data.points.length;
+const previewData = JSON.parse(readFileSyncNode(join(repo, 'data', 'hidden-heads-preview.json'), 'utf8'));
+const previewCount = previewData.points.filter(point => point.collection === 'hidden_head').length;
 // El LOD del mapa: por debajo del corte, glifos de px; a partir de ahí, manchas.
 const BLOB_MIN_ZOOM = 15;
 const BLOB_FILL = { min: 0.16, max: 0.2 };
@@ -256,6 +258,30 @@ try {
   results.listMissingPhoto = await browser.evaluate(`(document.querySelector('.catalog-row .photo-missing')?.textContent || '').trim()`);
   expect(results.collection, 'collection should list the found head with a check');
   expect(results.listMissingPhoto === 'Mangler foto', 'collection list should mark Mangler foto, got "' + results.listMissingPhoto + '"');
+
+  // 7. ?preview=1 adds the Hidden heads dataset without touching the counters.
+  // (Que el preview esté apagado por defecto ya lo cubre el arranque: 103 glifos
+  // sin flag y ninguna clase is-hidden-head.)
+  await browser.goto(`${base}${appPath}?preview=1`);
+  expect(await patchLeaflet(), 'preview page should expose Leaflet before mounting the map');
+  expect(await openMapScreen(), 'preview map screen should mount Leaflet');
+  const previewReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph.is-hidden-head').length === ${previewCount}`, 12000);
+  results.previewGlyphs = await countGlyphs();
+  results.previewHidden = await countHiddenGlyphs();
+  results.previewLabel = await countLabel();
+  results.previewLegend = await browser.evaluate(`(document.querySelector('.map-legend')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
+  expect(previewReady, 'preview should draw ' + previewCount + ' Hidden head ring glyphs, got ' + results.previewHidden);
+  expect(results.previewGlyphs === totalHeads + previewCount, 'preview glyphs should be ' + totalHeads + '+' + previewCount + ', got ' + results.previewGlyphs);
+  expect(/\/\s*107$/.test(results.previewLabel.trim()), 'preview must not change the Jernhoder counter, got ' + results.previewLabel);
+  expect(/Hidden heads/.test(results.previewLegend), 'preview legend should name Hidden heads, got ' + results.previewLegend);
+
+  await browser.evaluate(`(() => {
+    const ring = document.querySelector('.leaflet-interactive.search-zone-glyph.is-hidden-head');
+    ring.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
+  })()`);
+  await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-collection]')`, 5000);
+  results.previewPopup = await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-collection]')?.getAttribute('data-collection') || ''`);
+  expect(results.previewPopup === 'hidden_head', 'Hidden head popup should be labelled hidden_head, got ' + results.previewPopup);
 
   // 8. Planner map draws them and mirrors the found colour from localStorage.
   await browser.goto(`${base}/web.html`);

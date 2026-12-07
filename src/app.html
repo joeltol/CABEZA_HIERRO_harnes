@@ -904,6 +904,12 @@
       pointer-events: none;
     }
 
+    /* Leyenda: el anillo de Hidden heads se dibuja hueco (forma, no sólo color). */
+    .map-legend i.legend-ring {
+      background: transparent;
+      border: 2px solid var(--accent-hidden);
+    }
+
     .map-pill {
       pointer-events: auto;
       background: var(--surface-glass);
@@ -2131,7 +2137,7 @@
             <b class="small">${CHAPTER_CONFIG.parentBrand}-pass</b>
             <span class="pill-badge tabular" style="background:var(--accent-hidden-soft);color:var(--accent-hidden)">${HIDDENHEADS_CHAPTERS.length} samlinger</span>
           </div>
-          <p class="xs muted mt-2">Jernhoder er kapittel 1 i HiddenHeads. Samme jakt, nye steder — hver samling har sin egen kunstner og historie.</p>
+          <p class="xs muted mt-2">Jernhoder er kapittel 1 i HiddenHeads — samme jakt, nye steder.</p>
           <div class="mt-3" style="display:grid;gap:8px">
             ${HIDDENHEADS_CHAPTERS.map(chapter => {
               const status = chapterStatusLabel(chapter);
@@ -2319,7 +2325,7 @@
       return `
         <div class="card mt-3">
           <b class="small">Om Jernhoder · Christian Sunde</b>
-          <p class="xs muted mt-2">Christian Sunde har formet 107 jernhoder som er gjemt i stein, skog og byrom rundt Flekkefjord. Hvert hode har sitt eget uttrykk, og stedene rundt dem er like mye en del av verket. Se deg rundt, ta vare på naturen og del opplevelsen med noen du er glad i.</p>
+          <p class="xs muted mt-2">Christian Sunde har formet 107 jernhoder som er gjemt i stein, skog og byrom rundt Flekkefjord. Hvert hode har sitt eget uttrykk — og stedene rundt er like mye en del av verket. Ta vare på naturen, og del opplevelsen.</p>
         </div>`;
     }
 
@@ -3423,7 +3429,7 @@
               </div>
               <div class="welcome-bottom">
                 <h1 class="welcome-title">Ut på tur,<br>oppdag kunsten.</h1>
-                <p class="welcome-sub">107 jernhoder av Christian Sunde er gjemt i stein, skog og byrom rundt Flekkefjord — hvert hode har sitt eget uttrykk og sin egen historie.</p>
+                <p class="welcome-sub">107 jernhoder av Christian Sunde er gjemt i stein, skog og byrom rundt Flekkefjord — hvert hode med sitt eget uttrykk.</p>
                 <button class="btn welcome-btn" data-nav="utforsk">Begynn å utforske →</button>
                 <button class="guest-link" data-nav="utforsk">Utforsk uten innlogging</button>
               </div>
@@ -3440,7 +3446,7 @@
                 </div>
                 <button class="icon-btn" data-nav="filtre" aria-label="Åpne filtre">${icons.sliders}</button>
               </div>
-              <p class="small muted mt-2">107 jernhoder av Christian Sunde er gjemt i stein, skog og byrom rundt Flekkefjord — hvert hode har sitt eget uttrykk og sin egen historie.</p>
+              <p class="small muted mt-2">107 jernhoder gjemt i stein, skog og byrom rundt Flekkefjord.</p>
               <div class="row wrap mt-2" style="gap:6px">
                 <span class="weather-pill" id="weather-utforsk" hidden></span>
               </div>
@@ -3535,6 +3541,7 @@
                 <div class="map-legend" aria-label="Tegnforklaring">
                   <span><i style="background:var(--accent-found)"></i>Funnet</span>
                   <span><i style="background:var(--accent-jernhoder)"></i>Ikke funnet</span>
+                  ${previewModeEnabled() ? '<span><i class="legend-ring"></i>Hidden heads</span>' : ''}
                 </div>
               </div>
               <div class="bottom-sheet ${state.sheetExpanded ? 'expanded' : ''}" id="draggable-sheet">
@@ -3553,8 +3560,9 @@
                   ).join('')}
                 </div>
                 <div class="sheet-extra mt-3">
-                  <p class="xs muted">Kartet viser stier, vann og byrom rundt Flekkefjord. Lagre det før avreise hvis du går i områder uten dekning.</p>
+                  <p class="xs muted">Kartet viser stier, vann og byrom rundt Flekkefjord. Lagre det før turer uten dekning.</p>
                   <p class="xs muted" id="verified-summary">Dempede felt viser steder der et jernhode ennå gjemmer seg · 107 er målet.</p>
+                  ${previewModeEnabled() ? '<p class="xs muted" id="preview-note">Forhåndsvisning: Hidden heads er testpunkter, ikke feltverifisert.</p>' : ''}
                 </div>
                 <button class="btn btn-secondary mt-3" data-download-map="flekkefjord-area">
                   ${state.offlineMaps['flekkefjord-area']
@@ -3966,7 +3974,7 @@
             ${sculptureArtwork(2, 185)}
             <div class="pad">
               <h1 class="screen-title">Hodejakt i regionen</h1>
-              <p class="small muted mt-2">Jernhodene er kapittel 1 i HiddenHeads. Utforsk søstersamlingene — samme jakt, nye steder og nye historier.</p>
+              <p class="small muted mt-2">Jernhoder er kapittel 1 i HiddenHeads. Utforsk søstersamlingene.</p>
 
               ${hiddenHeadsPassportHtml()}
             </div>`;
@@ -4199,6 +4207,17 @@
       return Array.isArray(state.foundHeadIds) && state.foundHeadIds.indexOf(head.id) !== -1;
     }
 
+    // ---------- Preview de Hidden heads (apagado por defecto) ----------
+    // Un solo interruptor: la constante o ?preview=1. Con el preview apagado
+    // la app carga sólo los 103 Jernhoder, como siempre. Para retirarlo basta
+    // borrar data/hidden-heads-preview.json y este bloque de dos líneas.
+    const PREVIEW_MODE = false;
+    const PREVIEW_QUERY = /(^|[?&])preview=1(&|$)/;
+
+    function previewModeEnabled() {
+      return PREVIEW_MODE === true || PREVIEW_QUERY.test(window.location.search);
+    }
+
     // Modelo único de pieza: la colección se normaliza y la foto es opcional.
     function normalizeHead(raw) {
       const head = raw && typeof raw === 'object' ? raw : {};
@@ -4269,6 +4288,20 @@
       return null;
     }
 
+    // Preview opcional (Hidden heads). Sólo se pide con el flag activo.
+    async function fetchPreviewHeadsData() {
+      for (const url of ['./data/hidden-heads-preview.json', '../data/hidden-heads-preview.json']) {
+        try {
+          const response = await fetch(url, { cache: 'no-cache' });
+          if (!response.ok) continue;
+          const data = await response.json();
+          if (!data || !Array.isArray(data.points)) continue;
+          return data;
+        } catch {}
+      }
+      return null;
+    }
+
     async function loadVerifiedHeads() {
       const data = await fetchVerifiedHeadsData();
       if (!data) return false;
@@ -4277,6 +4310,17 @@
         .map(normalizeHead)
         .filter(head => head.id && head.latitude !== null && head.longitude !== null);
       verifiedHeads = jernhoder;
+      // El preview es aditivo y nunca toca los contadores de Jernhoder.
+      if (previewModeEnabled()) {
+        const preview = await fetchPreviewHeadsData();
+        if (preview) {
+          const extra = preview.points
+            .map(normalizeHead)
+            .filter(head => head.id && head.latitude !== null && head.longitude !== null
+              && head.collection === 'hidden_head');
+          if (extra.length) verifiedHeads = jernhoder.concat(extra);
+        }
+      }
       state.verifiedMeta = {
         published: jernhoder.length,
         totalTarget: data.totalTarget || 107
