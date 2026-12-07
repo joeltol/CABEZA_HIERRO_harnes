@@ -1,5 +1,5 @@
-// Verified heads on the maps: LOD (glifos / manchas), state colours, legend,
-// zone filter, radar, directions and the optional Hidden heads preview.
+// Verified heads on the maps: LOD (glifos + manchas), state colours, legend,
+// zone filter, radar, directions, preview Hidden heads, sheet snap and swipe.
 // Usage: node map.test.mjs <file-url-of-app> [port-offset]
 import { createServer } from 'http';
 import { readFile } from 'fs/promises';
@@ -19,9 +19,19 @@ const gylandCount = data.points.filter(point => point.zone === 'Gyland').length;
 const totalHeads = data.points.length;
 const previewData = JSON.parse(readFileSyncNode(join(repo, 'data', 'hidden-heads-preview.json'), 'utf8'));
 const previewCount = previewData.points.filter(point => point.collection === 'hidden_head').length;
-// El LOD del mapa: por debajo del corte, glifos de px; a partir de ahí, manchas.
+const allHeads = totalHeads + previewCount;
+// El LOD del mapa: por debajo del corte, glifos de px; a partir de ahí, manchas
+// orgánicas con el glifo encima.
 const BLOB_MIN_ZOOM = 15;
 const BLOB_FILL = { min: 0.16, max: 0.2 };
+// Cuatro anclas de la vista inicial de campo. El mapa debe encuadrarlas todas
+// sin que la hoja inferior tape el canvas.
+const FIELD_ANCHORS = [
+  { label: 'Flekkefjord', lat: 58.2975, lng: 6.6625 },
+  { label: 'Hidra', lat: 58.2166, lng: 6.536 },
+  { label: 'Andabeløy', lat: 58.2331, lng: 6.668 },
+  { label: 'Brufjell', lat: 58.2723, lng: 6.3913 }
+];
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -59,10 +69,10 @@ let browser;
 
 const countMarkers = () => browser.evaluate(`document.querySelectorAll('.leaflet-interactive').length`);
 const countLabel = () => browser.evaluate(`document.getElementById('verified-count')?.textContent || ''`);
-// LOD lejano: glifos de tamaño fijo en px CSS.
-const countGlyphs = () => browser.evaluate(`document.querySelectorAll('.leaflet-interactive.search-zone-glyph').length`);
-// LOD cercano: manchas orgánicas translúcidas.
-const countBlobs = () => browser.evaluate(`document.querySelectorAll('.leaflet-interactive.search-zone-blob').length`);
+// LOD lejano: glifos de tamaño fijo en px CSS (siempre visibles).
+const countGlyphs = () => browser.evaluate(`document.querySelectorAll('.search-zone-glyph').length`);
+// LOD cercano: manchas orgánicas translúcidas (fondo, no interactivas).
+const countBlobs = () => browser.evaluate(`document.querySelectorAll('.search-zone-blob').length`);
 const countFoundGlyphs = () => browser.evaluate(`document.querySelectorAll('.search-zone-glyph.is-found').length`);
 const countFoundBlobs = () => browser.evaluate(`document.querySelectorAll('.search-zone-blob.is-found').length`);
 const countHiddenGlyphs = () => browser.evaluate(`document.querySelectorAll('.search-zone-glyph.is-hidden-head').length`);
@@ -89,10 +99,19 @@ const blobStroke = () => browser.evaluate(`(() => {
   return {
     stroke: (p.getAttribute('stroke') || '').toLowerCase(),
     fill: (p.getAttribute('fill') || '').toLowerCase(),
-    strokeOpacity: Number(p.getAttribute('stroke-opacity'))
+    strokeOpacity: Number(p.getAttribute('stroke-opacity')),
+    interactive: p.classList.contains('leaflet-interactive')
   };
 })()`);
 const glyphFill = (selector) => browser.evaluate(`(document.querySelector(${JSON.stringify(selector)})?.getAttribute('fill') || '').toLowerCase()`);
+const sheetHeights = () => browser.evaluate(`(() => ({
+  mode: document.getElementById('draggable-sheet')?.dataset.sheetMode || '',
+  expanded: document.getElementById('sheet-toggle')?.getAttribute('aria-expanded') || '',
+  label: document.getElementById('sheet-toggle')?.getAttribute('aria-label') || '',
+  map: Math.round(document.getElementById('app-leaflet-map')?.getBoundingClientRect().height || 0),
+  sheet: Math.round(document.getElementById('draggable-sheet')?.getBoundingClientRect().height || 0),
+  legend: Math.round(document.querySelector('.map-legend')?.getBoundingClientRect().height || 0)
+}))()`);
 
 // El mapa vive dentro del IIFE de la app: se envuelve L.map una sola vez para
 // poder cambiar de zoom desde el test sin exponer estado en producción.
@@ -107,6 +126,21 @@ async function patchLeaflet() {
       return map;
     };
     return true;
+  })()`);
+}
+
+// navigator.vibrate no existe en Chrome headless: se inyecta un contador para
+// comprobar que el pulso seco de 12 ms sale una sola vez por gesto/snap.
+async function installHaptics() {
+  return browser.evaluate(`(() => {
+    window.__haptics = [];
+    try {
+      Object.defineProperty(navigator, 'vibrate', {
+        configurable: true,
+        value: function (pattern) { window.__haptics.push(pattern); return true; }
+      });
+    } catch {}
+    return typeof navigator.vibrate === 'function';
   })()`);
 }
 
@@ -127,37 +161,109 @@ async function setMapZoom(zoom) {
   return false;
 }
 
+async function dragSheet(fromY, toY) {
+  return browser.evaluate(`(() => {
+    const handle = document.getElementById('sheet-handle');
+    const fire = (type, y) => handle.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, pointerId: 41, clientX: 120, clientY: y, pointerType: 'touch'
+    }));
+    fire('pointerdown', ${fromY});
+    fire('pointermove', ${toY});
+    fire('pointerup', ${toY});
+    return true;
+  })()`);
+}
+
+async function dragNewHeadCard(fromY, toY) {
+  return browser.evaluate(`(() => {
+    const card = document.getElementById('new-head-card');
+    if (!card) return false;
+    const fire = (type, y) => card.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, pointerId: 51, clientX: 100, clientY: y, pointerType: 'touch'
+    }));
+    fire('pointerdown', ${fromY});
+    fire('pointermove', ${toY});
+    fire('pointerup', ${toY});
+    return true;
+  })()`);
+}
+
 try {
   browser = await openBrowser({ url: `${base}${appPath}`, port: PORT });
+  // Viewport de móvil real (390×844, DPR 2): la hoja plegable sólo puede dar
+  // altura al mapa si el layout no está ya al mínimo de 360 px.
+  await browser.send('Emulation.setDeviceMetricsOverride', {
+    width: 390, height: 844, deviceScaleFactor: 2, mobile: true
+  });
+  // El harness headless arranca con prefers-reduced-motion: reduce. Para probar
+  // el asentamiento y la háptica se fuerza no-preference y se recarga.
+  await browser.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+  });
+  await browser.reload();
+  await browser.waitFor(`!!document.querySelector('[data-jump="underveis"]')`, 15000);
 
-  // 0. El mapa se puede controlar desde el test (zoom LOD).
+  // 0. El mapa se puede controlar desde el test (zoom LOD) y la háptica cuenta.
   expect(await patchLeaflet(), 'app should expose Leaflet before mounting the map');
+  expect(await installHaptics(), 'test should be able to observe navigator.vibrate');
 
-  // 1. LOD lejano (zoom 14): 103 glifos, ninguna mancha, leyenda y contador.
+  // 1. LOD lejano (zoom inicial < 15): 110 glifos (103 + 7 preview), ninguna
+  // mancha, leyenda con Hidden heads y contador de Jernhoder intacto.
   expect(await openMapScreen(), 'app map screen should mount Leaflet');
-  const appReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length >= ${totalHeads}`, 12000);
+  const appReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length >= ${allHeads}`, 12000);
   results.appMarkers = await countMarkers();
   results.appLabel = await countLabel();
   results.appBadge = await browser.evaluate(`document.getElementById('nav-badge')?.textContent || ''`);
   results.initialGlyphs = await countGlyphs();
+  results.initialHidden = await countHiddenGlyphs();
   results.initialBlobs = await countBlobs();
   results.initialFound = await countFoundGlyphs();
   results.glyphDiameter = await glyphDiameter();
   results.legend = await browser.evaluate(`(document.querySelector('.map-legend')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
   results.layerLabel = await browser.evaluate(`document.getElementById('map-layer-label')?.textContent || ''`);
-  expect(appReady, 'app map should draw 103 verified glyphs at zoom < 15, got ' + results.initialGlyphs);
+  results.initialView = await browser.evaluate(`(() => {
+    const map = window.__testMap;
+    const size = map.getSize();
+    const mapRect = document.getElementById('app-leaflet-map').getBoundingClientRect();
+    const sheetRect = document.getElementById('draggable-sheet').getBoundingClientRect();
+    return {
+      zoom: map.getZoom(),
+      anchors: ${JSON.stringify(FIELD_ANCHORS)}.map(anchor => {
+        const point = map.latLngToContainerPoint([anchor.lat, anchor.lng]);
+        return {
+          label: anchor.label,
+          within: point.x >= 0 && point.y >= 0 && point.x <= size.x && point.y <= size.y,
+          x: Math.round(point.x),
+          y: Math.round(point.y)
+        };
+      }),
+      mapHeight: Math.round(mapRect.height),
+      mapBottom: Math.round(mapRect.bottom),
+      sheetTop: Math.round(sheetRect.top),
+      size: { x: size.x, y: size.y }
+    };
+  })()`);
+  expect(appReady && results.initialGlyphs === allHeads,
+    'default map should draw ' + allHeads + ' glyphs (103 Jernhoder + ' + previewCount + ' Hidden heads), got ' + results.initialGlyphs);
+  expect(results.initialHidden === previewCount, 'default preview should show ' + previewCount + ' Hidden head rings, got ' + results.initialHidden);
   // El contador del mapa es el de cabezas encontradas, igual que la insignia de Samling.
   expect(/^\d+\s*\/\s*107$/.test(results.appLabel.trim()), 'app map counter should read findCount / 107, got ' + results.appLabel);
   expect(results.appLabel.trim().startsWith(results.appBadge.trim()), 'app map counter should match the Samling badge (' + results.appBadge + '), got ' + results.appLabel);
   expect(/Funnet/.test(results.legend) && /Ikke funnet/.test(results.legend), 'map legend should name both states, got ' + results.legend);
-  expect(results.initialGlyphs === totalHeads, 'zoom < 15 should draw one glyph per head (' + totalHeads + '), got ' + results.initialGlyphs);
-  expect(results.initialBlobs === 0, 'zoom < 15 should not draw search blobs, got ' + results.initialBlobs);
+  expect(/Hidden heads/.test(results.legend) && /testpunkter/.test(results.legend), 'preview legend should name Hidden heads as test points, got ' + results.legend);
+  expect(results.initialBlobs === 0, 'below the LOD cut only glyphs are drawn, got ' + results.initialBlobs + ' blobs');
   expect(results.initialFound === 0, 'nothing should be marked found before registering');
   // Glifo de 15-18 px CSS de diámetro (radio 7,5-9 px).
   expect(results.glyphDiameter && results.glyphDiameter.w >= 15 && results.glyphDiameter.w <= 18,
     'glyph diameter should be 15-18 CSS px, got ' + JSON.stringify(results.glyphDiameter));
   // Capa base por defecto: la más neutra (topograatone -> Gråtone).
   expect(results.layerLabel === 'Gråtone', 'default base layer should be topograatone, got label ' + results.layerLabel);
+  expect(results.initialView.zoom < BLOB_MIN_ZOOM, 'initial field view should stay below the LOD cut, got zoom ' + results.initialView.zoom);
+  expect(results.initialView.anchors.every(anchor => anchor.within),
+    'initial view should show Flekkefjord, Hidra, Andabeløy and Brufjell, got ' + JSON.stringify(results.initialView.anchors));
+  // La hoja sólo solapa 22 px del canvas (margen negativo); nunca lo tapa.
+  expect(results.initialView.mapBottom - results.initialView.sheetTop <= 24,
+    'bottom sheet should not cover the map canvas, got ' + (results.initialView.mapBottom - results.initialView.sheetTop) + 'px overlap');
 
   // 2. Zone filter narrows the glyphs and Alle restores them.
   await browser.evaluate(`document.querySelector('[data-map-zone="Gyland"]').click(), true`);
@@ -165,18 +271,32 @@ try {
   results.zoneFilter = await countGlyphs();
   expect(filtered && results.zoneFilter === gylandCount, 'Gyland filter should show ' + gylandCount + ' glyphs, got ' + results.zoneFilter);
   await browser.evaluate(`document.querySelector('[data-map-zone="Alle"]').click(), true`);
-  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 6000);
+  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 6000);
 
-  // 3. LOD cercano (zoom >= 15): 103 manchas orgánicas translúcidas, sin bolígrafo.
+  // 3. LOD cercano (zoom >= 15): 110 manchas orgánicas y 110 glifos encima.
   expect(await setMapZoom(BLOB_MIN_ZOOM + 1), 'test should be able to set the map to zoom ' + (BLOB_MIN_ZOOM + 1));
-  const blobReady = await browser.waitFor(`document.querySelectorAll('.search-zone-blob').length === ${totalHeads}`, 8000);
+  const blobReady = await browser.waitFor(`document.querySelectorAll('.search-zone-blob').length === ${allHeads}`, 8000);
   results.zoomBlobs = await countBlobs();
   results.zoomGlyphs = await countGlyphs();
+  results.zoomHiddenGlyphs = await countHiddenGlyphs();
   results.blobFill = await blobFillRange();
   results.blobStroke = await blobStroke();
-  expect(blobReady && results.zoomBlobs === totalHeads, 'zoom >= 15 should draw ' + totalHeads + ' organic blobs, got ' + results.zoomBlobs);
-  expect(results.zoomGlyphs === 0, 'zoom >= 15 should not draw fixed glyphs, got ' + results.zoomGlyphs);
-  expect(results.blobFill && results.blobFill.min >= BLOB_FILL.min && results.blobFill.max <= BLOB_FILL.max,
+  results.blobOrder = await browser.evaluate(`(() => {
+    const blob = document.querySelector('.search-zone-blob');
+    const glyph = document.querySelector('.search-zone-glyph');
+    if (!blob || !glyph) return false;
+    return Boolean(blob.compareDocumentPosition(glyph) & Node.DOCUMENT_POSITION_FOLLOWING);
+  })()`);
+  expect(blobReady && results.zoomBlobs === allHeads,
+    'zoom >= 15 should draw ' + allHeads + ' organic blobs, got ' + results.zoomBlobs);
+  expect(results.zoomGlyphs === allHeads,
+    'zoom >= 15 should keep one glyph over each blob (' + allHeads + '), got ' + results.zoomGlyphs);
+  expect(results.zoomHiddenGlyphs === previewCount,
+    'near LOD should keep the ' + previewCount + ' Hidden head rings, got ' + results.zoomHiddenGlyphs);
+  expect(results.blobOrder, 'the glyph should be drawn after the blob (on top)');
+  expect(results.blobStroke && results.blobStroke.interactive === false,
+    'the organic blob should be non-interactive so only the glyph opens the popup');
+  expect(results.blobFill && results.blobFill.count === allHeads && results.blobFill.min >= BLOB_FILL.min && results.blobFill.max <= BLOB_FILL.max,
     'blobs should use fill-opacity ' + BLOB_FILL.min + '-' + BLOB_FILL.max + ', got ' + JSON.stringify(results.blobFill));
   expect(results.blobStroke && results.blobStroke.stroke === results.blobStroke.fill,
     'blob stroke should be the fill colour, got ' + JSON.stringify(results.blobStroke));
@@ -185,11 +305,11 @@ try {
 
   // Back to the far LOD: redraw is clean, no duplicated markers.
   expect(await setMapZoom(14), 'test should be able to set the map back to zoom 14');
-  const backReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 8000);
+  const backReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 8000);
   results.backGlyphs = await countGlyphs();
   results.backBlobs = await countBlobs();
-  expect(backReady && results.backGlyphs === totalHeads && results.backBlobs === 0,
-    'zooming out should redraw exactly ' + totalHeads + ' glyphs, got ' + results.backGlyphs + '/' + results.backBlobs);
+  expect(backReady && results.backGlyphs === allHeads && results.backBlobs === 0,
+    'zooming out should redraw exactly ' + allHeads + ' glyphs, got ' + results.backGlyphs + '/' + results.backBlobs);
 
   // 4. The ficha (popup): name, coordinates, placeholder photo, radar action.
   await browser.evaluate(`(() => {
@@ -221,35 +341,41 @@ try {
 
   await browser.evaluate(`(() => { const s = document.getElementById('distance-sim-slider'); s.value = 3; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await sleep(200);
+  await installHaptics();
   await browser.evaluate(`document.getElementById('quick-checkin-btn').click(), true`);
   await sleep(400);
   results.registered = await browser.evaluate(`document.getElementById('current-screen-label')?.textContent || ''`);
+  results.foundHaptics = await browser.evaluate(`window.__haptics.slice()`);
   expect(/08/.test(results.registered), 'registering should open 08 Funnet, got ' + results.registered);
+  expect(results.foundHaptics.filter(pattern => pattern === 12).length === 1,
+    'marking a head found should fire one 12 ms pulse, got ' + JSON.stringify(results.foundHaptics));
 
   await openMapScreen();
-  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 8000);
+  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 8000);
   results.afterGlyphs = await countGlyphs();
   results.afterFound = await countFoundGlyphs();
   expect(results.afterFound === 1, 'the registered head should turn moss in glyph mode, got ' + results.afterFound);
-  expect(results.afterGlyphs === totalHeads, 'all heads should stay drawn as glyphs, got ' + results.afterGlyphs);
+  expect(results.afterGlyphs === allHeads, 'all heads should stay drawn as glyphs, got ' + results.afterGlyphs);
   results.foundGlyphFill = await glyphFill('.search-zone-glyph.is-found');
   expect(results.foundGlyphFill === '#5c7a67', 'found glyph should use the calm moss colour, got ' + results.foundGlyphFill);
 
-  // 5. Found state also holds in the near LOD (blob mode).
+  // 5. Found state also holds in the near LOD (blob + glyph over it).
   expect(await setMapZoom(BLOB_MIN_ZOOM + 1), 'the second map should also reach zoom ' + (BLOB_MIN_ZOOM + 1));
-  await browser.waitFor(`document.querySelectorAll('.search-zone-blob').length === ${totalHeads}`, 8000);
+  await browser.waitFor(`document.querySelectorAll('.search-zone-blob').length === ${allHeads}`, 8000);
   results.foundBlobs = await countFoundBlobs();
+  results.foundGlyphsNear = await countFoundGlyphs();
   results.blobFoundFill = await glyphFill('.search-zone-blob.is-found');
   expect(results.foundBlobs === 1, 'the registered head should be a found blob at zoom >= 15, got ' + results.foundBlobs);
+  expect(results.foundGlyphsNear === 1, 'the registered head should keep its found glyph over the blob, got ' + results.foundGlyphsNear);
   expect(results.blobFoundFill === '#5c7a67', 'found blob should keep the moss colour, got ' + results.blobFoundFill);
 
   await browser.evaluate(`(() => {
-    const found = document.querySelector('.search-zone-blob.is-found');
+    const found = document.querySelector('.search-zone-glyph.is-found');
     found.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
   })()`);
   await browser.waitFor(`!!document.querySelector('.leaflet-popup-content')`, 5000);
   results.foundPopup = await browser.evaluate(`(document.querySelector('.leaflet-popup-content')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
-  expect(/Funnet/.test(results.foundPopup), 'found blob popup should say Funnet, got ' + results.foundPopup);
+  expect(/Funnet/.test(results.foundPopup), 'found glyph popup should say Funnet, got ' + results.foundPopup);
 
   // 6. Collection list: found head with check + «Mangler foto» in the list.
   await browser.evaluate(`document.querySelector('[data-jump="samling"]').click(), true`);
@@ -259,9 +385,7 @@ try {
   expect(results.collection, 'collection should list the found head with a check');
   expect(results.listMissingPhoto === 'Mangler foto', 'collection list should mark Mangler foto, got "' + results.listMissingPhoto + '"');
 
-  // 7. ?preview=1 adds the Hidden heads dataset without touching the counters.
-  // (Que el preview esté apagado por defecto ya lo cubre el arranque: 103 glifos
-  // sin flag y ninguna clase is-hidden-head.)
+  // 7. ?preview=1 forces the Hidden heads dataset without touching the counters.
   await browser.goto(`${base}${appPath}?preview=1`);
   expect(await patchLeaflet(), 'preview page should expose Leaflet before mounting the map');
   expect(await openMapScreen(), 'preview map screen should mount Leaflet');
@@ -271,7 +395,7 @@ try {
   results.previewLabel = await countLabel();
   results.previewLegend = await browser.evaluate(`(document.querySelector('.map-legend')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
   expect(previewReady, 'preview should draw ' + previewCount + ' Hidden head ring glyphs, got ' + results.previewHidden);
-  expect(results.previewGlyphs === totalHeads + previewCount, 'preview glyphs should be ' + totalHeads + '+' + previewCount + ', got ' + results.previewGlyphs);
+  expect(results.previewGlyphs === allHeads, 'preview glyphs should be ' + allHeads + ', got ' + results.previewGlyphs);
   expect(/\/\s*107$/.test(results.previewLabel.trim()), 'preview must not change the Jernhoder counter, got ' + results.previewLabel);
   expect(/Hidden heads/.test(results.previewLegend), 'preview legend should name Hidden heads, got ' + results.previewLegend);
 
@@ -281,9 +405,146 @@ try {
   })()`);
   await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-collection]')`, 5000);
   results.previewPopup = await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-collection]')?.getAttribute('data-collection') || ''`);
+  results.previewPopupHasRadar = await browser.evaluate(`!!document.querySelector('.leaflet-popup-content [data-open-head]')`);
   expect(results.previewPopup === 'hidden_head', 'Hidden head popup should be labelled hidden_head, got ' + results.previewPopup);
+  expect(!results.previewPopupHasRadar, 'Hidden heads are test points: no registration action in their popup');
 
-  // 8. Planner map draws them and mirrors the found colour from localStorage.
+  // 8. ?preview=0 turns the preview off: exactly the 103 Jernhoder glyphs.
+  await browser.goto(`${base}${appPath}?preview=0`);
+  expect(await patchLeaflet(), 'preview=0 page should expose Leaflet before mounting the map');
+  expect(await openMapScreen(), 'preview=0 map screen should mount Leaflet');
+  const offReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 12000);
+  results.offGlyphs = await countGlyphs();
+  results.offHidden = await countHiddenGlyphs();
+  results.offLabel = await countLabel();
+  results.offLegend = await browser.evaluate(`(document.querySelector('.map-legend')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
+  expect(offReady && results.offGlyphs === totalHeads, '?preview=0 should draw exactly ' + totalHeads + ' glyphs, got ' + results.offGlyphs);
+  expect(results.offHidden === 0, '?preview=0 should draw no Hidden heads, got ' + results.offHidden);
+  expect(/\/\s*107$/.test(results.offLabel.trim()), '?preview=0 counter should stay findCount / 107, got ' + results.offLabel);
+  expect(!/Hidden heads/.test(results.offLegend), '?preview=0 should hide the Hidden heads legend entry, got ' + results.offLegend);
+
+  // 9. Hoja plegable: control accesible + arrastre con snap y háptica.
+  results.sheetInitial = await sheetHeights();
+  expect(results.sheetInitial.mode === 'medium', 'sheet should start in the medium position, got ' + results.sheetInitial.mode);
+  await installHaptics();
+  await browser.evaluate(`document.getElementById('sheet-toggle').click(), true`);
+  const collapsedReady = await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'compact'`, 4000);
+  await sleep(400);
+  results.sheetCollapsed = await sheetHeights();
+  results.sheetCollapsedHaptics = await browser.evaluate(`window.__haptics.slice()`);
+  expect(collapsedReady && results.sheetCollapsed.mode === 'compact', 'toggle should collapse the sheet, got ' + results.sheetCollapsed.mode);
+  expect(results.sheetCollapsed.expanded === 'false' && results.sheetCollapsed.label === 'Vis kartpanelet',
+    'collapsed control should expose aria-expanded=false and Vis kartpanelet, got ' + JSON.stringify(results.sheetCollapsed));
+  expect(results.sheetCollapsed.map >= results.sheetInitial.map + 60,
+    'collapsed sheet should give real height to the map (' + results.sheetInitial.map + ' -> ' + results.sheetCollapsed.map + ')');
+  expect(results.sheetCollapsed.sheet <= results.sheetInitial.sheet - 100,
+    'collapsed sheet should shrink (' + results.sheetInitial.sheet + ' -> ' + results.sheetCollapsed.sheet + ')');
+  expect(results.sheetCollapsed.legend > 0, 'the legend must stay visible with the sheet collapsed');
+  expect(results.sheetCollapsedHaptics.filter(pattern => pattern === 12).length === 1,
+    'snapping the sheet should fire one 12 ms pulse, got ' + JSON.stringify(results.sheetCollapsedHaptics));
+
+  await browser.evaluate(`document.getElementById('sheet-toggle').click(), true`);
+  await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'medium'`, 4000);
+  await sleep(400);
+  results.sheetRestored = await sheetHeights();
+  expect(results.sheetRestored.expanded === 'true' && results.sheetRestored.label === 'Skjul kartpanelet',
+    'restored control should expose aria-expanded=true and Skjul kartpanelet, got ' + JSON.stringify(results.sheetRestored));
+  expect(Math.abs(results.sheetRestored.map - results.sheetInitial.map) <= 12,
+    'restoring the sheet should return the map height (' + results.sheetInitial.map + ' vs ' + results.sheetRestored.map + ')');
+
+  // Arrastre real (pointer events): abajo -> compacta, arriba -> media.
+  await installHaptics();
+  await dragSheet(420, 540);
+  const dragDownReady = await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'compact'`, 4000);
+  await sleep(300);
+  results.sheetDragDown = await sheetHeights();
+  results.sheetDragDownHaptics = await browser.evaluate(`window.__haptics.slice()`);
+  expect(dragDownReady && results.sheetDragDown.mode === 'compact', 'dragging down should snap the sheet compact, got ' + results.sheetDragDown.mode);
+  expect(results.sheetDragDownHaptics.filter(pattern => pattern === 12).length === 1,
+    'dragging into compact should fire one 12 ms pulse, got ' + JSON.stringify(results.sheetDragDownHaptics));
+  await installHaptics();
+  await dragSheet(540, 420);
+  const dragUpReady = await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'medium'`, 4000);
+  await sleep(300);
+  results.sheetDragUp = await sheetHeights();
+  results.sheetDragUpHaptics = await browser.evaluate(`window.__haptics.slice()`);
+  expect(dragUpReady && results.sheetDragUp.mode === 'medium', 'dragging up should snap the sheet back to medium, got ' + results.sheetDragUp.mode);
+  expect(results.sheetDragUpHaptics.filter(pattern => pattern === 12).length === 1,
+    'dragging into medium should fire one 12 ms pulse, got ' + JSON.stringify(results.sheetDragUpHaptics));
+
+  // reduced-motion: el snap cambia de estado pero no vibra ni anima.
+  await browser.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }]
+  });
+  await installHaptics();
+  results.reducedMotion = await browser.evaluate(`matchMedia('(prefers-reduced-motion: reduce)').matches`);
+  await browser.evaluate(`document.getElementById('sheet-toggle').click(), true`);
+  const reducedSnap = await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'compact'`, 4000);
+  await sleep(200);
+  results.reducedHaptics = await browser.evaluate(`window.__haptics.slice()`);
+  results.reducedMode = await browser.evaluate(`document.getElementById('draggable-sheet')?.dataset.sheetMode || ''`);
+  expect(results.reducedMotion, 'reduced-motion emulation should be active for this check');
+  expect(reducedSnap && results.reducedMode === 'compact', 'reduced-motion must still collapse the sheet, got ' + results.reducedMode);
+  expect(results.reducedHaptics.length === 0, 'reduced-motion must suppress the 12 ms pulse, got ' + JSON.stringify(results.reducedHaptics));
+  await browser.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+  });
+  await browser.evaluate(`document.getElementById('sheet-toggle').click(), true`);
+  await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'medium'`, 4000);
+
+  // 10. Swipe del aviso «Nytt jernhode»: corto devuelve, largo cierra y marca visto.
+  const knownIds = data.points.slice(1).map(point => String(point.id));
+  await browser.evaluate(`(() => {
+    localStorage.setItem('jernhoder_known_heads_v1', ${JSON.stringify(JSON.stringify(knownIds))});
+    localStorage.removeItem('jernhoder_known_heads_checked_at');
+    return true;
+  })()`);
+  await browser.reload();
+  await browser.waitFor(`!!document.querySelector('[data-jump="underveis"]')`, 15000);
+  await openMapScreen();
+  const cardReady = await browser.waitFor(`!!document.getElementById('new-head-card')`, 12000);
+  results.newHeadCard = await browser.evaluate(`(() => {
+    const card = document.getElementById('new-head-card');
+    const close = document.getElementById('new-head-close');
+    return {
+      text: (card?.textContent || '').replace(/\\s+/g, ' ').trim(),
+      close: !!close,
+      closeLabel: close?.getAttribute('aria-label') || '',
+      known: JSON.parse(localStorage.getItem('jernhoder_known_heads_v1') || '[]').length
+    };
+  })()`);
+  expect(cardReady && results.newHeadCard.text.length > 0, 'new head card should appear when a published id is unknown');
+  expect(results.newHeadCard.close && results.newHeadCard.closeLabel === 'Lukk',
+    'new head card must keep the explicit accessible × close, got ' + JSON.stringify(results.newHeadCard));
+
+  await installHaptics();
+  await dragNewHeadCard(600, 620);
+  await sleep(450);
+  results.swipeShort = await browser.evaluate(`(() => ({
+    card: !!document.getElementById('new-head-card'),
+    known: JSON.parse(localStorage.getItem('jernhoder_known_heads_v1') || '[]').length,
+    haptics: window.__haptics.slice()
+  }))()`);
+  expect(results.swipeShort.card, 'a swipe below the 48 px threshold should return the card');
+  expect(results.swipeShort.known === totalHeads - 1, 'a short swipe must not mark heads as seen, got ' + results.swipeShort.known);
+  expect(results.swipeShort.haptics.length === 0, 'a short swipe must not fire haptics, got ' + JSON.stringify(results.swipeShort.haptics));
+
+  await installHaptics();
+  await dragNewHeadCard(600, 680);
+  const cardGone = await browser.waitFor(`!document.getElementById('new-head-card')`, 4000);
+  results.swipeClose = await browser.evaluate(`(() => ({
+    card: !!document.getElementById('new-head-card'),
+    known: JSON.parse(localStorage.getItem('jernhoder_known_heads_v1') || '[]').length,
+    haptics: window.__haptics.slice()
+  }))()`);
+  expect(cardGone && !results.swipeClose.card, 'a swipe past 48 px should dismiss the new head card');
+  expect(results.swipeClose.known === totalHeads, 'dismissing by swipe must mark the published heads as seen (' + totalHeads + '), got ' + results.swipeClose.known);
+  expect(results.swipeClose.haptics.filter(pattern => pattern === 12).length === 1,
+    'crossing the swipe threshold should fire exactly one 12 ms pulse, got ' + JSON.stringify(results.swipeClose.haptics));
+
+  // 11. Planner map draws them and mirrors the found colour from localStorage.
+  // Vuelve al viewport de escritorio del harness para el planificador y el estudio.
+  await browser.send('Emulation.clearDeviceMetricsOverride');
   await browser.goto(`${base}/web.html`);
   const webReady = await browser.waitFor(`document.querySelectorAll('.leaflet-interactive').length >= 103`, 12000);
   results.webMarkers = await countMarkers();
@@ -294,7 +555,7 @@ try {
   expect(/103\s*\/\s*107/.test(results.webLabel), 'web map should show 103 / 107, got ' + results.webLabel);
   expect(results.webFound >= 1, 'web map should paint the found head green, got ' + results.webFound);
 
-  // 9. Studio map still draws them in demo mode.
+  // 12. Studio map still draws them in demo mode.
   await browser.goto(`${base}/admin.html`);
   await browser.evaluate(`document.getElementById('demo-btn')?.click(), true`);
   const adminReady = await browser.waitFor(`document.querySelectorAll('#map .leaflet-interactive').length >= 103`, 12000);

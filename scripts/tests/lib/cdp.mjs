@@ -1,7 +1,7 @@
 // Shared Chrome DevTools Protocol harness for the app smoke tests.
 // Launches a headless Chromium (Chrome or Edge), optionally injects a stub before the
 // page scripts run, and exposes evaluate/send/waitLoad/close.
-import { spawn } from 'child_process';
+import { spawn, execFileSync } from 'child_process';
 import { existsSync, mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -29,7 +29,8 @@ export const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 async function getWsUrl(port) {
   for (let i = 0; i < 80; i++) {
     try {
-      const res = await fetch(`http://127.0.0.1:${port}/json/list`);
+      // Un Chrome que acepta el puerto pero no contesta no debe colgar la suite.
+      const res = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1500) });
       const targets = await res.json();
       const page = targets.find(target => target.type === 'page');
       if (page) return page.webSocketDebuggerUrl;
@@ -37,6 +38,19 @@ async function getWsUrl(port) {
     await sleep(250);
   }
   throw new Error(`CDP not reachable on port ${port}`);
+}
+
+// En Windows child.kill() deja vivos los renderers de Chrome: con varias
+// suites seguidas se acumulan procesos y el siguiente CDP se cuelga.
+function killProcessTree(pid) {
+  if (!pid) return;
+  try {
+    if (process.platform === 'win32') {
+      execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
+    } else {
+      process.kill(-pid, 'SIGKILL');
+    }
+  } catch {}
 }
 
 export async function openBrowser({ url, port, stub = '', readySelector = '[data-jump="underveis"]' }) {
@@ -54,8 +68,25 @@ export async function openBrowser({ url, port, stub = '', readySelector = '[data
     'about:blank'
   ], { stdio: 'ignore', windowsHide: true });
 
-  const ws = new WebSocket(await getWsUrl(port));
-  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+  let wsUrl;
+  try {
+    wsUrl = await getWsUrl(port);
+  } catch (error) {
+    killProcessTree(child.pid);
+    throw error;
+  }
+  const ws = new WebSocket(wsUrl);
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`CDP websocket did not open on port ${port}`)), 10000);
+      ws.onopen = () => { clearTimeout(timer); resolve(); };
+      ws.onerror = error => { clearTimeout(timer); reject(error); };
+    });
+  } catch (error) {
+    try { ws.close(); } catch {}
+    killProcessTree(child.pid);
+    throw error;
+  }
 
   let nextId = 1;
   const pending = new Map();
@@ -63,19 +94,35 @@ export async function openBrowser({ url, port, stub = '', readySelector = '[data
   ws.onmessage = (message) => {
     const data = JSON.parse(message.data);
     if (data.id && pending.has(data.id)) {
-      const { resolve, reject } = pending.get(data.id);
+      const { resolve, reject, timer } = pending.get(data.id);
       pending.delete(data.id);
+      clearTimeout(timer);
       if (data.error) reject(new Error(data.error.message));
       else resolve(data.result);
     } else if (data.method) {
       events.push(data);
     }
   };
+  // Si el renderer muere, las promesas pendientes deben fallar, no quedarse
+  // esperando para siempre (una suite colgada no se distingue de un fallo).
+  ws.onclose = () => {
+    for (const { reject, timer } of pending.values()) {
+      clearTimeout(timer);
+      reject(new Error('CDP connection closed'));
+    }
+    pending.clear();
+  };
 
-  function send(method, params = {}) {
+  function send(method, params = {}, timeoutMs = 20000) {
     const id = nextId++;
     ws.send(JSON.stringify({ id, method, params }));
-    return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error(`CDP timeout: ${method}`));
+      }, timeoutMs);
+      pending.set(id, { resolve, reject, timer });
+    });
   }
 
   async function evaluate(expression) {
@@ -127,17 +174,23 @@ export async function openBrowser({ url, port, stub = '', readySelector = '[data
 
   function close() {
     try { ws.close(); } catch {}
-    try { child.kill(); } catch {}
+    try { killProcessTree(child.pid); } catch {}
   }
 
-  await send('Page.enable');
-  await send('Runtime.enable');
-  await send('Network.enable');
-  if (stub) await send('Page.addScriptToEvaluateOnNewDocument', { source: stub });
-  await send('Page.navigate', { url });
-  await waitLoad();
-  const booted = await waitFor(`!!document.querySelector(${JSON.stringify(readySelector)})`, 15000);
-  if (!booted) throw new Error(`page did not render: ${url}`);
+  try {
+    await send('Page.enable');
+    await send('Runtime.enable');
+    await send('Network.enable');
+    if (stub) await send('Page.addScriptToEvaluateOnNewDocument', { source: stub });
+    await send('Page.navigate', { url });
+    await waitLoad();
+    const booted = await waitFor(`!!document.querySelector(${JSON.stringify(readySelector)})`, 15000);
+    if (!booted) throw new Error(`page did not render: ${url}`);
+  } catch (error) {
+    try { ws.close(); } catch {}
+    killProcessTree(child.pid);
+    throw error;
+  }
 
   return { evaluate, send, events, waitLoad, waitFor, reload, goto, close, port };
 }

@@ -44,10 +44,12 @@
       --ease-spring: cubic-bezier(0.22, 1.35, 0.36, 1);
       --ease-bounce: cubic-bezier(0.34, 1.65, 0.54, 1);
       --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
 
       --t-tap: 130ms;
       --t-ui: 380ms;
       --t-view: 480ms;
+      --t-settle: 240ms;
     }
 
     * {
@@ -726,7 +728,13 @@
       border: 1px solid var(--line);
       box-shadow: 0 12px 28px rgba(24, 42, 34, 0.18);
       animation: newHeadCardIn 420ms var(--ease-ios) backwards;
+      /* El swipe pertenece a la tarjeta: el mapa no roba el gesto. */
+      touch-action: none;
+      overscroll-behavior: contain;
+      transform-origin: 50% 100%;
+      will-change: transform, opacity;
     }
+    .new-head-card.is-swiping { animation: none; }
     .new-head-card-label {
       display: block;
       font-size: 10px;
@@ -973,16 +981,59 @@
       border-radius: 24px 24px 0 0;
       padding: 10px 20px 78px;
       box-shadow: 0 -8px 30px rgba(24, 42, 34, 0.1);
-      transition: transform var(--t-view) var(--ease-ios);
+      transition: transform var(--t-settle) var(--ease-settle);
       touch-action: none;
     }
+    /* Asa: 20 px de alto para agarrar sin convertir el gesto en un toque. */
     .sheet-grabber {
+      position: relative;
+      width: 100%;
+      height: 20px;
+      margin: -4px auto 2px;
+      background: transparent;
+      cursor: grab;
+      touch-action: none;
+    }
+    .sheet-grabber::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
       width: 36px;
       height: 4px;
       border-radius: 999px;
       background: rgba(32, 44, 40, 0.22);
-      margin: 0 auto 12px;
-      cursor: grab;
+    }
+    .sheet-grabber:active { cursor: grabbing; }
+    .sheet-toggle {
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 999px;
+      background: rgba(36, 61, 49, 0.06);
+      color: var(--forest);
+      cursor: pointer;
+      flex: 0 0 auto;
+    }
+    .sheet-toggle svg {
+      width: 18px;
+      height: 18px;
+      transition: transform var(--t-ui) var(--ease-ios);
+    }
+    /* Con el panel desplegado la flecha apunta abajo (plegar). */
+    .sheet-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+    .sheet-body {
+      max-height: 320px;
+      opacity: 1;
+      overflow: hidden;
+      transition: max-height var(--t-settle) var(--ease-settle), opacity var(--t-ui) var(--ease-out);
+    }
+    .bottom-sheet.collapsed .sheet-body {
+      max-height: 0;
+      opacity: 0;
     }
     .sheet-extra {
       max-height: 0;
@@ -1762,8 +1813,7 @@
     const PROGRESS_KEY = 'hiddenheads_progress_v1.' + CHAPTER_CONFIG.id;
     const HIDDENHEADS_CHAPTERS = [
       { id: 'flekkefjord', name: 'Flekkefjord', subtitle: 'Jernhoder · Christian Sunde', total: 107, current: true, url: '' },
-      { id: 'knaben', name: 'Knaben', subtitle: 'Kvinesdal · gruvehistorie', total: null, url: 'https://dqrsocial.com/visitknaben/hodejakt.html' },
-      { id: 'kvinesdal', name: 'Kvinesdal', subtitle: 'Kunst i dalen', total: null, url: 'https://dqrsocial.com/visitkvinesdal/hodejakt.html' },
+      { id: 'knaben', name: 'Knaben', subtitle: 'Kvinesdal · Knabeheia og gruvehistorie', total: null, url: 'https://dqrsocial.com/visitknaben/hodejakt.html' },
       { id: 'aseral', name: 'Åseral', subtitle: 'Fjell og seterdaler', total: null, url: 'https://dqrsocial.com/visitaseral/hodejakt.html' },
       { id: 'rodloper', name: 'Rødløper', subtitle: 'Tollbodplassen · byrommet', total: null, url: 'https://dqrsocial.com/visitflekkefjord/hodejakt.html' }
     ];
@@ -1784,7 +1834,7 @@
       collectionTab: 'Alle',
       mapStyle: 'topograatone',
       sharedChallenge: 3,
-      sheetExpanded: false,
+      sheetMode: 'medium',
       showHintInHike: false,
       offlineMaps: {
         'stein-og-skog': false,
@@ -2361,7 +2411,7 @@
       return `
         <div class="card mt-3">
           <b class="small">Om Jernhoder · Christian Sunde</b>
-          <p class="xs muted mt-2">Christian Sunde har formet 107 jernhoder som er gjemt i stein, skog og byrom rundt Flekkefjord. Hvert hode har sitt eget uttrykk — og stedene rundt er like mye en del av verket. Ta vare på naturen, og del opplevelsen.</p>
+          <p class="xs muted mt-2">Christian Sunde har formet 107 jernhoder gjemt i stein, skog og byrom rundt Flekkefjord. Hvert hode har sitt eget uttrykk, og stedene er en del av verket — ta vare på naturen.</p>
         </div>`;
     }
 
@@ -2513,6 +2563,27 @@
     // Umbrales con histéresis: la alerta se re-arma al alejarse de verdad, no al
     // oscilar en el borde (30 m -> se re-arma a 40 m; 5 m -> a 10 m).
     const PROXIMITY = { near: 30, unlock: 5, nearReset: 40, unlockReset: 10 };
+
+    // Pulso seco y seguro (12 ms) para los gestos propios de la app. Sólo
+    // vibra si navigator.vibrate existe (en iOS es un no-op silencioso), si el
+    // usuario no pidió menos movimiento y siempre desde un handler directo.
+    const REDUCED_MOTION_QUERY = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null;
+
+    function prefersReducedMotion() {
+      return !!(REDUCED_MOTION_QUERY && REDUCED_MOTION_QUERY.matches);
+    }
+
+    function triggerHaptic(pattern = 12) {
+      if (prefersReducedMotion()) return false;
+      try {
+        if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return false;
+        return navigator.vibrate(pattern);
+      } catch {
+        return false;
+      }
+    }
 
     function nativePlugin(name) {
       const cap = typeof window !== 'undefined' ? window.Capacitor : null;
@@ -2738,6 +2809,8 @@
         state.foundHeadDates[state.selectedHead.id] = new Date().toISOString();
         if (leafletMap) drawVerifiedHeads(false);
       }
+      // Un solo pulso seco: el hallazgo se confirma con el mismo gesto que lo registra.
+      triggerHaptic(12);
       setIsland(`Funnet · ${state.foundCount}/${state.totalHeads}`, true);
       syncVerifiedCount();
       navigate('funnet', 'push');
@@ -3056,7 +3129,9 @@
     function nearestVerifiedHead(lat, lng) {
       if (!Array.isArray(verifiedHeads) || !verifiedHeads.length) return null;
       let best = null;
-      verifiedHeads.forEach((head) => {
+      // El radar y el aviso de proximidad son sólo de Jernhoder: los testpunkts
+      // de Hidden heads no abren registro ni tocan los contadores.
+      verifiedHeads.filter(head => headCollection(head) !== 'hidden_head').forEach((head) => {
         if (typeof head.latitude !== 'number' || typeof head.longitude !== 'number') return;
         const meters = haversineMeters(lat, lng, head.latitude, head.longitude);
         if (!best || meters < best.meters) best = { head, meters };
@@ -3069,7 +3144,7 @@
     function nearestHeadsByState(lat, lng) {
       const result = { unfound: null, found: null };
       if (!Array.isArray(verifiedHeads)) return result;
-      verifiedHeads.forEach((head) => {
+      verifiedHeads.filter(head => headCollection(head) !== 'hidden_head').forEach((head) => {
         if (typeof head.latitude !== 'number' || typeof head.longitude !== 'number') return;
         const meters = haversineMeters(lat, lng, head.latitude, head.longitude);
         const bucket = isHeadFound(head) ? 'found' : 'unfound';
@@ -3542,7 +3617,7 @@
                 <div class="row between">
                   <div>
                     <b style="font-size:14px;display:inline-flex;align-items:center;gap:6px">${icons.hiddenHead}Hodejakt i regionen</b>
-                    <p class="xs muted mt-2">Utforsk Knaben, Kvinesdal, Åseral og Rødløper</p>
+                    <p class="xs muted mt-2">Utforsk Knaben i Kvinesdal, Åseral og Rødløper</p>
                   </div>
                   ${icons.right}
                 </div>
@@ -3564,7 +3639,7 @@
                 <div id="app-leaflet-map" class="map-canvas"></div>
                 <span class="map-pill map-gps-status" id="map-gps-status" role="status" aria-live="polite" data-state="searching" hidden></span>
                 <div class="map-near-banner" id="map-near-banner" role="alert" hidden>
-                  <p id="map-near-text">Du er i søkesonen. Se deg godt rundt i fjell, murer og krinker og kroker — her er et jernhode gjemt.</p>
+                  <p id="map-near-text">Du er i søkesonen. Se deg rundt i fjell, murer og kroker — her er et jernhode gjemt.</p>
                   <div class="map-near-actions">
                     <button class="map-near-hint" type="button" id="map-near-hint">Se hint</button>
                     <button class="map-near-open" type="button" id="map-near-open">Jeg fant hodet!</button>
@@ -3577,37 +3652,44 @@
                 <div class="map-legend" aria-label="Tegnforklaring">
                   <span><i style="background:var(--accent-found)"></i>Funnet</span>
                   <span><i style="background:var(--accent-jernhoder)"></i>Ikke funnet</span>
-                  ${previewModeEnabled() ? '<span><i class="legend-ring"></i>Hidden heads</span>' : ''}
+                  ${previewModeEnabled() ? '<span><i class="legend-ring"></i>Hidden heads · testpunkter</span>' : ''}
                 </div>
               </div>
-              <div class="bottom-sheet ${state.sheetExpanded ? 'expanded' : ''}" id="draggable-sheet">
-                <div class="sheet-grabber" id="sheet-handle" title="Dra for å utvide"></div>
+              <div class="bottom-sheet ${sheetModeClass(state.sheetMode)}" id="draggable-sheet" data-sheet-mode="${state.sheetMode}">
+                <div class="sheet-grabber" id="sheet-handle" title="Dra for å justere panelet" aria-hidden="true"></div>
                 <div class="row between">
                   <div>
                     <b style="font-size:16px">Kartet over Flekkefjord</b>
                     <p class="xs muted">Stier, vann og byrom — følg sporene etter jernhodene.</p>
                   </div>
-                  <button class="chip" data-nav="filtre">${icons.sliders} Filtrer</button>
+                  <div class="row" style="gap:4px">
+                    <button class="chip" data-nav="filtre">${icons.sliders} Filtrer</button>
+                    <button class="sheet-toggle" id="sheet-toggle" type="button" aria-controls="sheet-body" aria-expanded="${state.sheetMode !== 'compact'}" aria-label="${state.sheetMode === 'compact' ? 'Vis kartpanelet' : 'Skjul kartpanelet'}" title="${state.sheetMode === 'compact' ? 'Vis kartpanelet' : 'Skjul kartpanelet'}">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+                    </button>
+                  </div>
                 </div>
-                <p class="weather-alert" id="weather-alert-kart" hidden></p>
-                <div class="zone-chips" role="group" aria-label="Filtrer etter område">
-                  ${['Alle', ...HEAD_ZONES].map(zone =>
-                    `<button class="chip ${state.mapZone === zone ? 'active' : ''}" data-map-zone="${escapeHtml(zone)}">${escapeHtml(zone)}</button>`
-                  ).join('')}
+                <div class="sheet-body" id="sheet-body">
+                  <p class="weather-alert" id="weather-alert-kart" hidden></p>
+                  <div class="zone-chips" role="group" aria-label="Filtrer etter område">
+                    ${['Alle', ...HEAD_ZONES].map(zone =>
+                      `<button class="chip ${state.mapZone === zone ? 'active' : ''}" data-map-zone="${escapeHtml(zone)}">${escapeHtml(zone)}</button>`
+                    ).join('')}
+                  </div>
+                  <div class="sheet-extra mt-3">
+                    <p class="xs muted">Stier, vann og byrom rundt Flekkefjord. Lagre kartet før turer uten dekning.</p>
+                    <p class="xs muted" id="verified-summary">Dempede felt viser hvor et jernhode ennå gjemmer seg · 107 er målet.</p>
+                    ${previewModeEnabled() ? '<p class="xs muted" id="preview-note">Testpunkter fra HiddenHeads — ikke feltverifisert.</p>' : ''}
+                  </div>
+                  <button class="btn btn-secondary mt-3" data-download-map="flekkefjord-area">
+                    ${state.offlineMaps['flekkefjord-area']
+                      ? `${icons.check} Kartet er lagret for turen`
+                      : state.downloadingMapId === 'flekkefjord-area'
+                        ? 'Lagrer kartet …'
+                        : `${icons.download} Lagre kartet for turen uten nett (12,4 MB)`}
+                  </button>
+                  <button class="btn btn-primary mt-2" data-nav="detaljer">Utforsk «${trail.title}» →</button>
                 </div>
-                <div class="sheet-extra mt-3">
-                  <p class="xs muted">Kartet viser stier, vann og byrom rundt Flekkefjord. Lagre det før turer uten dekning.</p>
-                  <p class="xs muted" id="verified-summary">Dempede felt viser steder der et jernhode ennå gjemmer seg · 107 er målet.</p>
-                  ${previewModeEnabled() ? '<p class="xs muted" id="preview-note">Forhåndsvisning: Hidden heads er testpunkter, ikke feltverifisert.</p>' : ''}
-                </div>
-                <button class="btn btn-secondary mt-3" data-download-map="flekkefjord-area">
-                  ${state.offlineMaps['flekkefjord-area']
-                    ? `${icons.check} Kartet er lagret for turen`
-                    : state.downloadingMapId === 'flekkefjord-area'
-                      ? 'Lagrer kartet …'
-                      : `${icons.download} Lagre kartet for turen uten nett (12,4 MB)`}
-                </button>
-                <button class="btn btn-primary mt-2" data-nav="detaljer">Utforsk «${trail.title}» →</button>
               </div>
             </div>`;
 
@@ -4028,7 +4110,7 @@
 
               <div class="card mt-4" style="padding:20px">
                 <img src="./assets/flekkefjord-sparebank.svg" alt="Flekkefjord Sparebank" style="height:34px;display:block" onerror="this.style.display='none'">
-                <p class="small muted mt-4">Med støtte fra Flekkefjord Sparebank kan vi utvikle en rolig og engasjerende løsning for både innbyggere og besøkende — uten reklame på kartet.</p>
+                <p class="small muted mt-4">Med støtte fra Flekkefjord Sparebank kan vi lage en rolig, reklamefri opplevelse for innbyggere og besøkende.</p>
               </div>
 
               <button class="btn btn-secondary mt-4" data-nav="sammen">Oppdag sammen med familien →</button>
@@ -4119,7 +4201,7 @@
 
               <div class="card card-interactive mt-2" data-nav="region">
                 <div class="row between">
-                  <div class="row" style="gap:10px">${icons.mountain}<div><b class="small">Hodejakt i regionen</b><p class="xs muted">Flekkefjord, Knaben og Åseral</p></div></div>
+                  <div class="row" style="gap:10px">${icons.mountain}<div><b class="small">Hodejakt i regionen</b><p class="xs muted">Flekkefjord, Knaben (Kvinesdal) og Åseral</p></div></div>
                   ${icons.right}
                 </div>
               </div>
@@ -4243,15 +4325,17 @@
       return Array.isArray(state.foundHeadIds) && state.foundHeadIds.indexOf(head.id) !== -1;
     }
 
-    // ---------- Preview de Hidden heads (apagado por defecto) ----------
-    // Un solo interruptor: la constante o ?preview=1. Con el preview apagado
-    // la app carga sólo los 103 Jernhoder, como siempre. Para retirarlo basta
-    // borrar data/hidden-heads-preview.json y este bloque de dos líneas.
-    const PREVIEW_MODE = false;
-    const PREVIEW_QUERY = /(^|[?&])preview=1(&|$)/;
+    // ---------- Preview de Hidden heads (visible por defecto) ----------
+    // Fase de campo: los 7 Hidden heads se ven sin flags. Un solo interruptor
+    // los apaga: ?preview=0. ?preview=1 sigue forzando el encendido y
+    // PREVIEW_MODE = false los retira de una vez antes de entregar al cliente.
+    const PREVIEW_MODE = true;
+    const PREVIEW_QUERY = /[?&]preview=(0|1)(?:&|$)/;
 
     function previewModeEnabled() {
-      return PREVIEW_MODE === true || PREVIEW_QUERY.test(window.location.search);
+      const match = PREVIEW_QUERY.exec(window.location.search);
+      if (match) return match[1] === '1';
+      return PREVIEW_MODE === true;
     }
 
     // Modelo único de pieza: la colección se normaliza y la foto es opcional.
@@ -4393,9 +4477,11 @@
           <p class="xs muted" style="margin:2px 0 0">${escapeHtml(head.zone)}</p>
           ${coords ? `<p class="xs muted tabular" style="margin:2px 0 0">${coords}</p>` : ''}
           ${isHeadFound(head) ? '<p class="xs" style="margin:6px 0 0;display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;background:var(--accent-found-soft);border:1px solid rgba(92, 122, 103, 0.35);color:var(--forest);font-weight:700">✓ Funnet</p>' : ''}
-          <div class="row" style="gap:6px;margin-top:8px">
+          ${hidden
+            ? '<p class="xs muted" style="margin:8px 0 0;font-weight:600">Testpunkt · ikke en del av Jernhoder-samlingen</p>'
+            : `<div class="row" style="gap:6px;margin-top:8px">
             <button class="btn btn-primary" style="min-height:44px;padding:0 14px;font-size:12.5px" data-open-head="${escapeHtml(head.id)}">Let her</button>
-          </div>
+          </div>`}
           ${nearLine}
           ${drive}
         </div>
@@ -4502,7 +4588,8 @@
     }
 
     // Mancha orgánica (zoom >= 15): misma curva de 56 puntos y mismo centro
-    // desplazado 18-25 m; sin stroke duro, sin núcleo ni degradado.
+    // desplazado 18-25 m; sin stroke duro, sin núcleo ni degradado. Es el
+    // fondo del glifo: no recibe toques para no duplicar el popup.
     function searchZoneBlob(head, found) {
       const color = headAccent(head, found);
       return L.polygon(searchZoneOutline(head), {
@@ -4517,7 +4604,7 @@
         smoothFactor: 0,
         lineJoin: 'round',
         lineCap: 'round',
-        interactive: true,
+        interactive: false,
         className: `search-zone-blob${found ? ' is-found' : ''}${headCollection(head) === 'hidden_head' ? ' is-hidden-head' : ''}`
       });
     }
@@ -4571,7 +4658,9 @@
       headLayer.clearLayers();
       headMarkers.clear();
       const bounds = [];
-      const far = leafletMap.getZoom() < LOD_BLOB_MIN_ZOOM;
+      // Cerca: la mancha orgánica da el área de búsqueda y el glifo se dibuja
+      // encima (legible y clicable). Lejos: sólo el glifo de tamaño fijo.
+      const near = leafletMap.getZoom() >= LOD_BLOB_MIN_ZOOM;
       // Lo encontrado se dibuja al final: con glifos solapados manda el hallazgo.
       const heads = visibleHeads()
         .slice()
@@ -4580,7 +4669,15 @@
         bounds.push([head.latitude, head.longitude]);
         const id = String(head.id);
         const found = isHeadFound(head);
-        const marker = far ? searchGlyph(head, found) : searchZoneBlob(head, found);
+        if (near) {
+          const blob = searchZoneBlob(head, found);
+          if (newlyAddedHeadIds.has(id)) {
+            blob.options.className = `${blob.options.className || ''} is-newly-added`.trim();
+          }
+          // Primero la mancha; el glifo va después y recibe el popup/aria.
+          blob.addTo(headLayer);
+        }
+        const marker = searchGlyph(head, found);
         // Si el marcador acaba de aparecer, conserva el pulso aunque se redibuje.
         if (newlyAddedHeadIds.has(id)) {
           marker.options.className = `${marker.options.className || ''} is-newly-added`.trim();
@@ -4712,13 +4809,19 @@
       try {
         const data = await fetchVerifiedHeadsData();
         if (!data) return;
-        const previousKey = headIds(verifiedHeads).join(',');
-        const nextKey = headIds(data.points).join(',');
+        // Los Hidden heads del preview no se pierden al re-chequear ni entran
+        // en la clave de «vistos»: se conservan tal cual estaban.
+        const previewHeads = verifiedHeads.filter(head => headCollection(head) === 'hidden_head');
+        const jernhoder = data.points
+          .map(normalizeHead)
+          .filter(head => head.id && head.latitude !== null && head.longitude !== null);
+        const previousKey = headIds(verifiedHeads.filter(head => headCollection(head) !== 'hidden_head')).join(',');
+        const nextKey = headIds(jernhoder).join(',');
         registerVerifiedHeads(data.points);
         if (nextKey !== previousKey) {
-          verifiedHeads = data.points;
+          verifiedHeads = jernhoder.concat(previewHeads);
           state.verifiedMeta = {
-            published: data.published || data.points.length,
+            published: data.published || jernhoder.length,
             totalTarget: data.totalTarget || state.totalHeads
           };
           drawVerifiedHeads(false);
@@ -4779,6 +4882,117 @@
         <button class="new-head-card-close" type="button" id="new-head-close" aria-label="Lukk" title="Lukk">×</button>
         ${newHeadCardHtml()}`;
       stage.appendChild(card);
+      attachNewHeadSwipe(card);
+    }
+
+    // Swipe del aviso: hacia abajo o hacia el lado. El umbral es el 32 % de la
+    // dimensión con un mínimo de 48 px; la × sigue siendo la vía accesible.
+    function attachNewHeadSwipe(card) {
+      const MIN_CLOSE = 48;
+      const RATIO = 0.32;
+      let active = false;
+      let startX = 0;
+      let startY = 0;
+      let lastX = 0;
+      let lastY = 0;
+      let lastT = 0;
+      let velocityX = 0;
+      let velocityY = 0;
+      let pointerId = null;
+      let hapticFired = false;
+
+      function metrics(dx, dy) {
+        const vertical = Math.abs(dy) >= Math.abs(dx);
+        const height = card.offsetHeight || 120;
+        const width = card.offsetWidth || 320;
+        const limit = Math.max(MIN_CLOSE, (vertical ? height : width) * RATIO);
+        const distance = vertical ? Math.max(0, dy) : Math.abs(dx);
+        return { vertical, limit, distance, height, width };
+      }
+
+      card.addEventListener('pointerdown', event => {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        if (event.target.closest('button, a, input, textarea, select')) return;
+        active = true;
+        pointerId = event.pointerId;
+        startX = lastX = event.clientX;
+        startY = lastY = event.clientY;
+        lastT = event.timeStamp;
+        velocityX = velocityY = 0;
+        hapticFired = false;
+        try { card.setPointerCapture(event.pointerId); } catch {}
+        card.style.animation = 'none';
+        card.style.transition = 'none';
+        card.classList.add('is-swiping');
+      });
+
+      card.addEventListener('pointermove', event => {
+        if (!active || event.pointerId !== pointerId) return;
+        const dx = event.clientX - startX;
+        const dy = event.clientY - startY;
+        const dt = Math.max(1, event.timeStamp - lastT);
+        velocityX = (event.clientX - lastX) / dt;
+        velocityY = (event.clientY - lastY) / dt;
+        lastX = event.clientX;
+        lastY = event.clientY;
+        lastT = event.timeStamp;
+
+        const { vertical, limit, distance } = metrics(dx, dy);
+        // Un tirón hacia arriba no cierra: apenas se resiste.
+        const offsetY = vertical ? (dy < 0 ? dy * 0.25 : dy) : 0;
+        const offsetX = vertical ? 0 : dx;
+        const armed = distance >= limit;
+        if (armed && !hapticFired) {
+          // Un único pulso por gesto, también si el dedo cruza dos veces.
+          hapticFired = true;
+          triggerHaptic(12);
+        }
+        card.style.transform = `translate3d(${offsetX}px, ${offsetY}px, 0) scale(${armed ? 0.98 : 1})`;
+        card.style.opacity = armed ? '0.92' : '1';
+      });
+
+      const end = event => {
+        if (!active || event.pointerId !== pointerId) return;
+        active = false;
+        const dx = event.clientX - startX;
+        const dy = event.clientY - startY;
+        const { vertical, limit, distance, height, width } = metrics(dx, dy);
+        const reduced = prefersReducedMotion();
+        const speed = vertical ? Math.max(0, velocityY) : Math.abs(velocityX);
+        // Cierre por umbral (>= 48 px) o por velocidad clara una vez superado
+        // el mínimo; un roce corto nunca cierra el aviso.
+        const shouldClose = distance >= limit || (distance >= MIN_CLOSE && speed >= 0.8);
+
+        if (shouldClose) {
+          if (!reduced) {
+            const outX = vertical ? dx : (dx < 0 ? -1 : 1) * (width + 48);
+            const outY = vertical ? height + 48 : dy;
+            card.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms var(--ease-out)';
+            card.style.transform = `translate3d(${outX}px, ${outY}px, 0) scale(0.98)`;
+            card.style.opacity = '0';
+          }
+          setTimeout(() => dismissNewHeadCard(), reduced ? 0 : 220);
+          return;
+        }
+
+        // No llegó: retorno suave y estado visual original.
+        card.classList.remove('is-swiping');
+        if (!reduced) {
+          card.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms var(--ease-out)';
+        } else {
+          card.style.transition = 'none';
+        }
+        card.style.transform = 'translate3d(0, 0, 0) scale(1)';
+        card.style.opacity = '1';
+        setTimeout(() => {
+          card.style.transition = '';
+          card.style.transform = '';
+          card.style.opacity = '';
+        }, reduced ? 0 : 260);
+      };
+
+      card.addEventListener('pointerup', end);
+      card.addEventListener('pointercancel', end);
     }
 
     // Cierra la tarjeta y marca como vistos los IDs publicados ahora mismo: no
@@ -4787,7 +5001,9 @@
       newHeadCardDismissed = true;
       pendingNewHeads = [];
       clearTimeout(newHeadPulseTimer);
-      saveKnownHeadIds(headIds(verifiedHeads));
+      // Sólo los Jernhoder publicados cuentan como «vistos»: el preview de
+      // Hidden heads nunca escribe en jernhoder_known_heads_v1.
+      saveKnownHeadIds(headIds(verifiedHeads.filter(head => headCollection(head) !== 'hidden_head')));
       const card = document.getElementById('new-head-card');
       if (!card) return;
       const hadFocus = card.contains(document.activeElement);
@@ -4870,6 +5086,25 @@
       }, 2600);
     }
 
+    // Vista inicial de campo: Flekkefjord, Hidra, Andabeløy y Brufjell en el
+    // mismo encuadre. Las anclas son fijas para no encuadrar outliers de las
+    // zonas (Sira/Gyland) que alejarían el mapa del fiordo. Sigue por debajo
+    // del LOD 15: se dibujan glifos, no manchas gigantes.
+    const FIELD_VIEW_ANCHORS = [
+      [58.2975, 6.6625], // Flekkefjord
+      [58.2166, 6.5360], // Hidra · Kirkehamn
+      [58.2331, 6.6680], // Andabeløy · fergeleiet
+      [58.2723, 6.3913]  // Brufjell
+    ];
+
+    function fitInitialFieldView() {
+      if (!leafletMap || !window.L) return;
+      leafletMap.fitBounds(L.latLngBounds(FIELD_VIEW_ANCHORS), {
+        padding: [36, 36],
+        animate: false
+      });
+    }
+
     function mountLeaflet() {
       const box = document.getElementById('app-leaflet-map');
       if (!box || !window.L) return;
@@ -4878,7 +5113,7 @@
         leafletMap = null;
         headLayer = null;
       }
-      leafletMap = L.map(box, { zoomControl: false, attributionControl: false }).setView([58.2975, 6.6625], 14);
+      leafletMap = L.map(box, { zoomControl: false, attributionControl: false, zoomSnap: 0.25 }).setView([58.2975, 6.6625], 14);
       mapGpsMarker = null;
       mapGpsHalo = null;
       const gpsPill = document.getElementById('map-gps-status');
@@ -4893,6 +5128,7 @@
         if (state.screen === 'kart') drawVerifiedHeads(false);
       });
       drawVerifiedHeads(false);
+      fitInitialFieldView();
       syncVerifiedCount();
       // GPS-økten er global: kommer man til kartet med GPS på fra Underveis,
       // startes kartets sporing med en gang, uten ny tillatelsesprompt.
@@ -4913,22 +5149,83 @@
       return (pxPerSecond / 1000) * deceleration / (1 - deceleration);
     }
 
+    // Tres posiciones de la hoja: compacta (asa + título), media (chips) y
+    // expandida (nota de campo). La hoja vive en el flujo, así que al plegarse
+    // el mapa gana altura real; el canvas se re-mide al terminar el snap.
+    const SHEET_MODES = ['compact', 'medium', 'expanded'];
+
+    function sheetModeClass(mode) {
+      if (mode === 'compact') return 'collapsed';
+      if (mode === 'expanded') return 'expanded';
+      return '';
+    }
+
+    function resizeLeafletSoon() {
+      if (!leafletMap) return;
+      const tick = () => {
+        if (!leafletMap) return;
+        try { leafletMap.invalidateSize({ animate: false }); } catch {}
+      };
+      requestAnimationFrame(tick);
+      setTimeout(tick, 120);
+      setTimeout(tick, 280);
+    }
+
+    function applySheetMode(mode, options = {}) {
+      if (SHEET_MODES.indexOf(mode) === -1) mode = 'medium';
+      const previous = state.sheetMode;
+      state.sheetMode = mode;
+      const sheet = document.getElementById('draggable-sheet');
+      if (sheet) {
+        sheet.classList.toggle('collapsed', mode === 'compact');
+        sheet.classList.toggle('expanded', mode === 'expanded');
+        sheet.dataset.sheetMode = mode;
+        const expanded = mode !== 'compact';
+        ['sheet-toggle'].forEach(id => {
+          const control = document.getElementById(id);
+          if (!control) return;
+          const label = expanded ? 'Skjul kartpanelet' : 'Vis kartpanelet';
+          control.setAttribute('aria-expanded', String(expanded));
+          control.setAttribute('aria-label', label);
+          control.setAttribute('title', label);
+        });
+      }
+      resizeLeafletSoon();
+      if (options.haptic && previous !== mode) triggerHaptic(12);
+      return previous !== mode;
+    }
+
     function attachSheetGesture() {
       const sheet = document.getElementById('draggable-sheet');
       const handle = document.getElementById('sheet-handle');
       if (!sheet || !handle) return;
 
-      const TRAVEL = 110;
-      const COLLAPSED_OFFSET = 0;
+      const TRAVEL = 120;
       let startY = 0;
       let lastY = 0;
       let lastT = 0;
       let velocity = 0;
       let dragging = false;
+      let startMode = 'medium';
+
+      // Límites elásticos: dentro del recorrido 1:1; fuera, delta * 0.25.
+      function dragOffset(raw) {
+        const index = Math.max(0, SHEET_MODES.indexOf(startMode));
+        const up = index < SHEET_MODES.length - 1 ? TRAVEL : 0;
+        const down = index > 0 ? TRAVEL : 0;
+        if (raw < 0) {
+          const distance = -raw;
+          if (distance <= up) return raw;
+          return -up - (distance - up) * 0.25;
+        }
+        if (raw <= down) return raw;
+        return down + (raw - down) * 0.25;
+      }
 
       handle.addEventListener('pointerdown', e => {
         dragging = true;
-        handle.setPointerCapture(e.pointerId);
+        startMode = state.sheetMode;
+        try { handle.setPointerCapture(e.pointerId); } catch {}
         startY = lastY = e.clientY;
         lastT = e.timeStamp;
         velocity = 0;
@@ -4941,13 +5238,7 @@
         velocity = (e.clientY - lastY) / dt;
         lastY = e.clientY;
         lastT = e.timeStamp;
-
-        const raw = e.clientY - startY;
-        const sign = Math.sign(raw) || 1;
-        const clamped = Math.max(-TRAVEL, Math.min(TRAVEL, raw));
-        const spill = rubberband(Math.abs(raw) - TRAVEL, TRAVEL);
-        const y = clamped + (Math.abs(raw) > TRAVEL ? sign * spill : 0);
-        sheet.style.transform = `translateY(${y + COLLAPSED_OFFSET}px)`;
+        sheet.style.transform = `translateY(${dragOffset(e.clientY - startY)}px)`;
       });
 
       const end = e => {
@@ -4955,14 +5246,30 @@
         dragging = false;
         const raw = e.clientY - startY;
         const projected = raw + projectVelocity(velocity * 1000);
-        sheet.style.transition = '';
+        const reduced = prefersReducedMotion();
+        // Asentamiento de 240 ms; con reduced-motion el estado cambia igual,
+        // pero sin animación de settle.
+        sheet.style.transition = reduced ? 'none' : 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
         sheet.style.transform = '';
-        if (projected < -TRAVEL * 0.5) state.sheetExpanded = true;
-        else if (projected > TRAVEL * 0.5) state.sheetExpanded = false;
-        sheet.classList.toggle('expanded', state.sheetExpanded);
+        const index = Math.max(0, SHEET_MODES.indexOf(startMode));
+        let nextMode = startMode;
+        if (projected < -TRAVEL * 0.5 && index < SHEET_MODES.length - 1) nextMode = SHEET_MODES[index + 1];
+        else if (projected > TRAVEL * 0.5 && index > 0) nextMode = SHEET_MODES[index - 1];
+        applySheetMode(nextMode, { haptic: nextMode !== startMode });
+        setTimeout(() => { sheet.style.transition = ''; }, reduced ? 0 : 280);
       };
       handle.addEventListener('pointerup', end);
       handle.addEventListener('pointercancel', end);
+
+      const toggle = document.getElementById('sheet-toggle');
+      if (toggle) {
+        toggle.addEventListener('click', () => {
+          // Control explícito: compacta <-> media. El arrastre conserva la
+          // posición expandida como tercer escalón.
+          const next = state.sheetMode === 'compact' ? 'medium' : 'compact';
+          applySheetMode(next, { haptic: true });
+        });
+      }
     }
 
     function attachEdgeBack(view) {
@@ -5081,7 +5388,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v9';
+    const APP_VERSION_FALLBACK = 'jernhoder-v10';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {

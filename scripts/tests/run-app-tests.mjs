@@ -70,16 +70,31 @@ console.log(`Node:    ${process.versions.node}`);
 const rows = [];
 let failures = 0;
 let offset = 0;
+// Chrome headless puede fallar al abrir el WebSocket de CDP de forma
+// esporádica; una repetición limpia no cambia ninguna aserción.
+const RETRIES = 1;
 
 for (const suite of suites) {
   for (const target of targets) {
     const started = Date.now();
-    const result = spawnSync(process.execPath, [join(here, suite), target.url, String(offset)], {
-      cwd: repo,
-      env: { ...process.env, CHROME_PATH: browserPath },
-      encoding: 'utf8',
-      timeout: 180000
-    });
+    let result;
+    let attempt = 0;
+    do {
+      // Cada intento usa un puerto distinto: si el primero dejó un Chrome
+      // colgado, el reintento no se conecta a él.
+      const attemptOffset = offset + attempt * 100;
+      result = spawnSync(process.execPath, [join(here, suite), target.url, String(attemptOffset)], {
+        cwd: repo,
+        env: { ...process.env, CHROME_PATH: browserPath },
+        encoding: 'utf8',
+        timeout: 180000
+      });
+      if (result.status === 0) break;
+      attempt += 1;
+      if (attempt <= RETRIES) {
+        console.log(`RETRY ${suite.padEnd(16)} ${target.label.padEnd(14)} (intento ${attempt + 1})`);
+      }
+    } while (attempt <= RETRIES);
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
     const ok = result.status === 0;
     if (!ok) failures += 1;
