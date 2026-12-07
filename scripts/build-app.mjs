@@ -1,7 +1,9 @@
-// Build the production app.html from the readable source in src/app.html:
-// - extracts and minifies the inline CSS into app.css
-// - minifies the inline JS with terser
-// - links app.css and keeps the HTML small (target: < 120 KB)
+// Build the production app from the readable sources in src/:
+// - minifies src/app.css      -> app.css
+// - minifies src/app-runtime.js -> app-runtime.js
+// - assembles app.html from src/app.html, which already links ./app.css and
+//   ./app-runtime.js at the same place the inline blocks used to be
+//   (target: each file, and the three together, small)
 //
 // Usage: npm run build:app
 
@@ -12,22 +14,23 @@ const require = createRequire(import.meta.url);
 const { minify: terserMinify } = require('terser');
 const { minify: cssoMinify } = require('csso');
 
-const SRC = 'src/app.html';
+const SRC_HTML = 'src/app.html';
+const SRC_CSS = 'src/app.css';
+const SRC_JS = 'src/app-runtime.js';
 const OUT_HTML = 'app.html';
 const OUT_CSS = 'app.css';
+const OUT_JS = 'app-runtime.js';
 
-const source = fs.readFileSync(SRC, 'utf8');
+const html = fs.readFileSync(SRC_HTML, 'utf8');
+const cssRaw = fs.readFileSync(SRC_CSS, 'utf8');
+const jsRaw = fs.readFileSync(SRC_JS, 'utf8');
 
-const styleOpen = source.indexOf('<style>');
-const styleClose = source.indexOf('</style>');
-const scriptOpen = source.lastIndexOf('<script>');
-const scriptClose = source.lastIndexOf('</script>');
-
-if (styleOpen === -1 || styleClose === -1) throw new Error('no <style> block in source');
-if (scriptOpen === -1 || scriptClose === -1) throw new Error('no inline <script> block in source');
-
-const cssRaw = source.slice(styleOpen + 7, styleClose);
-const jsRaw = source.slice(scriptOpen + 8, scriptClose);
+// La fuente debe estar ya extraída: si vuelve a aparecer CSS o JS inline,
+// alguien editó el HTML por el camino equivocado.
+if (!html.includes('href="./app.css"')) throw new Error('src/app.html does not link ./app.css');
+if (!html.includes('src="./app-runtime.js"')) throw new Error('src/app.html does not load ./app-runtime.js');
+if (/<style[\s>]/i.test(html)) throw new Error('inline <style> found in src/app.html');
+if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(html)) throw new Error('inline <script> found in src/app.html');
 
 const cssMin = cssoMinify(cssRaw).css;
 const jsMin = await terserMinify(jsRaw, {
@@ -37,28 +40,54 @@ const jsMin = await terserMinify(jsRaw, {
 });
 if (jsMin.error) throw jsMin.error;
 
-const head = source.slice(0, styleOpen);
-const between = source.slice(styleClose + 8, scriptOpen + 8);
-const tail = source.slice(scriptClose);
+const cssOut = '/* Jernhoder app — generado por scripts/build-app.mjs desde src/app.css */\n' + cssMin + '\n';
+const jsOut = '/* Jernhoder app runtime — generado por scripts/build-app.mjs desde src/app-runtime.js */\n' + jsMin.code + '\n';
 
-const html = head + '<link rel="stylesheet" href="./app.css">' + between + jsMin.code + tail;
-
-fs.writeFileSync(OUT_CSS, '/* Jernhoder app — generado por scripts/build-app.mjs desde src/app.html */\n' + cssMin + '\n', 'utf8');
+fs.writeFileSync(OUT_CSS, cssOut, 'utf8');
+fs.writeFileSync(OUT_JS, jsOut, 'utf8');
 fs.writeFileSync(OUT_HTML, html, 'utf8');
 
-const dataUris = (html.match(/data:image\//g) || []).length;
-const size = Buffer.byteLength(html);
-const cssSize = Buffer.byteLength(cssMin);
+// El HTML ya no lleva CSS ni JS inline: las tres salidas forman el payload real.
+const everything = html + cssOut + jsOut;
+const dataUris = (everything.match(/data:image\//g) || []).length;
+const htmlSize = Buffer.byteLength(html);
+const cssSize = Buffer.byteLength(cssOut);
+const jsSize = Buffer.byteLength(jsOut);
+const totalSize = htmlSize + cssSize + jsSize;
+const gzipTotal = require('node:zlib').gzipSync(Buffer.from(everything)).length;
+
+// Presupuestos por fichero. El techo histórico de 120 KB era del app.html monolítico
+// (CSS y JS inline); tras el split se vigila cada salida y el total no debe crecer
+// sobre el payload previo al split (150.646 B) con un margen del 3 %.
+const BUDGET = {
+  html: 120 * 1024,
+  css: 40 * 1024,
+  js: 130 * 1024,
+  total: 155000
+};
 
 console.log(JSON.stringify({
-  'app.html': `${(size / 1024).toFixed(1)} KB`,
+  'app.html': `${(htmlSize / 1024).toFixed(1)} KB`,
   'app.css': `${(cssSize / 1024).toFixed(1)} KB`,
-  under120KB: size < 120 * 1024,
+  'app-runtime.js': `${(jsSize / 1024).toFixed(1)} KB`,
+  total: `${(totalSize / 1024).toFixed(1)} KB`,
+  totalBytes: totalSize,
+  totalGzip: `${(gzipTotal / 1024).toFixed(1)} KB`,
+  budget: BUDGET,
+  under120KB: htmlSize < BUDGET.html,
+  jsLinked: html.includes('src="./app-runtime.js"'),
+  cssLinked: html.includes('href="./app.css"'),
   dataUris,
-  gpsPresent: html.includes('gps-toggle') || html.includes('watchPosition'),
-  cssLinked: html.includes('href="./app.css"')
+  gpsPresent: everything.includes('gps-toggle') || everything.includes('watchPosition')
 }, null, 2));
 
 if (dataUris > 0) {
   throw new Error('data URIs found in build output');
 }
+if (!html.includes('src="./app-runtime.js"')) {
+  throw new Error('app-runtime.js is not linked from app.html');
+}
+if (htmlSize > BUDGET.html) throw new Error(`app.html ${htmlSize} B exceeds ${BUDGET.html} B`);
+if (cssSize > BUDGET.css) throw new Error(`app.css ${cssSize} B exceeds ${BUDGET.css} B`);
+if (jsSize > BUDGET.js) throw new Error(`app-runtime.js ${jsSize} B exceeds ${BUDGET.js} B`);
+if (totalSize > BUDGET.total) throw new Error(`total payload ${totalSize} B exceeds ${BUDGET.total} B`);

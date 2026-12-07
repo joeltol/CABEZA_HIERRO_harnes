@@ -68,7 +68,7 @@ DirectoryIndex index.html
 # </IfModule>
 `;
 
-const FILES = ['index.html', 'landing.html', 'app.html', 'app.css', 'app.js', 'web.html', 'base.css', 'style.css', 'manifest.webmanifest', 'sw.js'];
+const FILES = ['index.html', 'landing.html', 'app.html', 'app.css', 'app-runtime.js', 'app.js', 'web.html', 'base.css', 'style.css', 'manifest.webmanifest', 'sw.js'];
 const DIRS = ['assets', 'vendor', 'data'];
 
 function copyDir(from, to) {
