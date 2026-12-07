@@ -3947,6 +3947,8 @@
                   <button class="btn btn-secondary" style="flex:1;min-width:150px" id="backup-import">Gjenopprett</button>
                 </div>
               </div>
+
+              <p class="xs muted mt-4 tabular" id="app-version" style="text-align:center;opacity:.6">Versjon: …</p>
             </div>`;
         }
 
@@ -4361,6 +4363,29 @@
     document.addEventListener('pointerup', clearPress, { passive: true });
     document.addEventListener('pointercancel', clearPress, { passive: true });
 
+    // Versión visible en «Min profil»: se lee el nombre real del caché activo en
+    // caches.keys() para no mostrar nunca una versión desfasada. render() es
+    // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
+    const APP_VERSION_FALLBACK = 'jernhoder-v6';
+    async function syncAppVersion() {
+      let label = APP_VERSION_FALLBACK;
+      try {
+        if (typeof caches !== 'undefined' && caches.keys) {
+          const keys = await caches.keys();
+          const versions = keys
+            .map(key => /^jernhoder-v(\d+)$/.exec(key))
+            .filter(Boolean)
+            .map(match => ({ key: match[0], num: Number(match[1]) }))
+            .sort((a, b) => b.num - a.num);
+          if (versions.length) label = versions[0].key;
+        }
+      } catch {}
+      try {
+        const el = document.getElementById('app-version');
+        if (el) el.textContent = `Versjon: ${label}`;
+      } catch {}
+    }
+
     function render(direction = 'fade') {
       const meta = screenMeta.find(s => s.id === state.screen) || screenMeta[0];
       const viewport = document.getElementById('app-viewport');
@@ -4396,6 +4421,9 @@
 
       renderInspector();
       updateWeatherUI();
+
+      // La línea de versión se completa en async sobre el placeholder ya pintado.
+      if (meta.id === 'profil') syncAppVersion();
 
       // GPS er globalt: en aktiv økt skal vises umiddelbart på den nye skjermen,
       // med siste kjente nøyaktighet og avstand.
@@ -4874,6 +4902,8 @@
         // updateViaCache:'none' => el navegador revalida sw.js en cada navegación,
         // sin quedarse con la copia HTTP cacheada hasta 24 h.
         navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
+        // Con el SW listo ya se conoce el caché activo: refresca la versión visible.
+        navigator.serviceWorker.ready.then(() => syncAppVersion()).catch(() => {});
         // Si ya había un service worker y se activa uno nuevo, recarga una sola vez
         // para que la app pinte el código nuevo sin que el usuario haga nada.
         const hadController = Boolean(navigator.serviceWorker.controller);
@@ -4881,6 +4911,14 @@
           if (!hadController || restoredFromBfcache) return;
           reloadOnce();
         });
+      });
+      // Al volver a la app (uso real en el móvil) se busca una versión nueva del SW,
+      // sin esperar a la próxima navegación. No toca sessionStorage ni localStorage.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        navigator.serviceWorker.getRegistration()
+          .then(reg => reg && reg.update())
+          .catch(() => {});
       });
     }
 

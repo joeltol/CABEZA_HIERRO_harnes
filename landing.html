@@ -200,6 +200,14 @@
           reloadOnce();
         });
       });
+      // Al volver a la pestaña/app se busca una versión nueva del SW, sin esperar
+      // a la próxima navegación. No toca sessionStorage ni localStorage.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        navigator.serviceWorker.getRegistration()
+          .then(reg => reg && reg.update())
+          .catch(() => {});
+      });
     }
   </script>
 </body>
