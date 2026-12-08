@@ -2099,6 +2099,35 @@
       closeRevealToCollection();
     }
 
+    // Contador gamificado: 24 → 25 con un salto breve ~300 ms después de abrir
+    // (cuando la foto ya se ha asentado). Con reduced-motion se pinta el valor
+    // final sin animación ni pulso.
+    function animateRevealCount(overlay, target) {
+      const el = overlay.querySelector('#reveal-count');
+      if (!el) return;
+      const start = Math.max(0, target - 1);
+      el.textContent = String(start);
+      if (prefersReducedMotion()) {
+        el.textContent = String(target);
+        return;
+      }
+      const delay = 300;
+      const duration = 420;
+      window.setTimeout(() => {
+        const begin = performance.now();
+        const tick = now => {
+          const k = Math.min(1, (now - begin) / duration);
+          const eased = 1 - Math.pow(1 - k, 3);
+          el.textContent = String(Math.round(start + (target - start) * eased));
+          if (k < 1) { requestAnimationFrame(tick); return; }
+          el.textContent = String(target);
+          el.classList.add('is-bumped');
+          window.setTimeout(() => el.classList.remove('is-bumped'), 700);
+        };
+        requestAnimationFrame(tick);
+      }, delay);
+    }
+
     function openReveal(head, registered) {
       if (!head) return false;
       revealPreviousFocus = document.activeElement;
@@ -2112,7 +2141,7 @@
         <p class="reveal-number tabular" id="reveal-number">${number}</p>
         <div class="reveal-media">${revealMediaHtml(head)}</div>
         <p class="reveal-meta"><span>${escapeHtml(head.zone)}</span><span class="tabular">${todayLabel()}</span></p>
-        <p class="reveal-note tabular">${t('revealFoundNote')} · ${state.foundCount} / ${activeHeadsTotal()}</p>
+        <p class="reveal-note tabular">${t('revealFoundNote')} · <span class="reveal-count" id="reveal-count">${Math.max(0, state.foundCount - 1)}</span> / ${activeHeadsTotal()}</p>
         <div class="reveal-actions">
           <button class="btn btn-primary" type="button" id="reveal-share">${icons.share}<span>${t('revealShare')}</span></button>
           <button class="btn btn-secondary" type="button" id="reveal-save">${t('revealSave')}</button>
@@ -2127,6 +2156,7 @@
         try { dialog.focus({ preventScroll: true }); } catch {}
       }
       document.addEventListener('keydown', onRevealKeydown);
+      animateRevealCount(overlay, state.foundCount);
       void registered;
       return true;
     }

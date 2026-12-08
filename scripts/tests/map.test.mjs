@@ -1704,6 +1704,12 @@ try {
     const photo = document.querySelector('#head-reveal img.reveal-photo');
     return Boolean(photo && photo.complete && photo.naturalWidth > 0);
   })()`, 8000);
+  // v17b: el contador del modal salta 24 → 25 animado; aquí esperamos a que aterrice.
+  const revealCountSettled = await browser.waitFor(`(() => {
+    const count = document.getElementById('reveal-count');
+    const badge = document.getElementById('nav-badge');
+    return Boolean(count && badge && count.textContent.trim() === badge.textContent.trim());
+  })()`, 5000);
   results.reveal = await browser.evaluate(`(() => {
     const overlay = document.getElementById('head-reveal');
     const dialog = overlay ? overlay.querySelector('[role="dialog"]') : null;
@@ -1720,6 +1726,15 @@ try {
       note: (document.querySelector('.reveal-note')?.textContent || '').replace(/\\s+/g, ' ').trim(),
       photo: photo ? { src: photo.getAttribute('src') || '', loaded: photo.complete && photo.naturalWidth > 0 } : null,
       hasClose: Boolean(document.getElementById('reveal-close')),
+      count: (document.getElementById('reveal-count')?.textContent || '').trim(),
+      mediaAnimation: (() => {
+        const media = document.querySelector('.reveal-media');
+        return media ? getComputedStyle(media).animationName : '';
+      })(),
+      overlayBackground: (() => {
+        const overlay = document.getElementById('head-reveal');
+        return overlay ? getComputedStyle(overlay).backgroundColor : '';
+      })(),
       focused: document.activeElement === dialog || Boolean(dialog && dialog.contains(document.activeElement)),
       haptics: window.__haptics.slice(),
       badge: (document.getElementById('nav-badge')?.textContent || '').trim(),
@@ -1756,12 +1771,21 @@ try {
   expect(/\/\s*103$/.test(results.reveal.note),
     'the reveal should count the public total (103), got "' + results.reveal.note + '"');
 
-  // 16a-v17. Modales de marca: fondo cálido claro (luminancia alta) y contraste
-  // AA medido sobre los colores computados reales.
+  // 16a-v17b. La revelación usa el oscuro cálido de la bienvenida (--night), no
+  // negro ni papel claro, y sigue midiéndose AA sobre los colores computados.
   results.revealContrast = contrastReport(await readComputedStyles(REVEAL_STYLES));
-  expect(results.revealContrast.overlayLuminance >= 0.7,
-    'the reveal overlay should be warm paper, got luminance ' + results.revealContrast.overlayLuminance + ' (' + results.revealContrast.overlay + ')');
+  expect(results.revealContrast.overlay === 'rgb(31, 45, 38)',
+    'the reveal overlay should use the welcome night token, got ' + results.revealContrast.overlay);
+  expect(results.revealContrast.overlayLuminance <= 0.12,
+    'the reveal overlay must stay dark, got luminance ' + results.revealContrast.overlayLuminance);
   expectAa('reveal', results.revealContrast, ['card', 'kicker', 'number', 'title', 'meta', 'note', 'primary', 'secondary', 'close']);
+  expect(/revealBoing/.test(results.reveal.mediaAnimation),
+    'the reveal photo should enter with the elastic bounce, got animation "' + results.reveal.mediaAnimation + '"');
+  expect(revealCountSettled && results.reveal.count === results.reveal.badge,
+    'the reveal counter should animate up to the badge value, got ' + JSON.stringify({ count: results.reveal.count, badge: results.reveal.badge }));
+  results.reducedMotionCss = await browser.evaluate(`fetch('./app.css').then(r => r.text()).then(t => /prefers-reduced-motion[^}]*\\{[\\s\\S]{0,900}reveal-media[^}]{0,200}animation:\\s*none/.test(t))`);
+  expect(results.reducedMotionCss,
+    'reveal bounce and counter pulse must respect prefers-reduced-motion');
 
   // 16b. «Del oppdagelsen»: canvas local 1080×1920, foto real por defecto y
   // compartir con files + fallback de descarga cuando la hoja no acepta archivos.
