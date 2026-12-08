@@ -2,7 +2,7 @@
 slots:
   research:
     label: Exploración
-    model: groq/llama-3.3-70b-versatile
+    model: deepseek-official/deepseek-flash
   dev:
     label: Desarrollo
     model: deepseek-account/deepseek-flash
@@ -19,7 +19,7 @@ slots:
 
 ## research
 
-Exploración, lectura y búsqueda. Modelo **`groq/llama-3.3-70b-versatile`** (Groq, contexto amplio, servido en la nube).
+Exploración, lectura y búsqueda. Modelo **`deepseek-official/deepseek-flash`** (mismo modelo que `dev` pero en el provider `official`; rinde bien en auditorías y en salidas de formato estricto).
 
 - Solo lectura: no edites archivos, no ejecutes build/tests/deploy.
 - Lee lo mínimo necesario con `read`/`grep` y cita siempre `archivo:línea`.
