@@ -20,6 +20,11 @@ const totalHeads = data.points.length;
 const previewData = JSON.parse(readFileSyncNode(join(repo, 'data', 'hidden-heads-preview.json'), 'utf8'));
 const previewCount = previewData.points.filter(point => point.collection === 'hidden_head').length;
 const allHeads = totalHeads + previewCount;
+// Catálogo real de Utforsk: mismas piezas y misma búsqueda nombre+zona.
+const allPoints = data.points.concat(previewData.points.filter(point => point.collection === 'hidden_head'));
+const SEARCH_TERM = 'Gyland';
+const SEARCH_COUNT = allPoints.filter(point =>
+  `${point.name} ${point.zone}`.toLowerCase().includes(SEARCH_TERM.toLowerCase())).length;
 // Índice por id: el test comprueba el encuadre contra la coordenada real de la
 // pieza que la app acaba de centrar, sin repetir números a mano.
 const headById = new Map(
@@ -660,9 +665,10 @@ try {
     'Enter on a collection row should open the head on the map, got ' + results.samlingKeyboard);
 
   // 6d. La ficha del sendero también lleva la pieza al mapa (nunca fuera).
-  await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
-  await browser.waitFor(`!!document.querySelector('#trail-grid [data-trail]')`, 6000);
-  await browser.evaluate(`document.querySelector('#trail-grid [data-trail]:not([hidden])').click(), true`);
+  // Utforsk ya no lista turer de ejemplo: el detalle sigue vivo desde Samling.
+  await browser.evaluate(`document.querySelector('[data-jump="samling"]').click(), true`);
+  await browser.waitFor(`!!document.querySelector('#collection-grid [data-trail]:not([hidden])')`, 6000);
+  await browser.evaluate(`document.querySelector('#collection-grid [data-trail]:not([hidden])').click(), true`);
   await browser.waitFor(`!!document.querySelector('[data-open-head]')`, 6000);
   results.detailHeadId = await browser.evaluate(`document.querySelector('[data-open-head]')?.dataset.openHead || ''`);
   const detailHead = headById.get(results.detailHeadId);
@@ -759,6 +765,41 @@ try {
   expect(!results.offHiddenChip, '?preview=0 should not offer the Hidden heads filter');
   await browser.evaluate(`document.querySelector('[data-map-collection="Alle"]').click(), true`);
   await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 6000);
+
+  // 8b. ?preview=0: Utforsk enseña sólo las 103 piezas reales, sin chip Hidden heads.
+  await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
+  await browser.waitFor(`!!document.getElementById('head-count')`, 6000);
+  results.offCatalog = await browser.evaluate(`(() => {
+    const cards = document.querySelectorAll('#head-grid [data-head]');
+    const first = document.querySelector('#head-grid [data-head]');
+    return {
+      count: (document.getElementById('head-count')?.textContent || '').trim(),
+      cards: cards.length,
+      visible: document.querySelectorAll('#head-grid [data-head]:not([hidden])').length,
+      hiddenChip: !!document.querySelector('[data-map-collection="hidden_head"]'),
+      collections: Array.from(document.querySelectorAll('[data-map-collection]')).map(b => b.dataset.mapCollection),
+      placeholder: !!first?.querySelector('.head-photo.is-placeholder'),
+      photo: first?.querySelector('.head-photo img')?.getAttribute('src') || '',
+      state: (first?.querySelector('.head-card-state')?.textContent || '').trim(),
+      distance: (first?.querySelector('.head-card-distance')?.textContent || '').trim(),
+      placeholderText: document.getElementById('search-input')?.getAttribute('placeholder') || ''
+    };
+  })()`);
+  expect(results.offCatalog.count === 'Hidden Heads som passer (' + totalHeads + ')',
+    '?preview=0 catalog should count ' + totalHeads + ' pieces, got "' + results.offCatalog.count + '"');
+  expect(results.offCatalog.cards === totalHeads && results.offCatalog.visible === totalHeads,
+    '?preview=0 catalog should list the ' + totalHeads + ' real pieces, got ' + JSON.stringify(results.offCatalog));
+  expect(!results.offCatalog.hiddenChip && results.offCatalog.collections.join(',') === 'Alle,jernhode',
+    '?preview=0 should offer no Hidden heads chip, got ' + results.offCatalog.collections.join(','));
+  expect(/Søk etter sted eller Hidden Head/.test(results.offCatalog.placeholderText),
+    'search should ask for place or Hidden Head, got "' + results.offCatalog.placeholderText + '"');
+  expect(results.offCatalog.placeholder && /placeholder-heads\.webp$/.test(results.offCatalog.photo),
+    'a piece without photo should use the placeholder image, got "' + results.offCatalog.photo + '"');
+  expect(/^(Funnet|Ikke funnet)$/.test(results.offCatalog.state),
+    'each card should show its found state, got "' + results.offCatalog.state + '"');
+  expect(/^\d+ m$|^\d+\.\d km$/.test(results.offCatalog.distance),
+    'each card should show a distance in m or km, got "' + results.offCatalog.distance + '"');
+  expect(await openMapScreen(), '?preview=0 map should stay mounted after visiting Utforsk');
 
   // 9. Hoja en dos estados: desplegada (zonas + descarga) y plegada.
   results.sheetInitial = await sheetState();
@@ -952,6 +993,8 @@ try {
   })()`);
   await browser.reload();
   await browser.waitFor(`!!document.querySelector('[data-jump="underveis"]')`, 15000);
+  // Tras la recarga el mapa se vuelve a crear: se envuelve L.map antes de abrirlo.
+  expect(await patchLeaflet(), 'reloaded page should expose Leaflet for the Utforsk navigation');
   await openMapScreen();
   const cardReady = await browser.waitFor(`!!document.getElementById('new-head-card')`, 12000);
   results.newHeadCard = await browser.evaluate(`(() => {
@@ -1007,13 +1050,174 @@ try {
   const fiveKmHeads = headsWithin(5, FALLBACK_CENTER);
   const oneKmHidden = hiddenWithin(1, FALLBACK_CENTER);
 
+  // 12. Utforsk: catálogo real de piezas (110 = 103 + 7) con foto/placeholder,
+  // estado, distancia y filtros conectados (buscador, colección y km).
+  const waitHeadCount = n => browser.waitFor(`(() => {
+    const count = document.getElementById('head-count')?.textContent || '';
+    return count === 'Hidden Heads som passer (' + ${n} + ')'
+      && document.querySelectorAll('#head-grid [data-head]:not([hidden])').length === ${n};
+  })()`, 6000);
+
   await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
-  await browser.waitFor(`!!document.getElementById('trail-count')`, 6000);
-  const allTrails = await browser.evaluate(`document.querySelectorAll('#trail-grid [data-trail]:not([hidden])').length`);
-  expect(allTrails === 4, 'baseline should list the 4 trails, got ' + allTrails);
+  await browser.waitFor(`!!document.getElementById('head-count')`, 6000);
+  await browser.waitFor(`(() => {
+    const img = document.querySelector('#head-grid [data-head]:not([hidden]) .head-photo img');
+    return Boolean(img && img.naturalWidth > 0);
+  })()`, 5000);
+  results.utforskCatalog = await browser.evaluate(`(() => {
+    const cards = document.querySelectorAll('#head-grid [data-head]');
+    const first = document.querySelector('#head-grid [data-head]:not([hidden])');
+    const img = first?.querySelector('.head-photo img');
+    return {
+      count: (document.getElementById('head-count')?.textContent || '').trim(),
+      cards: cards.length,
+      visible: document.querySelectorAll('#head-grid [data-head]:not([hidden])').length,
+      chips: Array.from(document.querySelectorAll('[data-map-collection]')).map(b => b.dataset.mapCollection),
+      active: document.querySelector('[data-map-collection].active')?.dataset.mapCollection || '',
+      role: first?.getAttribute('role') || '',
+      tabindex: first?.getAttribute('tabindex') || '',
+      label: first?.getAttribute('aria-label') || '',
+      name: (first?.querySelector('b')?.textContent || '').trim(),
+      zone: (first?.querySelector('.head-card-zone')?.textContent || '').trim(),
+      state: (first?.querySelector('.head-card-state')?.textContent || '').trim(),
+      distance: (first?.querySelector('.head-card-distance')?.textContent || '').trim(),
+      placeholder: !!first?.querySelector('.head-photo.is-placeholder'),
+      photo: img?.getAttribute('src') || '',
+      lazy: img?.getAttribute('loading') || '',
+      naturalWidth: img?.naturalWidth || 0
+    };
+  })()`);
+  expect(results.utforskCatalog.count === 'Hidden Heads som passer (' + allHeads + ')',
+    'Utforsk should count the ' + allHeads + ' real pieces, got "' + results.utforskCatalog.count + '"');
+  expect(results.utforskCatalog.cards === allHeads && results.utforskCatalog.visible === allHeads,
+    'Utforsk should list every real piece, got ' + JSON.stringify(results.utforskCatalog));
+  expect(results.utforskCatalog.chips.join(',') === 'Alle,jernhode,hidden_head'
+    && results.utforskCatalog.active === 'Alle',
+    'collection chips should be Alle/Jernhoder/Hidden heads, got ' + results.utforskCatalog.chips.join(','));
+  expect(results.utforskCatalog.role === 'button' && results.utforskCatalog.tabindex === '0',
+    'head cards should be real buttons, got ' + JSON.stringify({ role: results.utforskCatalog.role, tabindex: results.utforskCatalog.tabindex }));
+  expect(results.utforskCatalog.label.includes(results.utforskCatalog.name)
+    && results.utforskCatalog.label.includes(results.utforskCatalog.zone),
+    'head card label should name the piece and its zone, got "' + results.utforskCatalog.label + '"');
+  expect(/^(Funnet|Ikke funnet)$/.test(results.utforskCatalog.state),
+    'head card should show its found state, got "' + results.utforskCatalog.state + '"');
+  expect(/^\d+ m$|^\d+\.\d km$/.test(results.utforskCatalog.distance),
+    'head card should show a distance in m or km, got "' + results.utforskCatalog.distance + '"');
+  expect(results.utforskCatalog.placeholder && /placeholder-heads\.webp$/.test(results.utforskCatalog.photo)
+    && results.utforskCatalog.lazy === 'lazy' && results.utforskCatalog.naturalWidth > 0,
+    'a piece without photo should show the lazy placeholder, got ' + JSON.stringify(results.utforskCatalog));
+
+  // Los chips de colección filtran la lista con los mismos 7 / 103 / 110 del mapa.
+  await browser.evaluate(`document.querySelector('[data-map-collection="hidden_head"]').click(), true`);
+  const hiddenChipReady = await waitHeadCount(previewCount);
+  results.utforskHidden = await browser.evaluate(`(() => ({
+    count: (document.getElementById('head-count')?.textContent || '').trim(),
+    visible: document.querySelectorAll('#head-grid [data-head]:not([hidden])').length,
+    pressed: document.querySelector('[data-map-collection="hidden_head"]')?.getAttribute('aria-pressed') || ''
+  }))()`);
+  expect(hiddenChipReady && results.utforskHidden.visible === previewCount && results.utforskHidden.pressed === 'true',
+    'Hidden heads chip should leave the ' + previewCount + ' preview pieces, got ' + JSON.stringify(results.utforskHidden));
+
+  await browser.evaluate(`document.querySelector('[data-map-collection="jernhode"]').click(), true`);
+  const jernhodeChipReady = await waitHeadCount(totalHeads);
+  results.utforskJernhode = await browser.evaluate(`document.querySelectorAll('#head-grid [data-head]:not([hidden])').length`);
+  expect(jernhodeChipReady && results.utforskJernhode === totalHeads,
+    'Jernhoder chip should leave the ' + totalHeads + ' published pieces, got ' + results.utforskJernhode);
+
+  await browser.evaluate(`document.querySelector('[data-map-collection="Alle"]').click(), true`);
+  expect(await waitHeadCount(allHeads), 'Alle should restore the ' + allHeads + ' pieces');
+
+  // Buscador por nombre y zona: «Gyland» reduce y el resto queda oculto.
+  await browser.evaluate(`(() => {
+    const input = document.getElementById('search-input');
+    input.value = ${JSON.stringify(SEARCH_TERM)};
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  const searchReady = await waitHeadCount(SEARCH_COUNT);
+  results.utforskSearch = await browser.evaluate(`(() => ({
+    count: (document.getElementById('head-count')?.textContent || '').trim(),
+    visible: document.querySelectorAll('#head-grid [data-head]:not([hidden])').length,
+    hidden: document.querySelectorAll('#head-grid [data-head][hidden]').length,
+    clear: !document.getElementById('clear-search')?.hidden
+  }))()`);
+  expect(searchReady && results.utforskSearch.visible === SEARCH_COUNT
+    && results.utforskSearch.hidden === allHeads - SEARCH_COUNT,
+    'searching «' + SEARCH_TERM + '» should leave ' + SEARCH_COUNT + ' pieces, got ' + JSON.stringify(results.utforskSearch));
+  expect(results.utforskSearch.clear, 'searching should offer the clear control');
+
+  await browser.evaluate(`document.getElementById('clear-search').click(), true`);
+  expect(await waitHeadCount(allHeads), 'clearing the search should restore the ' + allHeads + ' pieces');
+
+  // Estado vacío: mensaje real y botón que devuelve buscador, colección y km.
+  await browser.evaluate(`(() => {
+    const input = document.getElementById('search-input');
+    input.value = 'zzzz';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  const emptyCatalogReady = await browser.waitFor(`(() => {
+    const empty = document.getElementById('head-empty');
+    return (document.getElementById('head-count')?.textContent || '') === 'Hidden Heads som passer (0)'
+      && Boolean(empty && !empty.hidden)
+      && document.querySelectorAll('#head-grid [data-head]:not([hidden])').length === 0;
+  })()`, 6000);
+  results.utforskEmpty = await browser.evaluate(`({
+    text: (document.getElementById('head-empty')?.textContent || '').replace(/\\s+/g, ' ').trim(),
+    button: (document.getElementById('reset-head-filters')?.textContent || '').trim()
+  })`);
+  expect(emptyCatalogReady && /Ingen Hidden Heads matcher valget akkurat nå\./.test(results.utforskEmpty.text),
+    'an empty filter should show the Hidden Heads empty state, got ' + JSON.stringify(results.utforskEmpty));
+  await browser.evaluate(`document.getElementById('reset-head-filters').click(), true`);
+  const resetCatalogReady = await waitHeadCount(allHeads);
+  results.utforskReset = await browser.evaluate(`(() => ({
+    input: document.getElementById('search-input')?.value || '',
+    active: document.querySelector('[data-map-collection].active')?.dataset.mapCollection || '',
+    empty: !document.getElementById('head-empty')?.hidden
+  }))()`);
+  expect(resetCatalogReady && results.utforskReset.input === '' && results.utforskReset.active === 'Alle' && !results.utforskReset.empty,
+    'the empty-state button should reset the filters, got ' + JSON.stringify(results.utforskReset));
+
+  // Clic en una tarjeta: Kart, centrada en la pieza (±0,01°) a zoom 15-16,
+  // ficha abierta, sin window.open y sin cambiar de URL.
+  await browser.evaluate(`window.__openCalls = 0; window.open = function () { window.__openCalls += 1; return null; }; window.__hrefBefore = location.href; true`);
+  results.utforskPicked = await browser.evaluate(`document.querySelector('#head-grid [data-head]:not([hidden])')?.dataset.head || ''`);
+  const pickedHead = headById.get(results.utforskPicked) || { name: '', zone: '', lat: 0, lng: 0 };
+  await browser.evaluate(`document.querySelector('#head-grid [data-head]:not([hidden])').click(), true`);
+  const cardFocused = await browser.waitFor(`(() => {
+    const map = window.__testMap;
+    const popup = document.querySelector('.leaflet-popup-content [data-head-id]');
+    if (!map || !popup) return false;
+    const center = map.getCenter();
+    return popup.getAttribute('data-head-id') === ${JSON.stringify(results.utforskPicked)}
+      && Math.abs(center.lat - ${pickedHead.lat}) <= ${HEAD_TOLERANCE}
+      && Math.abs(center.lng - ${pickedHead.lng}) <= ${HEAD_TOLERANCE}
+      && map.getZoom() >= ${FOCUS_ZOOM.min} && map.getZoom() <= ${FOCUS_ZOOM.max};
+  })()`, 12000);
+  results.utforskNav = await browser.evaluate(`(() => {
+    const map = window.__testMap;
+    const center = map ? map.getCenter() : null;
+    return {
+      screen: document.getElementById('current-screen-label')?.textContent || '',
+      zoom: map ? map.getZoom() : 0,
+      lat: center ? Math.round(center.lat * 10000) / 10000 : 0,
+      lng: center ? Math.round(center.lng * 10000) / 10000 : 0,
+      popupName: (document.querySelector('.leaflet-popup-content b')?.textContent || '').trim(),
+      openCalls: window.__openCalls,
+      sameHref: location.href === window.__hrefBefore
+    };
+  })()`);
+  expect(cardFocused, 'tapping a Utforsk card should center the piece at zoom 15-16 with its ficha open, got ' + JSON.stringify(results.utforskNav));
+  expect(/03/.test(results.utforskNav.screen), 'tapping a Utforsk card should land on the map tab, got ' + results.utforskNav.screen);
+  expect(results.utforskNav.popupName === pickedHead.name,
+    'the opened ficha should name the piece, got "' + results.utforskNav.popupName + '"');
+  expect(results.utforskNav.openCalls === 0 && results.utforskNav.sameHref,
+    'tapping a card must stay inside the app, got ' + JSON.stringify(results.utforskNav));
 
   await browser.evaluate(`document.querySelector('[data-jump="filtre"]').click(), true`);
   await browser.waitFor(`!!document.getElementById('km-slider')`, 6000);
+  results.kmBaseline = await browser.evaluate(`(document.getElementById('filter-count-btn')?.textContent || '').trim()`);
+  expect(/^Vis 4 turer/.test(results.kmBaseline), 'baseline should count the 4 trails, got "' + results.kmBaseline + '"');
   results.kmControl = await browser.evaluate(`(() => {
     const slider = document.getElementById('km-slider');
     return {
@@ -1049,7 +1253,8 @@ try {
   expect(results.distanceLabels.every((step, index) => step.valueText === expectedLabels[index]),
     'aria-valuetext should follow the chosen step, got ' + JSON.stringify(results.distanceLabels.map(step => step.valueText)));
 
-  // 1 km: la lista de turer se queda vacía y el mapa sólo dibuja las piezas cercanas.
+  // 1 km: no queda ninguna tura que enseñar y el catálogo se reduce; el mapa
+  // sólo dibuja las piezas cercanas.
   await setDistanceStep(0);
   results.kmOne = await browser.evaluate(`(() => ({
     label: (document.getElementById('km-label')?.textContent || '').trim(),
@@ -1059,14 +1264,24 @@ try {
   expect(/^Vis 0 turer/.test(results.kmOne.button), '1 km should leave no trail to show, got "' + results.kmOne.button + '"');
 
   await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
-  const emptyList = await browser.waitFor(`(document.getElementById('trail-count')?.textContent || '').includes('(0)')`, 6000);
-  results.kmOneList = await browser.evaluate(`(() => ({
-    count: (document.getElementById('trail-count')?.textContent || '').trim(),
-    cards: document.querySelectorAll('#trail-grid [data-trail]:not([hidden])').length,
-    empty: !document.getElementById('trail-empty')?.hidden
-  }))()`);
-  expect(emptyList && results.kmOneList.cards === 0 && results.kmOneList.empty,
-    '1 km should hide every trail and show the empty state, got ' + JSON.stringify(results.kmOneList));
+  const reducedCatalog = await browser.waitFor(`(() => {
+    const count = document.getElementById('head-count')?.textContent || '';
+    const n = Number((count.match(/\\((\\d+)\\)$/) || [])[1]);
+    const cards = document.querySelectorAll('#head-grid [data-head]:not([hidden])').length;
+    return n < ${allHeads} && cards === n;
+  })()`, 6000);
+  results.kmOneList = await browser.evaluate(`(() => {
+    const count = (document.getElementById('head-count')?.textContent || '').trim();
+    return {
+      count,
+      cards: document.querySelectorAll('#head-grid [data-head]:not([hidden])').length,
+      empty: !document.getElementById('head-empty')?.hidden
+    };
+  })()`);
+  expect(reducedCatalog && results.kmOneList.cards < allHeads,
+    '1 km should reduce the Utforsk catalog, got ' + JSON.stringify(results.kmOneList));
+  expect(results.kmOneList.empty === (results.kmOneList.cards === 0),
+    'the empty state should match an empty 1 km catalog, got ' + JSON.stringify(results.kmOneList));
 
   expect(await openMapScreen(), 'the map should mount with the 1 km step');
   const oneKmDrawn = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${oneKmHeads}`, 12000);
@@ -1105,6 +1320,8 @@ try {
   }))()`);
   expect(results.kmAll.label === 'Alle avstander' && /^Vis 4 turer/.test(results.kmAll.button),
     '«Alle» should restore the 4 trails, got ' + JSON.stringify(results.kmAll));
+  await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
+  expect(await waitHeadCount(allHeads), '«Alle» should restore the ' + allHeads + ' pieces in Utforsk');
   expect(await openMapScreen(), 'the map should mount with «Alle»');
   const allDrawn = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 12000);
   results.kmAllMap = await browser.evaluate(`document.querySelectorAll('.search-zone-glyph').length`);

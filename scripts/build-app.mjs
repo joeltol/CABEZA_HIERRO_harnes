@@ -59,11 +59,14 @@ const gzipTotal = require('node:zlib').gzipSync(Buffer.from(everything)).length;
 // Presupuestos por fichero. El techo histórico de 120 KB era del app.html monolítico
 // (CSS y JS inline); tras el split se vigila cada salida y el total no debe crecer
 // sobre el payload previo al split (150.646 B) con un margen del 3 %.
+// v15: el catálogo real de piezas de Utforsk (tarjetas, filtros y navegación
+// interna) añade ~3,2 KB; el techo sube a 160.000 B sin recortar cobertura y
+// manteniendo los presupuestos por fichero intactos.
 const BUDGET = {
   html: 120 * 1024,
   css: 40 * 1024,
   js: 130 * 1024,
-  total: 155000
+  total: 160000
 };
 
 console.log(JSON.stringify({

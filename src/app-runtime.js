@@ -1249,6 +1249,13 @@
       if (apply) apply.textContent = `Vis ${ids.size} turer som passer`;
     }
 
+    // Los mismos filtros alimentan la lista de turer (pantalla de filtros) y el
+    // catálogo de piezas de Utforsk: un único repintado para ambos.
+    function applyFilterVisibility() {
+      applyTrailVisibility();
+      applyHeadVisibility();
+    }
+
     // El control de distancia vive en «Søk og filtre», pero el paso elegido se
     // refleja también en el resto de la app (etiqueta accesible incluida).
     function syncDistanceControl() {
@@ -1970,7 +1977,14 @@
             </div>`;
 
         case 'utforsk': {
-          const list = getFilteredTrails();
+          // Catálogo real de piezas: mismas Hidden heads que el mapa, no ejemplos.
+          // Las tarjetas se pintan todas y los filtros sólo ocultan, para poder
+          // repintar sin reconstruir la pantalla ni perder el scroll.
+          const heads = matchedHeads();
+          const matchedIds = new Set(heads.map(head => String(head.id)));
+          const catalog = heads.concat(
+            verifiedHeads.filter(head => !matchedIds.has(String(head.id))).sort(headSort)
+          );
           return `
             <div class="pad">
               <div class="row between">
@@ -1988,14 +2002,16 @@
 
               <div class="search-box">
                 ${icons.search}
-                <input type="search" id="search-input" value="${state.searchQuery}" placeholder="Søk etter tur, sted eller hode …" aria-label="Søk">
+                <input type="search" id="search-input" value="${escapeHtml(state.searchQuery)}" placeholder="Søk etter sted eller Hidden Head …" aria-label="Søk">
                 <button class="xs muted" id="clear-search" style="border:0;background:none;cursor:pointer;font-weight:700" ${state.searchQuery ? '' : 'hidden'}>✕</button>
               </div>
 
-              <div class="row wrap mt-3">
-                ${['Alle', 'Fjell', 'Ved sjøen'].map(cat =>
-                  `<button class="chip ${state.category === cat ? 'active' : ''}" data-cat="${cat}">${cat}</button>`
-                ).join('')}
+              <div class="row wrap mt-3" role="group" aria-label="Filtrer etter samling">
+                ${[['Alle', 'Alle'], ['jernhode', 'Jernhoder']]
+                  .concat(previewModeEnabled() ? [['hidden_head', 'Hidden heads']] : [])
+                  .map(([value, label]) =>
+                    `<button class="chip ${state.mapCollection === value ? 'active' : ''}" type="button" data-map-collection="${value}" aria-pressed="${state.mapCollection === value}">${label}</button>`
+                  ).join('')}
               </div>
 
               <div class="card card-interactive mt-4" data-nav="samling">
@@ -2008,32 +2024,17 @@
               </div>
 
               <div class="row between mt-4">
-                <h2 class="section-label tabular" id="trail-count" style="margin:0">Turer som passer (${list.length})</h2>
+                <h2 class="section-label tabular" id="head-count" style="margin:0">Hidden Heads som passer (${heads.length})</h2>
                 <button class="xs" data-nav="filtre" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">Alle filtre</button>
               </div>
 
-              <div class="card mt-3" id="trail-empty" style="text-align:center" ${list.length === 0 ? '' : 'hidden'}>
-                <p class="small muted">Ingen turer matcher valgte filtre akkurat nå.</p>
-                <button class="btn btn-secondary mt-3" id="reset-filters-inline">Vis alle turer</button>
+              <div class="card mt-3" id="head-empty" style="text-align:center" ${heads.length === 0 ? '' : 'hidden'}>
+                <p class="small muted">Ingen Hidden Heads matcher valget akkurat nå.</p>
+                <button class="btn btn-secondary mt-3" id="reset-head-filters">Vis alle Hidden Heads</button>
               </div>
 
-              <div class="trail-grid mt-3" id="trail-grid">
-                ${state.trails.map(t => {
-                  const c = computeConsensus(t);
-                  const visible = list.some(x => x.id === t.id);
-                  return `
-                    <article class="trail-card" data-trail="${t.id}"${visible ? '' : ' hidden'}>
-                      <div class="trail-card-art">
-                        ${sculptureArtwork(t.artVariant, 114)}
-                        ${t.found ? `<span class="trail-found-dot" title="Funnet">✓</span>` : ''}
-                      </div>
-                      <div class="trail-card-body">
-                        <b>${t.title}</b>
-                        <span class="tabular">${t.km.toFixed(1)} km · ${t.difficulty}</span>
-                        <span class="xs" style="color:var(--forest);font-weight:600;margin-top:4px">${c.dryPct} % tørt føre (${c.total})</span>
-                      </div>
-                    </article>`;
-                }).join('')}
+              <div class="trail-grid hidden-head-grid mt-3" id="head-grid">
+                ${catalog.map(head => headCardHtml(head, !matchedIds.has(String(head.id)))).join('')}
               </div>
 
               <div class="card card-interactive mt-4" data-nav="region">
@@ -2848,6 +2849,125 @@
         && headWithinMaxKm(head, reference));
     }
 
+    // ---------- Catálogo real de piezas (Utforsk) ----------
+    // Búsqueda tolerante: minúsculas y sin diacríticos, sin tocar los datos.
+    function normalizeHeadQuery(value) {
+      let text = String(value == null ? '' : value).toLowerCase();
+      try {
+        text = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      } catch {}
+      return text;
+    }
+
+    function headDistanceMeters(head) {
+      if (!head || !isFiniteNumber(head.latitude) || !isFiniteNumber(head.longitude)) return null;
+      const ref = distanceReference();
+      return haversineMeters(ref.lat, ref.lng, head.latitude, head.longitude);
+    }
+
+    // Metros hasta 999; a partir de ahí kilómetros con un decimal.
+    function formatHeadDistance(meters) {
+      if (meters == null || !isFinite(meters)) return '';
+      return Math.round(meters) <= 999 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
+    }
+
+    // Sin GPS el orden es estable por zona y nombre; con fix manda la cercanía.
+    function headSort(a, b) {
+      return a.zone.localeCompare(b.zone, 'nb') || a.name.localeCompare(b.name, 'nb');
+    }
+
+    function matchedHeads() {
+      const query = normalizeHeadQuery(state.searchQuery);
+      const collection = state.mapCollection;
+      // Una sola referencia por repintado: 110 haversines con el mismo punto.
+      const reference = state.maxKm == null ? null : distanceReference();
+      const list = verifiedHeads.filter(head =>
+        (!collection || collection === 'Alle' || headCollection(head) === collection)
+        && (!query || normalizeHeadQuery(head.name + ' ' + head.zone).includes(query))
+        // Las Hidden heads también son piezas: les aplica el mismo límite.
+        && headWithinMaxKm(head, reference));
+      const fix = mapGpsLastFix && (mapGpsActive || state.gpsActive) ? mapGpsLastFix : null;
+      if (!fix) return list.sort(headSort);
+      const meters = new Map();
+      list.forEach(head => {
+        if (isFiniteNumber(head.latitude) && isFiniteNumber(head.longitude)) {
+          meters.set(String(head.id), haversineMeters(fix.lat, fix.lng, head.latitude, head.longitude));
+        }
+      });
+      return list.sort((a, b) => (meters.get(String(a.id)) || 0) - (meters.get(String(b.id)) || 0) || headSort(a, b));
+    }
+
+    function headCardHtml(head, hidden) {
+      const found = isHeadFound(head);
+      const distance = formatHeadDistance(headDistanceMeters(head));
+      const label = `Vis ${head.name} i ${head.zone}${distance ? ', ' + distance + ' unna' : ''}`;
+      return `<article class="trail-card head-card" data-head="${escapeHtml(head.id)}" role="button" tabindex="0" aria-label="${escapeHtml(label)}"${hidden ? ' hidden' : ''}>
+        <div class="head-card-photo">${headPhotoHtml(head, 120)}</div>
+        <div class="trail-card-body head-card-body">
+          <b>${escapeHtml(head.name)}</b>
+          <span class="head-card-zone">${escapeHtml(head.zone)}</span>
+          <div class="head-card-meta">
+            <span class="head-card-state ${found ? 'is-found' : 'is-missing'}">${found ? 'Funnet' : 'Ikke funnet'}</span>
+            <span class="head-card-distance tabular">${distance}</span>
+          </div>
+        </div>
+      </article>`;
+    }
+
+    function syncCollectionChips() {
+      document.querySelectorAll('[data-map-collection]').forEach(btn => {
+        const active = btn.dataset.mapCollection === state.mapCollection;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+    }
+
+    // Oculta y reordena sin rehacer la pantalla: el scroll y la búsqueda se quedan.
+    function applyHeadVisibility() {
+      const grid = document.getElementById('head-grid');
+      const count = document.getElementById('head-count');
+      if (!grid && !count) return;
+      const list = matchedHeads();
+      const ids = new Set(list.map(head => String(head.id)));
+      if (grid) {
+        const cardById = new Map();
+        Array.from(grid.querySelectorAll('[data-head]')).forEach(card => cardById.set(card.dataset.head, card));
+        // Si llegaron piezas nuevas después del pintado, se repinta el catálogo.
+        if (cardById.size !== verifiedHeads.length) {
+          refreshHeadCatalog();
+          return;
+        }
+        list.forEach(head => {
+          const card = cardById.get(String(head.id));
+          if (card) grid.appendChild(card);
+        });
+        cardById.forEach((card, id) => {
+          if (ids.has(id)) return;
+          grid.appendChild(card);
+        });
+        const headsById = new Map(verifiedHeads.map(head => [String(head.id), head]));
+        cardById.forEach((card, id) => {
+          card.hidden = !ids.has(id);
+          const distance = card.querySelector('.head-card-distance');
+          const head = headsById.get(id);
+          if (distance && head) distance.textContent = formatHeadDistance(headDistanceMeters(head));
+        });
+      }
+      if (count) count.textContent = `Hidden Heads som passer (${list.length})`;
+      const empty = document.getElementById('head-empty');
+      if (empty) empty.hidden = list.length > 0;
+    }
+
+    // La primera carga del JSON puede terminar con Utforsk ya pintado: el catálogo
+    // se sustituye por el real sin recargar la app.
+    function refreshHeadCatalog() {
+      if (state.screen !== 'utforsk') return;
+      if (!document.getElementById('head-grid')) return;
+      refreshFromScreen('#head-count');
+      refreshFromScreen('#head-grid');
+      refreshFromScreen('#head-empty');
+    }
+
     function directionsUrl(lat, lng) {
       const apple = /iPad|iPhone|iPod/.test(navigator.userAgent);
       return apple
@@ -2916,6 +3036,7 @@
       registerVerifiedHeads(jernhoder);
       drawVerifiedHeads(false);
       syncVerifiedCount();
+      refreshHeadCatalog();
       return true;
     }
 
@@ -3289,6 +3410,7 @@
           };
           drawVerifiedHeads(false);
           syncVerifiedCount();
+          refreshHeadCatalog();
         }
       } catch {
       } finally {
@@ -3976,7 +4098,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v14';
+    const APP_VERSION_FALLBACK = 'jernhoder-v15';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -4085,13 +4207,22 @@
       const target = event.target;
       if (!target || !target.closest) return;
       if (target.tagName === 'BUTTON' || target.tagName === 'A' || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
-      const card = target.closest('[role="button"][data-nav], [role="button"][data-jump], [role="button"][data-trail], [role="button"][data-ctab], [role="button"][data-open-head]');
+      const card = target.closest('[role="button"][data-nav], [role="button"][data-jump], [role="button"][data-trail], [role="button"][data-ctab], [role="button"][data-open-head], [role="button"][data-head]');
       if (!card) return;
       event.preventDefault();
       card.click();
     });
 
     document.addEventListener('click', e => {
+      // Una pieza del catálogo de Utforsk se abre en el mapa: navegación interna,
+      // con ficha y zoom de detalle, sin salir de la app.
+      const headCard = e.target.closest('[data-head]');
+      if (headCard) {
+        const head = verifiedHeads.find(item => String(item.id) === headCard.dataset.head);
+        if (head) openHeadOnMap(head);
+        return;
+      }
+
       const trailCard = e.target.closest('[data-trail]');
       if (trailCard) {
         state.selectedTrailId = trailCard.dataset.trail;
@@ -4118,7 +4249,7 @@
       if (catBtn) {
         state.category = catBtn.dataset.cat;
         syncChips('cat', state.category);
-        applyTrailVisibility();
+        applyFilterVisibility();
         return;
       }
 
@@ -4126,7 +4257,7 @@
       if (diffBtn) {
         state.difficulty = diffBtn.dataset.diff;
         syncChips('diff', state.difficulty);
-        applyTrailVisibility();
+        applyFilterVisibility();
         return;
       }
 
@@ -4134,7 +4265,7 @@
       if (accBtn) {
         state.accessibility = accBtn.dataset.acc;
         syncChips('acc', state.accessibility);
-        applyTrailVisibility();
+        applyFilterVisibility();
         return;
       }
 
@@ -4273,12 +4404,9 @@
       const collectionButton = e.target.closest('[data-map-collection]');
       if (collectionButton) {
         state.mapCollection = collectionButton.dataset.mapCollection;
-        document.querySelectorAll('[data-map-collection]').forEach(button => {
-          const active = button.dataset.mapCollection === state.mapCollection;
-          button.classList.toggle('active', active);
-          button.setAttribute('aria-pressed', String(active));
-        });
+        syncCollectionChips();
         drawVerifiedHeads(true);
+        applyHeadVisibility();
         AppStorage.save();
         return;
       }
@@ -4389,7 +4517,24 @@
         if (input) input.value = '';
         const clear = document.getElementById('clear-search');
         if (clear) clear.hidden = true;
-        applyTrailVisibility();
+        applyFilterVisibility();
+      }
+
+      // Estado vacío del catálogo: devuelve buscador, colección y distancia a «Alle».
+      if (e.target.closest('#reset-head-filters')) {
+        state.searchQuery = '';
+        state.mapCollection = 'Alle';
+        state.maxKm = null;
+        syncCollectionChips();
+        syncDistanceControl();
+        const input = document.getElementById('search-input');
+        if (input) input.value = '';
+        const clear = document.getElementById('clear-search');
+        if (clear) clear.hidden = true;
+        if (leafletMap) drawVerifiedHeads(false);
+        applyHeadVisibility();
+        showToast('Filtre nullstilt');
+        return;
       }
 
       if (e.target.closest('#reset-filters') || e.target.closest('#reset-filters-inline')) {
@@ -4406,7 +4551,7 @@
         if (input) input.value = '';
         const clear = document.getElementById('clear-search');
         if (clear) clear.hidden = true;
-        applyTrailVisibility();
+        applyFilterVisibility();
         showToast('Filtre nullstilt');
       }
 
@@ -4520,7 +4665,7 @@
         const index = Math.min(Math.max(Math.round(Number(e.target.value)) || 0, 0), DISTANCE_STEPS.length - 1);
         state.maxKm = DISTANCE_STEPS[index];
         syncDistanceControl();
-        applyTrailVisibility();
+        applyFilterVisibility();
         // El mapa respeta el mismo límite; en otra pantalla se redibuja al volver.
         if (leafletMap && state.screen === 'kart') drawVerifiedHeads(false);
       }
@@ -4529,7 +4674,7 @@
         state.searchQuery = e.target.value;
         const clear = document.getElementById('clear-search');
         if (clear) clear.hidden = !state.searchQuery;
-        applyTrailVisibility();
+        applyFilterVisibility();
       }
 
       if (e.target.id === 'profile-name-field') {

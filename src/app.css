@@ -486,6 +486,25 @@
     .trail-card-body b { display: block; font-size: 13px; line-height: 1.25; }
     .trail-card-body span { display: block; font-size: 11px; color: var(--muted); margin-top: 4px; }
 
+    /* Catálogo real de piezas (Hidden Heads) en Utforsk */
+    .hidden-head-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .head-card { display: flex; flex-direction: column; }
+    .head-card-photo .head-photo { border-radius: 0; }
+    .head-card-body { flex: 1; display: flex; flex-direction: column; }
+    .head-card-zone { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .head-card-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      margin-top: auto;
+      padding-top: 6px;
+    }
+    .head-card-meta span { margin-top: 0; font-size: 10.5px; }
+    .head-card-state.is-found { color: var(--accent-found); font-weight: 700; }
+    .head-card-state.is-missing { color: var(--muted); font-weight: 600; }
+    .head-card[role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
     /* Map & Draggable Bottom Sheet */
     .map-screen {
       height: 100%;
