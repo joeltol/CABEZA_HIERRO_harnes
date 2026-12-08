@@ -668,51 +668,43 @@
       border-color: var(--accent);
       color: #fff;
     }
+    /* v16 · Barra de proximidad tranquila: al pie del mapa, sobre la hoja.
+       Papel cálido, sin borde de alarma; un solo botón para confirmar. */
     .map-near-banner {
       position: absolute;
-      top: 96px;
       left: 12px;
       right: 12px;
+      /* Por encima de «Min posisjon»/«Slå av», que viven a bottom:16px. */
+      bottom: 68px;
       z-index: 660;
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: 10px;
-      padding: 10px 14px;
-      border-radius: 14px;
-      background: #F5F3ED;
-      border: 1.5px solid #A44C2D;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
-      color: var(--forest);
-      font-size: 12.5px;
-      font-weight: 700;
+      padding: 10px 12px 10px 14px;
+      border-radius: 16px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      box-shadow: 0 10px 24px rgba(20, 33, 27, 0.16);
+      color: var(--ink);
     }
     .map-near-banner[hidden] { display: none; }
-    .map-near-banner p { margin: 0; flex: 1; font-size: 12px; font-weight: 600; line-height: 1.35; }
-    .map-near-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
-    .map-near-hint {
-      border: 1.5px solid #A44C2D;
-      background: transparent;
-      color: #A44C2D;
-      border-radius: 999px;
-      padding: 7px 12px;
-      font-weight: 700;
-      font-size: 12px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
+    .map-near-banner p { margin: 0; flex: 1; font-size: 12.5px; font-weight: 500; line-height: 1.4; }
     .map-near-open {
       border: none;
       cursor: pointer;
-      background: #A44C2D;
+      background: var(--forest);
       color: #FFFFFF;
-      font-weight: 600;
-      font-size: 12px;
-      padding: 7px 14px;
+      font: inherit;
+      font-weight: 700;
+      font-size: 12.5px;
+      min-height: 44px;
+      padding: 0 16px;
       border-radius: 999px;
       white-space: nowrap;
     }
+    .map-near-open:active { background: var(--forest-light); }
     .map-near-open[hidden] { display: none; }
+    .map-near-banner[data-state="found"] { border-color: rgba(92, 122, 103, 0.5); }
     .gps-user-dot { filter: drop-shadow(0 1px 3px rgba(20, 33, 27, 0.45)); }
     /* LOD lejano: los glifos llevan halo de papel para separarse del mapa.
        La mancha cercana no lo lleva: es translúcida, no un contorno. */
@@ -1147,7 +1139,7 @@
       font: inherit;
       font-size: 12px;
       font-weight: 700;
-      color: var(--forest);
+      color: var(--ink);
       text-decoration: none;
       opacity: 0.85;
       cursor: pointer;
@@ -1672,6 +1664,195 @@
       will-change: transform;
       transform: translateY(0) scale(1.14);
     }
+
+    /* ============ v16 · Flujo de hallazgo ============ */
+
+    /* Utforsk: una pieza protagonista manda; el catálogo queda más discreto. */
+    .spotlight-card {
+      display: flex;
+      flex-direction: column;
+      margin-top: 16px;
+      border-radius: 18px;
+      overflow: hidden;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      box-shadow: 0 12px 28px rgba(20, 33, 27, 0.1);
+    }
+    .spotlight-photo .head-photo { border-radius: 0; }
+    .spotlight-body { padding: 16px; display: flex; flex-direction: column; }
+    .spotlight-kicker {
+      margin: 0;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .spotlight-name {
+      margin: 4px 0 0;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      color: var(--ink);
+    }
+    .spotlight-meta { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+    .spotlight-cta { margin-top: 14px; width: 100%; justify-content: center; }
+    .head-catalog { opacity: 0.92; }
+    .head-catalog .head-card-body b { font-size: 12.5px; }
+    .head-catalog .head-card-zone,
+    .head-catalog .head-card-meta span { font-size: 10px; }
+
+    /* Ficha del mapa: «Let her» es la acción principal, una sola. */
+    .popup-primary-row { margin-top: 8px; }
+    .popup-primary {
+      width: 100%;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 16px;
+      font-size: 12.5px;
+    }
+
+    /* La hoja de Leaflet pinta los enlaces en azul con `.leaflet-container a`
+       (0,1,1): la ficha necesita más especificidad para usar la paleta. */
+    .leaflet-popup-content .popup-link { color: var(--ink); }
+
+    /* Revelación a pantalla completa: fondo oscuro cálido, pieza que emerge. */
+    .reveal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 4000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      overflow-y: auto;
+      background: #1f1b17;
+    }
+    .reveal-overlay[hidden] { display: none; }
+    .reveal-card {
+      position: relative;
+      width: 100%;
+      max-width: 360px;
+      text-align: center;
+      color: #f5f3ed;
+      animation: revealRise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .reveal-card:focus { outline: none; }
+    .reveal-close {
+      position: absolute;
+      top: -8px;
+      right: -4px;
+      width: 44px;
+      height: 44px;
+      border: 0;
+      border-radius: 999px;
+      background: rgba(245, 243, 237, 0.12);
+      color: #f5f3ed;
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .reveal-kicker {
+      margin: 0;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: #f5b99e;
+    }
+    .reveal-number {
+      margin: 10px 0 0;
+      font-size: 54px;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      color: #f5b99e;
+    }
+    .reveal-title { margin: 8px 0 0; font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+    .reveal-media { margin: 22px auto 0; width: 100%; max-width: 280px; }
+    .reveal-photo { display: block; width: 100%; border-radius: 16px; }
+    .reveal-emblem {
+      color: #f5b99e;
+      background: rgba(245, 243, 237, 0.06);
+      border: 1px solid rgba(245, 243, 237, 0.16);
+      border-radius: 16px;
+      padding: 26px;
+    }
+    .reveal-emblem svg { display: block; width: 100%; height: auto; }
+    .reveal-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 16px 0 0;
+      font-size: 12px;
+      color: rgba(245, 243, 237, 0.74);
+    }
+    .reveal-note { margin: 8px 0 0; font-size: 11.5px; color: rgba(245, 243, 237, 0.62); }
+    .reveal-actions { display: grid; gap: 8px; margin-top: 22px; }
+    .reveal-actions .btn { width: 100%; justify-content: center; }
+    .reveal-actions .btn-primary { background: #f5f3ed; color: #202c28; }
+    .reveal-actions .btn-secondary {
+      background: transparent;
+      border-color: rgba(245, 243, 237, 0.32);
+      color: #f5f3ed;
+    }
+    @keyframes revealRise {
+      from { opacity: 0; transform: translateY(18px) scale(0.98); }
+      to { opacity: 1; transform: none; }
+    }
+    body.reveal-open,
+    body.share-open { overflow: hidden; }
+
+    /* Tarjeta compartible: previsualización local + acciones. */
+    .share-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 4200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      overflow-y: auto;
+      background: #1b1815;
+    }
+    .share-overlay[hidden] { display: none; }
+    .share-sheet {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      max-width: 380px;
+    }
+    .share-preview { display: flex; justify-content: center; width: 100%; }
+    #share-card-canvas {
+      width: 100%;
+      max-width: 232px;
+      height: auto;
+      border-radius: 14px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+    .share-card-title { margin: 0; font-size: 14px; font-weight: 800; color: #f5f3ed; }
+    .share-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      width: 100%;
+    }
+    .share-controls .btn { width: 100%; justify-content: center; min-height: 44px; }
+    .share-controls .btn-primary { background: #f5f3ed; color: #202c28; }
+    .share-close {
+      grid-column: 1 / -1;
+      justify-self: center;
+      padding: 8px;
+      border: 0;
+      background: none;
+      color: rgba(245, 243, 237, 0.75);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .share-photo-btn { display: inline-flex; align-items: center; justify-content: center; }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {

@@ -177,6 +177,60 @@
       return value == null ? 'Alle avstander' : `Inntil ${value} km`;
     }
 
+    // ---------- Textos (i18n) ----------
+    // Todo el texto NUEVO o MODIFICADO en v16 sale de aquí: añadir `en`/`de` será
+    // añadir otra tabla y elegirla en `t()`, sin tocar las plantillas. Los textos
+    // heredados que esta tarjeta no toca siguen en su sitio.
+    const I18N = {
+      no: {
+        locale: 'nb-NO',
+        letHer: 'Let her',
+        directions: 'Veibeskrivelse',
+        nearBarTitle: 'Du er i nærheten. Se deg rundt i steinen.',
+        nearBarFound: 'Du er ved et funnet jernhode ({name}) — allerede i samlingen din.',
+        foundCta: 'Jeg fant hodet!',
+        foundCtaFound: 'Vis i samlingen',
+        foundTooFar: 'Gå nærmere: du er {meters} m unna. Du må være innenfor {limit} m for å registrere funnet.',
+        revealKicker: 'Funnet',
+        revealShare: 'Del oppdagelsen',
+        revealSave: 'Legg i samlingen',
+        revealClose: 'Lukk',
+        revealFoundNote: 'Lagt til i samlingen din',
+        nextHead: 'Neste hode er {minutes} min unna',
+        allNearbyFound: 'Alle hoder i nærheten er funnet',
+        spotlightKickerNear: 'Nærmeste jernhode',
+        spotlightKicker: 'Et jernhode å finne',
+        spotlightCta: 'Finn denne nå',
+        seeOnMap: 'Se på kartet →',
+        shareAction: 'Del',
+        shareDownload: 'Last ned',
+        sharePhoto: 'Bruk eget bilde',
+        shareLead: 'Jeg fant {number}',
+        shareTitle: 'Jeg fant {number} · {name}',
+        shareCanvasAlt: 'Delbart kort fra Jernhoder',
+        shareCaption: 'Jeg fant {number} · {name} i Flekkefjord. #finnhodet',
+        shareFooter: 'jernhoder.no · #finnhodet',
+        shareStamp: 'Jernhoder · Flekkefjord',
+        shareProgress: '{found} / {total}',
+        shareShared: 'Delt',
+        shareDownloaded: 'Bildet er lastet ned',
+        shareFailed: 'Kunne ikke dele bildet. Prøv «Last ned».',
+        shareClose: 'Lukk'
+      }
+    };
+
+    // `{n}` se sustituye sin regex: los textos son literales y cortos.
+    function t(key, vars) {
+      const table = I18N.no;
+      let text = Object.prototype.hasOwnProperty.call(table, key) ? table[key] : key;
+      if (vars) {
+        Object.keys(vars).forEach(name => {
+          text = text.split('{' + name + '}').join(String(vars[name]));
+        });
+      }
+      return text;
+    }
+
     const state = {
       screen: 'velkommen',
       history: [],
@@ -194,7 +248,10 @@
       collectionTab: 'Alle',
       mapStyle: 'topograatone',
       sharedChallenge: 3,
-      sheetMode: 'expanded',
+      // v16: el mapa abre plegado (selector + fila «Nærmeste»); la hoja entera
+      // sigue a un toque y el mapa gana la altura real. La preferencia guardada
+      // del usuario manda: sólo el valor por defecto cambia.
+      sheetMode: 'compact',
       showHintInHike: false,
       offlineMaps: {
         'stein-og-skog': false,
@@ -387,7 +444,9 @@
         return value === 'jernhode' || value === 'hidden_head' ? value : 'Alle';
       },
       sheetMode(value) {
-        return value === 'compact' ? 'compact' : 'expanded';
+        // v16: el valor válido por defecto es «compact»; sólo un guardado
+        // explícito de «expanded» reabre la hoja al arrancar.
+        return value === 'expanded' ? 'expanded' : 'compact';
       },
       user(value) {
         if (!isPlainObject(value)) return null;
@@ -1610,41 +1669,65 @@
       if (recenter) leafletMap.setView(latlng, 16, { animate: true });
     }
 
+    // v16: proximidad tranquila. La barra aparece al entrar en el radio de
+    // búsqueda (≤ 55 m del punto no encontrado más cercano) y se queda hasta
+    // alejarse de verdad (> 65 m): sin parpadeo en el borde. La distancia que se
+    // enseña es una media móvil de los últimos 5 fixes, redondeada a 5 m.
+    const MAP_NEAR_SHOW = 55;
+    const MAP_NEAR_KEEP = 65;
+    const FOUND_VALIDATION_METERS = 60;
+    const MAP_SMOOTH_WINDOW = 5;
+    let mapDistanceRecent = [];
+    let mapDistanceKey = '';
+
+    function smoothMapDistance(meters, key) {
+      const label = key == null ? '' : String(key);
+      if (label !== mapDistanceKey) {
+        mapDistanceRecent = [];
+        mapDistanceKey = label;
+      }
+      mapDistanceRecent.push(meters);
+      if (mapDistanceRecent.length > MAP_SMOOTH_WINDOW) mapDistanceRecent.shift();
+      return mapDistanceRecent.reduce((sum, value) => sum + value, 0) / mapDistanceRecent.length;
+    }
+
+    function roundedMapDistance(meters) {
+      if (!isFinite(meters)) return 0;
+      if (meters <= 100) return Math.round(meters / 5) * 5;
+      if (meters <= 1000) return Math.round(meters / 10) * 10;
+      return Math.round(meters / 50) * 50;
+    }
+
     function hideMapNearBanner() {
       const banner = document.getElementById('map-near-banner');
       if (banner) banner.hidden = true;
     }
 
-    function showMapNearBanner(kind, meters, head) {
+    // Una barra, un botón. Nada de alert(): el hallazgo se confirma en el mapa.
+    function showProximityBar(kind, meters, head) {
       const banner = document.getElementById('map-near-banner');
       const text = document.getElementById('map-near-text');
       const open = document.getElementById('map-near-open');
-      const hint = document.getElementById('map-near-hint');
       if (!banner || !text) return;
       if (meters != null) mapGpsNearest = head ? { head, meters } : mapGpsNearest;
-
       if (kind === 'found') {
-        // Ya está en la colección: el botón principal pasa a enseñarla.
-        const label = head ? (head.name || ('#' + head.id)) : '';
-        text.textContent = `Du er ved et funnet jernhode${label ? ' (' + label + ')' : ''} — allerede i samlingen din.`;
+        text.textContent = t('nearBarFound', { name: head ? head.name : '' });
         if (open) {
           open.hidden = false;
-          open.textContent = 'Vis i samling';
+          open.textContent = t('foundCtaFound');
           open.dataset.action = 'collection';
         }
       } else {
-        text.textContent = 'Du er i søkesonen. Se deg godt rundt i fjell, murer og krinker og kroker — her er et jernhode gjemt.';
+        text.textContent = t('nearBarTitle');
         if (open) {
           open.hidden = false;
-          open.textContent = 'Jeg fant hodet!';
+          open.textContent = t('foundCta');
           open.dataset.action = 'unlock';
         }
       }
-      if (hint) hint.hidden = false;
       banner.dataset.state = kind;
       banner.hidden = false;
       clearTimeout(banner._timer);
-      banner._timer = setTimeout(hideMapNearBanner, kind === 'near' ? 9000 : 12000);
     }
 
     function mapVibrate() {
@@ -1678,15 +1761,19 @@
 
     function updateMapGpsProximity(meters, head, alreadyFound) {
       if (alreadyFound) {
-        // Un jernhode que ya está en la colección no dispara «nuevo hallazgo»:
-        // solo muestra el banner para poder enseñárselo a alguien.
-        if (meters > MAP_GPS_ALERT.nearReset) mapFoundArmed = true;
-        if (meters <= MAP_GPS_ALERT.near && mapFoundArmed) {
-          mapFoundArmed = false;
-          showMapNearBanner('found', meters, head);
-        }
+        // Una pieza que ya está en la colección no dispara «nuevo hallazgo»: la
+        // barra sólo sirve para enseñarla a alguien.
+        if (meters <= MAP_NEAR_SHOW) showProximityBar('found', meters, head);
+        else if (meters > MAP_NEAR_KEEP) hideMapNearBanner();
+        if (meters > MAP_NEAR_KEEP) mapFoundArmed = true;
         return;
       }
+      // Barra con histéresis: entra a 55 m y no se va hasta pasar de 65 m.
+      if (meters <= MAP_NEAR_SHOW) showProximityBar('near', meters, head);
+      else if (meters > MAP_NEAR_KEEP) hideMapNearBanner();
+
+      // Avisos discretos con los umbrales de siempre (30 m / 5 m) y re-armado
+      // sólo al alejarse de verdad del umbral.
       if (meters > MAP_GPS_ALERT.nearReset) mapGpsNearArmed = true;
       if (meters > MAP_GPS_ALERT.unlockReset) mapGpsUnlockArmed = true;
       const inUnlock = meters <= MAP_GPS_ALERT.unlock;
@@ -1694,12 +1781,10 @@
       if (inUnlock && mapGpsUnlockArmed) {
         mapGpsUnlockArmed = false;
         mapGpsNearArmed = false;
-        showMapNearBanner('unlock', meters, head);
         mapNotify('unlock', meters, head);
         mapVibrate();
       } else if (inNear && mapGpsNearArmed) {
         mapGpsNearArmed = false;
-        showMapNearBanner('near', meters, head);
         mapNotify('near', meters, head);
         mapVibrate();
       }
@@ -1717,15 +1802,25 @@
       centerMapOnUserFix(lat, lng);
       mapGpsFirstFix = true;
       mapSilentStart = false;
-      // Prioridad: una cabeza NUEVA dentro del radio; si no hay, una ya encontrada.
+      // Prioridad: una cabeza NUEVA más cercana; si no hay, una ya encontrada.
+      // Si la ya encontrada está más cerca que la nueva, manda la barra «Funnet».
       const near = nearestHeadsByState(lat, lng);
-      const inside = (entry) => entry !== null && entry.meters <= MAP_GPS_ALERT.near;
-      const target = inside(near.unfound) ? near.unfound : inside(near.found) ? near.found : null;
+      let target = near.unfound || near.found || null;
+      if (near.found && near.found.meters <= MAP_NEAR_SHOW
+        && (!near.unfound || near.unfound.meters > near.found.meters)) {
+        target = near.found;
+      }
       mapGpsNearest = target || nearestVerifiedHead(lat, lng);
-      const nearest = mapGpsNearest ? ' · nærmeste ' + Math.round(mapGpsNearest.meters) + ' m' : '';
+      const nearest = mapGpsNearest ? ' · nærmeste ' + roundedMapDistance(mapGpsNearest.meters) + ' m' : '';
       setMapGpsStatus('GPS aktiv · ±' + accuracy + ' m' + nearest, 'active');
       syncSheetNearest();
-      if (target) updateMapGpsProximity(Math.round(target.meters), target.head, isHeadFound(target.head));
+      if (target) {
+        // Distancia suavizada y redondeada: la barra no parpadea en metros.
+        const smoothed = smoothMapDistance(target.meters, target.head.id);
+        updateMapGpsProximity(roundedMapDistance(smoothed), target.head, isHeadFound(target.head));
+      } else {
+        hideMapNearBanner();
+      }
     }
 
     function onMapGpsError(error) {
@@ -1866,33 +1961,12 @@
     document.addEventListener('visibilitychange', resumeGpsIfNeeded);
     window.addEventListener('focus', resumeGpsIfNeeded);
 
+    // v16: el aviso del mapa ya no lleva a 07 Underveis. «Jeg fant hodet!» pasa
+    // por la validación de distancia y abre la revelación; no hay ruta activa a
+    // la antigua pantalla de radar.
     function openNearestHeadFromMap() {
       if (!mapGpsNearest) return;
-      const head = mapGpsNearest.head;
-      state.selectedHead = {
-        id: head.id,
-        name: head.name,
-        zone: head.zone,
-        lat: head.latitude,
-        lng: head.longitude
-      };
-      hideMapNearBanner();
-      navigate('underveis', 'push');
-    }
-
-    function openMapHint() {
-      if (!mapGpsNearest) return;
-      const head = mapGpsNearest.head;
-      state.selectedHead = {
-        id: head.id,
-        name: head.name,
-        zone: head.zone,
-        lat: head.latitude,
-        lng: head.longitude
-      };
-      mapHintRequested = true;
-      hideMapNearBanner();
-      navigate('underveis', 'push');
+      confirmFoundFromMap();
     }
 
     // «Vis i samling»: abre la colección en la cabeza que el usuario acaba de
@@ -1915,6 +1989,508 @@
         if (!row) return;
         if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center', behavior: 'smooth' });
       });
+    }
+
+    // ---------- v16: del aviso al hallazgo ----------
+    // Registrar es el mismo gesto que valida: una entrada en foundHeadIds, una
+    // fecha, un contador y un guardado. Nada se marca dos veces, ni al cerrar.
+    function registerFoundHead(head) {
+      if (!head) return false;
+      if (isHeadFound(head)) return false;
+      const id = String(head.id);
+      if (!Array.isArray(state.foundHeadIds)) state.foundHeadIds = [];
+      state.foundHeadIds.push(id);
+      if (!state.foundHeadDates || typeof state.foundHeadDates !== 'object') state.foundHeadDates = {};
+      state.foundHeadDates[id] = new Date().toISOString();
+      state.foundCount = Math.min(state.totalHeads, state.foundCount + 1);
+      state.selectedHead = {
+        id: head.id,
+        name: head.name,
+        zone: head.zone,
+        lat: head.latitude,
+        lng: head.longitude
+      };
+      AppStorage.save();
+      if (leafletMap) drawVerifiedHeads(false);
+      syncVerifiedCount();
+      const badge = document.getElementById('nav-badge');
+      if (badge) badge.textContent = String(state.foundCount);
+      return true;
+    }
+
+    // «Jeg fant hodet!» valida con 60 m de margen: el GPS rebota y no puede
+    // rechazar a quien está de verdad en la zona. En ?field=1 valida directo.
+    function confirmFoundFromMap() {
+      let entry = mapGpsNearest;
+      if (!entry && fieldModeEnabled()) {
+        const ref = distanceReference();
+        entry = nearestHeadsByState(ref.lat, ref.lng).unfound;
+      }
+      const head = entry && entry.head;
+      if (!head) {
+        showToast(t('allNearbyFound'));
+        return;
+      }
+      if (isHeadFound(head)) {
+        showNearestHeadInCollection();
+        return;
+      }
+      if (!fieldModeEnabled() && entry.meters > FOUND_VALIDATION_METERS) {
+        showToast(t('foundTooFar', {
+          meters: roundedMapDistance(entry.meters),
+          limit: FOUND_VALIDATION_METERS
+        }));
+        return;
+      }
+      hideMapNearBanner();
+      const isNew = registerFoundHead(head);
+      openReveal(head, isNew);
+    }
+
+    // ---------- Revelación a pantalla completa ----------
+    let revealHead = null;
+    let revealPreviousFocus = null;
+
+    function revealOverlay() {
+      let overlay = document.getElementById('head-reveal');
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'head-reveal';
+        overlay.className = 'reveal-overlay';
+        overlay.hidden = true;
+        document.body.appendChild(overlay);
+      }
+      return overlay;
+    }
+
+    // Foto oficial cuando existe; si no, emblema en relieve. El sistema de
+    // placeholders de las fichas no se toca: esto es material de celebración.
+    function revealMediaHtml(head) {
+      if (headHasRealPhoto(head)) {
+        return `<img class="reveal-photo" src="${escapeHtml(head.image)}" alt="${escapeHtml(head.name)}">`;
+      }
+      return `<div class="reveal-emblem" aria-hidden="true">
+        <svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="60" cy="60" r="46"/>
+          <circle cx="60" cy="60" r="37"/>
+          <path d="M34 79V57c0-16 11-27 26-27s26 11 26 27v22"/>
+          <path d="M46 79V61c0-9 6-14 14-14s14 5 14 14v18"/>
+          <path d="M60 47v32"/>
+        </svg>
+      </div>`;
+    }
+
+    function todayLabel() {
+      const locale = I18N.no.locale || 'nb-NO';
+      try {
+        return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+      } catch {
+        return new Date().toLocaleDateString(locale);
+      }
+    }
+
+    function onRevealKeydown(event) {
+      if (event.key !== 'Escape' && event.key !== 'Esc') return;
+      // La hoja de compartir, si está abierta encima, se cierra primero.
+      const share = document.getElementById('share-card');
+      if (share && !share.hidden) return;
+      event.preventDefault();
+      closeRevealToCollection();
+    }
+
+    function openReveal(head, registered) {
+      if (!head) return false;
+      revealPreviousFocus = document.activeElement;
+      revealHead = head;
+      const overlay = revealOverlay();
+      const number = '#' + headNumber(head);
+      overlay.innerHTML = `<div class="reveal-card" role="dialog" aria-modal="true" aria-labelledby="reveal-title" aria-describedby="reveal-number" tabindex="-1" data-head-id="${escapeHtml(head.id)}">
+        <button class="reveal-close" type="button" id="reveal-close" aria-label="${t('revealClose')}">×</button>
+        <p class="reveal-kicker">${t('revealKicker')}</p>
+        <p class="reveal-number tabular" id="reveal-number">${number}</p>
+        <h2 class="reveal-title" id="reveal-title">${escapeHtml(head.name)}</h2>
+        <div class="reveal-media">${revealMediaHtml(head)}</div>
+        <p class="reveal-meta"><span>${escapeHtml(head.zone)}</span><span class="tabular">${todayLabel()}</span></p>
+        <p class="reveal-note tabular">${t('revealFoundNote')} · ${state.foundCount} / ${state.totalHeads}</p>
+        <div class="reveal-actions">
+          <button class="btn btn-primary" type="button" id="reveal-share">${icons.share}<span>${t('revealShare')}</span></button>
+          <button class="btn btn-secondary" type="button" id="reveal-save">${t('revealSave')}</button>
+        </div>
+      </div>`;
+      overlay.hidden = false;
+      document.body.classList.add('reveal-open');
+      // Un solo pulso seco (35 ms): respeta reduced-motion.
+      triggerHaptic(35);
+      const dialog = overlay.querySelector('[role="dialog"]');
+      if (dialog) {
+        try { dialog.focus({ preventScroll: true }); } catch {}
+      }
+      document.addEventListener('keydown', onRevealKeydown);
+      void registered;
+      return true;
+    }
+
+    // Cerrar = «Legg i samlingen»: nunca vuelve a marcar el hallazgo.
+    function closeReveal(options = {}) {
+      const overlay = document.getElementById('head-reveal');
+      const head = revealHead;
+      revealHead = null;
+      document.removeEventListener('keydown', onRevealKeydown);
+      document.body.classList.remove('reveal-open');
+      if (overlay) {
+        overlay.hidden = true;
+        overlay.innerHTML = '';
+      }
+      const previous = revealPreviousFocus;
+      revealPreviousFocus = null;
+      if (previous && typeof previous.focus === 'function' && document.contains(previous)) {
+        try { previous.focus({ preventScroll: true }); } catch {}
+      }
+      if (head && options.next !== false) showNextHeadLine(head);
+      return head;
+    }
+
+    function closeRevealToCollection() {
+      closeReveal();
+    }
+
+    // Una sola línea discreta: la siguiente pieza más cercana, en minutos a pie
+    // (75 m/min es un paso tranquilo de sendero).
+    function showNextHeadLine(head) {
+      if (!head) return;
+      const reference = mapGpsLastFix && isFiniteNumber(mapGpsLastFix.lat) && isFiniteNumber(mapGpsLastFix.lng)
+        ? mapGpsLastFix
+        : { lat: head.latitude, lng: head.longitude };
+      let best = null;
+      verifiedHeads.forEach(other => {
+        if (!other || String(other.id) === String(head.id)) return;
+        if (headCollection(other) === 'hidden_head') return;
+        if (isHeadFound(other)) return;
+        if (!isFiniteNumber(other.latitude) || !isFiniteNumber(other.longitude)) return;
+        const meters = haversineMeters(reference.lat, reference.lng, other.latitude, other.longitude);
+        if (!best || meters < best.meters) best = { head: other, meters };
+      });
+      if (!best) {
+        showToast(t('allNearbyFound'));
+        return;
+      }
+      const minutes = Math.max(1, Math.round(best.meters / 75));
+      showToast(t('nextHead', { minutes }));
+    }
+
+    // ---------- Tarjeta compartible: Canvas 1080×1920, 100 % local ----------
+    // Postal de campo, no ficha oficial: papel cálido, tinta, un margen ancho.
+    // Nada sale del dispositivo: la imagen se comparte o se descarga en local.
+    const SHARE_CARD_WIDTH = 1080;
+    const SHARE_CARD_HEIGHT = 1920;
+    const SHARE_PAPER = '#F5F3ED';
+    const SHARE_PAPER_DARK = '#EAE7DE';
+    const SHARE_INK = '#202C28';
+    const SHARE_MUTED = '#58625C';
+    const SHARE_ACCENT = '#A44C2D';
+    const SHARE_MOSS = '#5C7A67';
+    let shareCardHead = null;
+    let shareUserPhoto = null;
+    let sharePreviousFocus = null;
+
+    function shareFont(weight, size) {
+      return `${weight} ${size}px Inter, "Helvetica Neue", Arial, sans-serif`;
+    }
+
+    // Texto ajustado al ancho disponible (nombres largos sin desbordar).
+    function fitCanvasText(ctx, text, maxWidth, startSize, weight) {
+      let size = startSize;
+      do {
+        ctx.font = shareFont(weight, size);
+        if (ctx.measureText(text).width <= maxWidth || size <= 34) break;
+        size -= 2;
+      } while (size > 34);
+      return text;
+    }
+
+    function roundRectPath(ctx, x, y, w, h, radius) {
+      const r = Math.min(radius, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    // Emblema en relieve sobre papel: mismo trazo que la señalética, sin fotos
+    // inventadas y sin tocar el placeholder del proyecto.
+    function paintShareEmblem(ctx, x, y, w, h) {
+      ctx.fillStyle = SHARE_PAPER_DARK;
+      roundRectPath(ctx, x, y, w, h, 28);
+      ctx.fill();
+      ctx.save();
+      ctx.strokeStyle = 'rgba(164, 76, 45, 0.55)';
+      ctx.lineWidth = 5;
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      const r = Math.min(w, h) * 0.3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.82, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - r * 0.62, cy + r * 0.55);
+      ctx.lineTo(cx - r * 0.62, cy);
+      ctx.arc(cx, cy, r * 0.62, Math.PI, 0, false);
+      ctx.lineTo(cx + r * 0.62, cy + r * 0.55);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function paintShareImage(ctx, image, x, y, w, h) {
+      ctx.save();
+      roundRectPath(ctx, x, y, w, h, 28);
+      ctx.clip();
+      const scale = Math.max(w / image.width, h / image.height);
+      const dw = image.width * scale;
+      const dh = image.height * scale;
+      ctx.drawImage(image, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+      ctx.restore();
+    }
+
+    function canvasInitials(name) {
+      return String(name || '')
+        .split(/\s+/)
+        .map(word => word[0] || '')
+        .join('')
+        .slice(0, 2)
+        .toUpperCase() || 'JH';
+    }
+
+    function paintShareCard(canvas, head, image) {
+      const ctx = canvas.getContext('2d');
+      if (!ctx || !head) return canvas;
+      const W = SHARE_CARD_WIDTH;
+      const H = SHARE_CARD_HEIGHT;
+      const margin = 112;
+      const number = '#' + headNumber(head);
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = SHARE_PAPER;
+      ctx.fillRect(0, 0, W, H);
+
+      // Marco fino de postal.
+      ctx.strokeStyle = 'rgba(32, 44, 40, 0.18)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(56, 56, W - 112, H - 112);
+
+      // Cabecera editorial.
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = SHARE_MOSS;
+      ctx.font = shareFont(700, 30);
+      ctx.fillText(t('shareStamp').toUpperCase(), margin, 196);
+
+      // «Jeg fant #024» + nombre.
+      ctx.fillStyle = SHARE_INK;
+      ctx.font = shareFont(900, 92);
+      ctx.fillText(t('shareLead', { number }), margin, 336);
+      ctx.fillStyle = SHARE_ACCENT;
+      ctx.font = shareFont(800, 64);
+      ctx.fillText(fitCanvasText(ctx, head.name, W - margin * 2, 64, 800), margin, 424);
+
+      // Imagen de la pieza: foto elegida > foto oficial > emblema.
+      const px = margin;
+      const py = 512;
+      const pw = W - margin * 2;
+      const ph = 760;
+      if (image) paintShareImage(ctx, image, px, py, pw, ph);
+      else paintShareEmblem(ctx, px, py, pw, ph);
+
+      // Fecha del hallazgo + progreso real.
+      const foundDate = formatFoundDate((state.foundHeadDates && state.foundHeadDates[head.id]) || new Date().toISOString());
+      ctx.fillStyle = SHARE_INK;
+      ctx.font = shareFont(500, 36);
+      ctx.fillText(foundDate, margin, 1376);
+      ctx.fillStyle = SHARE_INK;
+      ctx.font = shareFont(900, 68);
+      ctx.fillText(t('shareProgress', { found: state.foundCount, total: state.totalHeads }), margin, 1472);
+
+      // Sello del perfil actual.
+      const stampX = W - margin - 96;
+      const stampY = 1420;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(164, 76, 45, 0.55)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(stampX, stampY, 80, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = SHARE_ACCENT;
+      ctx.font = shareFont(800, 34);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(canvasInitials(state.user && state.user.name), stampX, stampY - 12);
+      ctx.fillStyle = SHARE_MUTED;
+      ctx.font = shareFont(700, 16);
+      ctx.fillText('JERNHODER', stampX, stampY + 36);
+      ctx.restore();
+
+      // Pie de imprenta mínimo.
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = SHARE_MUTED;
+      ctx.font = shareFont(500, 28);
+      ctx.fillText(t('shareFooter'), margin, H - 128);
+      return canvas;
+    }
+
+    function shareOverlay() {
+      let overlay = document.getElementById('share-card');
+      if (overlay) return overlay;
+      overlay = document.createElement('div');
+      overlay.id = 'share-card';
+      overlay.className = 'share-overlay';
+      overlay.hidden = true;
+      overlay.innerHTML = `<div class="share-sheet" role="dialog" aria-modal="true" aria-labelledby="share-card-title">
+        <div class="share-preview"><canvas id="share-card-canvas" width="${SHARE_CARD_WIDTH}" height="${SHARE_CARD_HEIGHT}" role="img" aria-label="${t('shareCanvasAlt')}"></canvas></div>
+        <h2 class="share-card-title" id="share-card-title">${t('revealShare')}</h2>
+        <div class="share-controls">
+          <label class="btn btn-secondary share-photo-btn" for="share-photo-input">${t('sharePhoto')}</label>
+          <input type="file" id="share-photo-input" accept="image/*" capture="environment" hidden>
+          <button class="btn btn-primary" type="button" id="share-card-send">${t('shareAction')}</button>
+          <button class="btn btn-secondary" type="button" id="share-card-download">${t('shareDownload')}</button>
+          <button class="xs muted share-close" type="button" id="share-card-close">${t('shareClose')}</button>
+        </div>
+      </div>`;
+      document.body.appendChild(overlay);
+      return overlay;
+    }
+
+    // La imagen de la pieza sólo entra en el canvas si no lo «mancha»: data URLs
+    // (foto del usuario u oficial embebida) siempre; rutas relativas en web real
+    // (mismo origen) también. En file:// una ruta local tinta el canvas y rompe
+    // toDataURL, así que se queda el emblema. Nada se sube a ningún servidor.
+    function shareImageSource(head) {
+      if (!headHasRealPhoto(head)) return null;
+      if (/^(data:|blob:)/.test(head.image)) return head.image;
+      if (typeof location !== 'undefined' && location.protocol === 'file:') return null;
+      return head.image;
+    }
+
+    function renderShareCard() {
+      const canvas = document.getElementById('share-card-canvas');
+      if (!canvas || !shareCardHead) return;
+      canvas.width = SHARE_CARD_WIDTH;
+      canvas.height = SHARE_CARD_HEIGHT;
+      paintShareCard(canvas, shareCardHead, null);
+      const source = shareUserPhoto || shareImageSource(shareCardHead);
+      if (!source) return;
+      // Una imagen local no mancha el canvas; si falla, se queda el emblema.
+      const image = new Image();
+      image.onload = () => {
+        if (shareCardHead) paintShareCard(canvas, shareCardHead, image);
+      };
+      image.onerror = () => {};
+      image.src = source;
+    }
+
+    function onShareKeydown(event) {
+      if (event.key !== 'Escape' && event.key !== 'Esc') return;
+      event.preventDefault();
+      closeShareCard();
+    }
+
+    function openShareCard(head) {
+      if (!head) return false;
+      shareCardHead = head;
+      const overlay = shareOverlay();
+      overlay.hidden = false;
+      sharePreviousFocus = document.activeElement;
+      document.body.classList.add('share-open');
+      renderShareCard();
+      const dialog = overlay.querySelector('[role="dialog"]');
+      if (dialog) {
+        try { dialog.focus({ preventScroll: true }); } catch {}
+      }
+      document.addEventListener('keydown', onShareKeydown);
+      return true;
+    }
+
+    function closeShareCard() {
+      const overlay = document.getElementById('share-card');
+      document.removeEventListener('keydown', onShareKeydown);
+      document.body.classList.remove('share-open');
+      if (overlay) overlay.hidden = true;
+      shareCardHead = null;
+      const previous = sharePreviousFocus;
+      sharePreviousFocus = null;
+      if (previous && typeof previous.focus === 'function' && document.contains(previous)) {
+        try { previous.focus({ preventScroll: true }); } catch {}
+      }
+    }
+
+    function shareFileName(head) {
+      return 'jernhoder-' + headNumber(head) + '.png';
+    }
+
+    function downloadShareCard(canvas, fileName, blob) {
+      try {
+        const link = document.createElement('a');
+        link.href = blob && typeof URL !== 'undefined' && URL.createObjectURL
+          ? URL.createObjectURL(blob)
+          : canvas.toDataURL('image/png');
+        link.download = fileName || 'jernhoder.png';
+        link.rel = 'noopener';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        if (blob && typeof URL !== 'undefined' && URL.revokeObjectURL) {
+          const href = link.href;
+          setTimeout(() => { try { URL.revokeObjectURL(href); } catch {} }, 4000);
+        }
+        showToast(t('shareDownloaded'));
+        return true;
+      } catch {
+        showToast(t('shareFailed'));
+        return false;
+      }
+    }
+
+    async function shareCardImage() {
+      const canvas = document.getElementById('share-card-canvas');
+      const head = shareCardHead;
+      if (!canvas || !head) return 'failed';
+      const fileName = shareFileName(head);
+      const text = t('shareCaption', { number: '#' + headNumber(head), name: head.name });
+      let blob = null;
+      try {
+        blob = await new Promise(resolve => {
+          try { canvas.toBlob(resolve, 'image/png'); } catch { resolve(null); }
+        });
+      } catch { blob = null; }
+      if (blob && typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof File === 'function') {
+        const file = new File([blob], fileName, { type: 'image/png' });
+        let canShareFiles = true;
+        try {
+          if (typeof navigator.canShare === 'function') canShareFiles = navigator.canShare({ files: [file] });
+        } catch { canShareFiles = false; }
+        if (canShareFiles) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: t('shareTitle', { number: '#' + headNumber(head), name: head.name }),
+              text
+            });
+            showToast(t('shareShared'));
+            return 'shared';
+          } catch (error) {
+            const aborted = error && (error.name === 'AbortError' || /abort|cancel/i.test(String(error.message || '')));
+            if (aborted) return 'cancelled';
+            // Si la hoja falla, se cae a la descarga local.
+          }
+        }
+      }
+      downloadShareCard(canvas, fileName, blob);
+      return 'downloaded';
     }
 
     function syncDownloadButton() {
@@ -1985,6 +2561,9 @@
           const catalog = heads.concat(
             verifiedHeads.filter(head => !matchedIds.has(String(head.id))).sort(headSort)
           );
+          // v16: una pieza protagonista manda en la pantalla; el catálogo queda
+          // debajo como referencia, con menos peso visual.
+          const spotlight = spotlightHead();
           return `
             <div class="pad">
               <div class="row between">
@@ -2023,6 +2602,8 @@
                 <p class="xs muted mt-2">Personlig fremdrift · ingen poengtavle</p>
               </div>
 
+              ${spotlightCardHtml(spotlight)}
+
               <div class="row between mt-4">
                 <h2 class="section-label tabular" id="head-count" style="margin:0">Hidden Heads som passer (${heads.length})</h2>
                 <button class="xs" data-nav="filtre" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">Alle filtre</button>
@@ -2033,7 +2614,7 @@
                 <button class="btn btn-secondary mt-3" id="reset-head-filters">Vis alle Hidden Heads</button>
               </div>
 
-              <div class="trail-grid hidden-head-grid mt-3" id="head-grid">
+              <div class="trail-grid hidden-head-grid head-catalog mt-3" id="head-grid">
                 ${catalog.map(head => headCardHtml(head, !matchedIds.has(String(head.id)))).join('')}
               </div>
 
@@ -2062,12 +2643,9 @@
               <div class="map-stage">
                 <div id="app-leaflet-map" class="map-canvas"></div>
                 <span class="map-pill map-gps-status" id="map-gps-status" role="status" aria-live="polite" data-state="searching" hidden></span>
-                <div class="map-near-banner" id="map-near-banner" role="alert" hidden>
-                  <p id="map-near-text">Du er i søkesonen. Se deg rundt i fjell, murer og kroker — her er et jernhode gjemt.</p>
-                  <div class="map-near-actions">
-                    <button class="map-near-hint" type="button" id="map-near-hint">Se hint</button>
-                    <button class="map-near-open" type="button" id="map-near-open">Jeg fant hodet!</button>
-                  </div>
+                <div class="map-near-banner" id="map-near-banner" role="status" aria-live="polite" hidden>
+                  <p id="map-near-text">${t('nearBarTitle')}</p>
+                  <button class="map-near-open" type="button" id="map-near-open">${t('foundCta')}</button>
                 </div>
                 <div class="map-gps-controls">
                   <button class="map-pill map-gps-btn" type="button" id="map-gps-btn" aria-pressed="false">${icons.pin} Min posisjon</button>
@@ -2321,7 +2899,7 @@
                     ? 'Laster ned rutekart …'
                     : `${icons.download} Last ned kart før du går (4,2 MB)`}
               </button>
-              <button class="btn btn-primary mt-2" data-nav="underveis">Start turvisning →</button>
+              <button class="btn btn-primary mt-2" data-nav="kart">${t('seeOnMap')}</button>
             </div>`;
         }
 
@@ -2533,8 +3111,6 @@
                 <img src="./assets/flekkefjord-sparebank.svg" alt="Flekkefjord Sparebank" style="height:34px;display:block" onerror="this.style.display='none'">
                 <p class="small muted mt-4">Med støtte fra Flekkefjord Sparebank kan vi lage en rolig, reklamefri opplevelse for innbyggere og besøkende.</p>
               </div>
-
-              <button class="btn btn-secondary mt-4" data-nav="sammen">Oppdag sammen med familien →</button>
             </div>`;
 
         case 'profil': {
@@ -2746,9 +3322,12 @@
       return Array.isArray(state.foundHeadIds) && state.foundHeadIds.indexOf(head.id) !== -1;
     }
 
-    // ---------- Preview de Hidden heads (visible por defecto) ----------
-    // Fase de campo: los 7 Hidden heads se ven sin flags. Un solo interruptor
-    // los apaga: ?preview=0. ?preview=1 sigue forzando el encendido y
+    // ---------- Preview de Hidden heads (sólo campo / revisión) ----------
+    // v16: los 7 Hidden heads son material de campo, no parte de la app pública.
+    // Por defecto NO viajan: el mapa dibuja las 103 piezas publicadas y la
+    // leyenda no menciona testpoints. Se encienden con ?field=1 (trabajo de
+    // campo: preview + coordenadas + leyenda) y con ?preview=1 (revisión
+    // explícita); ?preview=0 los apaga aunque el modo campo esté activo.
     // PREVIEW_MODE = false los retira de una vez antes de entregar al cliente.
     const PREVIEW_MODE = true;
     const PREVIEW_QUERY = /[?&]preview=(0|1)(?:&|$)/;
@@ -2756,7 +3335,8 @@
     function previewModeEnabled() {
       const match = PREVIEW_QUERY.exec(window.location.search);
       if (match) return match[1] === '1';
-      return PREVIEW_MODE === true;
+      if (fieldModeEnabled()) return true;
+      return PREVIEW_MODE === true && FIELD_MODE === true;
     }
 
     // Sello «Mangler foto»: oculto por defecto. La app enseña el placeholder
@@ -2809,7 +3389,10 @@
       </div>`;
     }
 
+    // v16: las coordenadas exactas son material de campo. La app pública no las
+    // enseña; sólo con ?field=1 (quien trabaja el punto necesita el número).
     function headCoordinates(head) {
+      if (!fieldModeEnabled()) return '';
       if (typeof head.latitude !== 'number' || typeof head.longitude !== 'number') return '';
       return `${head.latitude.toFixed(4)}° N, ${head.longitude.toFixed(4)}° Ø`;
     }
@@ -2910,6 +3493,55 @@
             <span class="head-card-state ${found ? 'is-found' : 'is-missing'}">${found ? 'Funnet' : 'Ikke funnet'}</span>
             <span class="head-card-distance tabular">${distance}</span>
           </div>
+        </div>
+      </article>`;
+    }
+
+    // ---------- Pieza protagonista de Utforsk (v16) ----------
+    // Una sola pieza manda arriba del catálogo. La foto real es la única que
+    // cuenta: el placeholder del proyecto no convierte una pieza en destacada.
+    function headHasRealPhoto(head) {
+      return Boolean(head && typeof head.image === 'string' && head.image.trim() !== '');
+    }
+
+    // Orden: la no encontrada más cercana al último fix real de GPS de Kart; sin
+    // GPS, una destacada determinista (primera no encontrada con foto real y,
+    // si no hay ninguna, la primera no encontrada por zona + nombre).
+    function spotlightHead() {
+      if (!Array.isArray(verifiedHeads) || !verifiedHeads.length) return null;
+      const published = verifiedHeads.filter(head =>
+        headCollection(head) !== 'hidden_head'
+        && isFiniteNumber(head.latitude)
+        && isFiniteNumber(head.longitude));
+      if (!published.length) return null;
+      const unfound = published.filter(head => !isHeadFound(head));
+      const candidates = unfound.length ? unfound : published;
+      const last = mapGpsLastFix;
+      const hasFix = Boolean(last) && isFiniteNumber(last.lat) && isFiniteNumber(last.lng)
+        && (mapGpsActive || state.gpsActive);
+      if (hasFix) {
+        let best = null;
+        candidates.forEach(head => {
+          const meters = haversineMeters(last.lat, last.lng, head.latitude, head.longitude);
+          if (!best || meters < best.meters) best = { head, meters };
+        });
+        if (best) return best.head;
+      }
+      const ordered = candidates.slice().sort(headSort);
+      return ordered.find(headHasRealPhoto) || ordered[0] || null;
+    }
+
+    function spotlightCardHtml(head) {
+      if (!head) return '';
+      const distance = formatHeadDistance(headDistanceMeters(head));
+      const nearFix = Boolean(mapGpsLastFix) && (mapGpsActive || state.gpsActive);
+      return `<article class="spotlight-card" id="spotlight-head">
+        <div class="spotlight-photo">${headPhotoHtml(head, 200)}</div>
+        <div class="spotlight-body">
+          <p class="spotlight-kicker">${nearFix ? t('spotlightKickerNear') : t('spotlightKicker')}</p>
+          <h2 class="spotlight-name">${escapeHtml(head.name)}</h2>
+          <p class="spotlight-meta tabular">${escapeHtml(head.zone)}${distance ? ' · ' + distance : ''}</p>
+          <button class="btn btn-primary spotlight-cta" type="button" data-spotlight-head="${escapeHtml(head.id)}">${icons.pin}${t('spotlightCta')}</button>
         </div>
       </article>`;
     }
@@ -3051,12 +3683,13 @@
         : '';
       const hidden = headCollection(head) === 'hidden_head';
       const coords = headCoordinates(head);
-      // Google Maps es sólo una salida secundaria y explícita dentro de la ficha.
-      // La acción principal de la app nunca abandona la pestaña.
-      const directions = `<a class="popup-link" href="${directionsUrl(head.latitude, head.longitude)}" target="_blank" rel="noopener noreferrer">Veibeskrivelse</a>`;
-      const secondary = hidden
-        ? directions
-        : `<button class="popup-link" type="button" data-hike-head="${escapeHtml(head.id)}">Let her</button><span class="popup-sep" aria-hidden="true">·</span>${directions}`;
+      // v16: la acción principal de la ficha es «Let her»: lleva al área de
+      // búsqueda de ESTA pieza (zoom de detalle) y cierra la ficha. Google Maps
+      // queda como salida secundaria y explícita, con color de la paleta.
+      const directions = `<a class="popup-link" href="${directionsUrl(head.latitude, head.longitude)}" target="_blank" rel="noopener noreferrer">${t('directions')}</a>`;
+      const primary = hidden
+        ? ''
+        : `<button class="btn btn-primary popup-primary" type="button" data-hike-head="${escapeHtml(head.id)}">${t('letHer')}</button>`;
       return `<div style="min-width:184px" data-head-id="${escapeHtml(head.id)}" data-collection="${hidden ? 'hidden_head' : 'jernhode'}">
         ${headPhotoHtml(head, 104)}
         <div style="margin-top:8px">
@@ -3067,11 +3700,9 @@
           ${isHeadFound(head) ? '<p class="xs" style="margin:6px 0 0;display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;background:var(--accent-found-soft);border:1px solid rgba(92, 122, 103, 0.35);color:var(--forest);font-weight:700">✓ Funnet</p>' : ''}
           ${hidden
             ? '<p class="xs muted" style="margin:8px 0 0;font-weight:600">Testpunkt · ikke en del av Jernhoder-samlingen</p>'
-            : `<div class="row" style="gap:6px;margin-top:8px">
-            <button class="btn btn-primary" style="min-height:44px;padding:0 14px;font-size:12.5px" data-open-head="${escapeHtml(head.id)}">Vis på kartet</button>
-          </div>`}
+            : `<div class="popup-primary-row">${primary}</div>`}
           ${nearLine}
-          <div class="popup-actions">${secondary}</div>
+          <div class="popup-actions">${directions}</div>
         </div>
       </div>`;
     }
@@ -3270,7 +3901,14 @@
         if (newlyAddedHeadIds.has(id)) {
           marker.options.className = `${marker.options.className || ''} is-newly-added`.trim();
         }
-        marker.bindPopup(headPopupHtml(head)).addTo(headLayer);
+        // v16: la ficha se abre con margen real para que ni las píldoras de
+        // arriba (contador, clima, capa y leyenda) ni la hoja/el botón de
+        // posición tapen el contenido o la «×».
+        marker.bindPopup(headPopupHtml(head), {
+          autoPanPaddingTopLeft: [16, 140],
+          autoPanPaddingBottomRight: [16, 280],
+          maxWidth: 280
+        }).addTo(headLayer);
         bindHeadAccessibility(marker, head);
         headMarkers.set(id, marker);
       });
@@ -3638,6 +4276,31 @@
       return true;
     }
 
+    // v16: «Let her» es la acción principal de la ficha y NO navega a Underveis:
+    // centra el mapa en el área de búsqueda de esa pieza (18-25 m del punto real),
+    // a zoom de detalle, cierra la ficha y deja la app lista para el bucle de
+    // hallazgo (GPS + barra de proximidad + revelación).
+    function startHeadSearch(head) {
+      if (!head) return false;
+      state.selectedHead = {
+        id: head.id,
+        name: head.name,
+        zone: head.zone,
+        lat: head.latitude,
+        lng: head.longitude
+      };
+      hideMapNearBanner();
+      if (leafletMap) {
+        try { leafletMap.closePopup(); } catch {}
+        const center = headSearchCenter(head);
+        const target = [center.lat, center.lng];
+        if (prefersReducedMotion()) leafletMap.setView(target, 17, { animate: false });
+        else leafletMap.flyTo(target, 17, { duration: 0.9 });
+      }
+      AppStorage.save();
+      return true;
+    }
+
     // «Vis på kartet»: vuelo suave (~1 s), ficha abierta y pulso en el marcador.
     function focusHeadOnMap(head) {
       if (!leafletMap || !head) return;
@@ -3881,7 +4544,7 @@
     }
 
     function applySheetMode(mode, options = {}) {
-      if (SHEET_MODES.indexOf(mode) === -1) mode = 'expanded';
+      if (SHEET_MODES.indexOf(mode) === -1) mode = 'compact';
       const previous = state.sheetMode;
       state.sheetMode = mode;
       const sheet = document.getElementById('draggable-sheet');
@@ -4098,7 +4761,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v15';
+    const APP_VERSION_FALLBACK = 'jernhoder-v16';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -4214,6 +4877,15 @@
     });
 
     document.addEventListener('click', e => {
+      // v16: la tarjeta protagonista de Utforsk abre su pieza centrada en Kart,
+      // dentro de la app (sin pestaña nueva ni salto a Underveis).
+      const spotlightCta = e.target.closest('[data-spotlight-head]');
+      if (spotlightCta) {
+        const spotlight = verifiedHeads.find(item => String(item.id) === spotlightCta.dataset.spotlightHead);
+        if (spotlight) openHeadOnMap(spotlight);
+        return;
+      }
+
       // Una pieza del catálogo de Utforsk se abre en el mapa: navegación interna,
       // con ficha y zoom de detalle, sin salir de la app.
       const headCard = e.target.closest('[data-head]');
@@ -4382,22 +5054,12 @@
         return;
       }
 
-      // «Let her» (07 Underveis / radar) es una acción secundaria y explícita:
-      // vive en la ficha, separada de la navegación interna y de Google Maps.
+      // «Let her» (v16): acción principal de la ficha. Centra el área de
+      // búsqueda de esa pieza y cierra la ficha; no hay ruta a 07 Underveis.
       const hikeHeadButton = e.target.closest('[data-hike-head]');
       if (hikeHeadButton) {
         const head = verifiedHeads.find(item => item.id === hikeHeadButton.dataset.hikeHead);
-        if (head) {
-          state.selectedHead = {
-            id: head.id,
-            name: head.name,
-            zone: head.zone,
-            lat: head.latitude,
-            lng: head.longitude
-          };
-          if (leafletMap) leafletMap.closePopup();
-          navigate('underveis', 'push');
-        }
+        if (head) startHeadSearch(head);
         return;
       }
 
@@ -4439,7 +5101,34 @@
       if (nearOpen) {
         return nearOpen.dataset.action === 'collection' ? showNearestHeadInCollection() : openNearestHeadFromMap();
       }
-      if (e.target.closest('#map-near-hint')) return openMapHint();
+
+      // v16: revelación del hallazgo y tarjeta compartible (100 % local).
+      if (e.target.closest('#reveal-share')) {
+        if (revealHead) openShareCard(revealHead);
+        return;
+      }
+      if (e.target.closest('#reveal-save') || e.target.closest('#reveal-close')) {
+        closeRevealToCollection();
+        return;
+      }
+      if (e.target.closest('#share-card-close')) return closeShareCard();
+      if (e.target.closest('#share-card-send')) {
+        void shareCardImage();
+        return;
+      }
+      if (e.target.closest('#share-card-download')) {
+        const canvas = document.getElementById('share-card-canvas');
+        const head = shareCardHead;
+        if (!canvas || !head) return;
+        const fileName = shareFileName(head);
+        try {
+          canvas.toBlob(blob => downloadShareCard(canvas, fileName, blob), 'image/png');
+        } catch {
+          downloadShareCard(canvas, fileName, null);
+        }
+        return;
+      }
+
       if (e.target.closest('#new-head-open')) return openPendingHeadOnMap();
       if (e.target.closest('#new-head-close')) return dismissNewHeadCard();
       if (e.target.closest('#quick-checkin-btn')) return registerNewHead();
@@ -4651,6 +5340,20 @@
       }
     });
 
+    // Foto elegida por el usuario para la postal: FileReader local, nada se sube.
+    document.addEventListener('change', e => {
+      if (e.target.id !== 'share-photo-input') return;
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        shareUserPhoto = typeof reader.result === 'string' ? reader.result : null;
+        renderShareCard();
+      };
+      reader.onerror = () => {};
+      reader.readAsDataURL(file);
+    });
+
     document.addEventListener('input', e => {
       if (e.target.id === 'distance-sim-slider') {
         if (state.gpsActive) return; // GPS overtar; simulatoren er skjult
@@ -4690,7 +5393,13 @@
           banner.classList.remove('visible');
           clearTimeout(banner._timer);
         }
-        navigate('underveis', 'push');
+        // v16: el aviso lleva al mapa (no a 07). Si ya hay un punto cercano, se
+        // abre su área de búsqueda; si no, el mapa y su hoja plegada.
+        if (state.screen === 'kart' && mapGpsNearest) {
+          startHeadSearch(mapGpsNearest.head);
+          return;
+        }
+        navigate('kart', 'push');
       });
     }
 

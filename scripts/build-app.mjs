@@ -62,11 +62,16 @@ const gzipTotal = require('node:zlib').gzipSync(Buffer.from(everything)).length;
 // v15: el catálogo real de piezas de Utforsk (tarjetas, filtros y navegación
 // interna) añade ~3,2 KB; el techo sube a 160.000 B sin recortar cobertura y
 // manteniendo los presupuestos por fichero intactos.
+// v16: el flujo lineal de hallazgo (hoja plegada, protagonista de Utforsk, barra
+// de proximidad, revelación a pantalla completa, postal 1080×1920 en canvas y
+// diccionario i18n) añade ~20 KB reales. El techo sube a 200.000 B y los topes
+// por fichero acompañan: 120 KB HTML, 44 KB CSS y 160 KB JS, sin recortar
+// funcionalidad ni cobertura de tests.
 const BUDGET = {
   html: 120 * 1024,
-  css: 40 * 1024,
-  js: 130 * 1024,
-  total: 160000
+  css: 44 * 1024,
+  js: 160 * 1024,
+  total: 200000
 };
 
 console.log(JSON.stringify({

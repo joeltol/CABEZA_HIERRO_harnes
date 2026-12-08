@@ -59,6 +59,35 @@ const hiddenWithin = (km, center) => previewData.points
   .filter(point => point.collection === 'hidden_head')
   .filter(point => haversine(center.lat, center.lng, Number(point.latitude), Number(point.longitude)) <= km * 1000)
   .length;
+// v16: la app pública dibuja sólo las 103 piezas publicadas. Los 7 testpoints
+// de Hidden heads son material de campo (?field=1) o revisión explícita
+// (?preview=1); el catálogo y los contadores no los cuentan.
+const publicWithin = (km, center) => (km == null
+  ? totalHeads
+  : data.points.filter(point => haversine(center.lat, center.lng, Number(point.latitude), Number(point.longitude)) <= km * 1000).length);
+// Área de búsqueda de una pieza: misma fórmula que headSearchCenter() en la app.
+const headSearchCenterOf = (head) => {
+  const id = String(head.id);
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  const angle = ((hash % 360) * Math.PI) / 180;
+  const distance = 18 + (hash % 8);
+  const metersPerDegLat = 111320;
+  const metersPerDegLng = metersPerDegLat * Math.cos((Number(head.latitude) * Math.PI) / 180);
+  return {
+    lat: Number(head.latitude) + (distance * Math.cos(angle)) / metersPerDegLat,
+    lng: Number(head.longitude) + (distance * Math.sin(angle)) / metersPerDegLng
+  };
+};
+// Punto a N metros al norte de una pieza: alimenta Emulation.setGeolocationOverride.
+const metersNorth = (head, meters) => ({
+  lat: Number(head.latitude) + meters / 111320,
+  lng: Number(head.longitude)
+});
+// Hallazgo del test: la 24.ª pieza publicada -> número de serie #024.
+const REVEAL_TARGET = data.points[23];
+const REVEAL_NUMBER = '#' + String(data.points.indexOf(REVEAL_TARGET) + 1).padStart(3, '0');
+const PROXIMITY = { near: 45, valid: 55, far: 200 };
 // El LOD del mapa: por debajo del corte, glifos de px; a partir de ahí, manchas
 // orgánicas con el glifo encima.
 const BLOB_MIN_ZOOM = 15;
@@ -303,10 +332,11 @@ try {
   expect(await patchLeaflet(), 'app should expose Leaflet before mounting the map');
   expect(await installHaptics(), 'test should be able to observe navigator.vibrate');
 
-  // 1. LOD lejano (zoom inicial < 15): 110 glifos (103 + 7 preview), ninguna
-  // mancha, leyenda con Hidden heads y contador de Jernhoder intacto.
+  // 1. LOD lejano (zoom inicial < 15): 103 glifos publicados, ninguna mancha,
+  // leyenda sin testpoints y contador de Jernhoder intacto. v16: los 7 Hidden
+  // heads ya no viajan en la app pública (sólo ?field=1 / ?preview=1).
   expect(await openMapScreen(), 'app map screen should mount Leaflet');
-  const appReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length >= ${allHeads}`, 12000);
+  const appReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 12000);
   results.appMarkers = await countMarkers();
   results.appLabel = await countLabel();
   results.appBadge = await browser.evaluate(`document.getElementById('nav-badge')?.textContent || ''`);
@@ -333,14 +363,16 @@ try {
       size: { x: size.x, y: size.y }
     };
   })()`);
-  expect(appReady && results.initialGlyphs === allHeads,
-    'default map should draw ' + allHeads + ' glyphs (103 Jernhoder + ' + previewCount + ' Hidden heads), got ' + results.initialGlyphs);
-  expect(results.initialHidden === previewCount, 'default preview should show ' + previewCount + ' Hidden head rings, got ' + results.initialHidden);
+  expect(appReady && results.initialGlyphs === totalHeads,
+    'default map should draw the ' + totalHeads + ' published pieces, got ' + results.initialGlyphs);
+  expect(results.initialHidden === 0,
+    'public map must not draw Hidden head test points, got ' + results.initialHidden);
   // El contador del mapa es el de cabezas encontradas, igual que la insignia de Samling.
   expect(/^\d+\s*\/\s*107$/.test(results.appLabel.trim()), 'app map counter should read findCount / 107, got ' + results.appLabel);
   expect(results.appLabel.trim().startsWith(results.appBadge.trim()), 'app map counter should match the Samling badge (' + results.appBadge + '), got ' + results.appLabel);
   expect(/Funnet/.test(results.legend) && /Ikke funnet/.test(results.legend), 'map legend should name both states, got ' + results.legend);
-  expect(/Hidden heads/.test(results.legend) && /testpunkter/.test(results.legend), 'preview legend should name Hidden heads as test points, got ' + results.legend);
+  expect(!/Hidden heads/.test(results.legend) && !/testpunkter/.test(results.legend),
+    'public legend must not mention Hidden heads test points, got ' + results.legend);
   expect(results.initialBlobs === 0, 'below the LOD cut only glyphs are drawn, got ' + results.initialBlobs + ' blobs');
   expect(results.initialFound === 0, 'nothing should be marked found before registering');
   // Glifo de 15-18 px CSS de diámetro (radio 7,5-9 px).
@@ -366,9 +398,10 @@ try {
   results.zoneFilter = await countGlyphs();
   expect(filtered && results.zoneFilter === gylandCount, 'Gyland filter should show ' + gylandCount + ' glyphs, got ' + results.zoneFilter);
   await browser.evaluate(`document.querySelector('[data-map-zone="Alle"]').click(), true`);
-  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 6000);
+  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 6000);
 
-  // 2b. Colección: Jernhoder 103, Hidden heads 7 (con preview) y Alle 110.
+  // 2b. Colección pública: sólo Jernhoder (103) y Alle. El chip Hidden heads no
+  // existe fuera de ?field=1 / ?preview=1, así que no hay testpoints que filtrar.
   await browser.evaluate(`document.querySelector('[data-map-collection="jernhode"]').click(), true`);
   const jernhodeFiltered = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 6000);
   results.collectionJernhode = { glyphs: await countGlyphs(), hidden: await countHiddenGlyphs() };
@@ -377,24 +410,19 @@ try {
   expect(results.collectionJernhode.hidden === 0, 'Jernhoder filter should hide the Hidden heads, got ' + results.collectionJernhode.hidden);
   results.activeCollection = await browser.evaluate(`document.querySelector('[data-map-collection].active')?.dataset.mapCollection || ''`);
   expect(results.activeCollection === 'jernhode', 'active collection chip should be jernhode, got ' + results.activeCollection);
-
-  await browser.evaluate(`document.querySelector('[data-map-collection="hidden_head"]').click(), true`);
-  const hiddenFiltered = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${previewCount}`, 6000);
-  results.collectionHidden = { glyphs: await countGlyphs(), hidden: await countHiddenGlyphs() };
-  expect(hiddenFiltered && results.collectionHidden.glyphs === previewCount,
-    'Hidden heads filter should show ' + previewCount + ' test points, got ' + results.collectionHidden.glyphs);
-  expect(results.collectionHidden.hidden === previewCount,
-    'Hidden heads filter should draw only rings, got ' + results.collectionHidden.hidden);
+  results.collectionChips = await browser.evaluate(`Array.from(document.querySelectorAll('[data-map-collection]')).map(b => b.dataset.mapCollection)`);
+  expect(results.collectionChips.join(',') === 'Alle,jernhode',
+    'public map should offer only Alle + Jernhoder, got ' + results.collectionChips.join(','));
 
   await browser.evaluate(`document.querySelector('[data-map-collection="Alle"]').click(), true`);
-  const allFiltered = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 6000);
+  const allFiltered = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 6000);
   results.collectionAlle = { glyphs: await countGlyphs(), hidden: await countHiddenGlyphs() };
-  expect(allFiltered && results.collectionAlle.glyphs === allHeads && results.collectionAlle.hidden === previewCount,
-    'Alle should restore ' + allHeads + ' glyphs (' + previewCount + ' Hidden heads), got ' + JSON.stringify(results.collectionAlle));
+  expect(allFiltered && results.collectionAlle.glyphs === totalHeads && results.collectionAlle.hidden === 0,
+    'Alle should restore ' + totalHeads + ' glyphs without test points, got ' + JSON.stringify(results.collectionAlle));
 
-  // 3. LOD cercano (zoom >= 15): 110 manchas orgánicas y 110 glifos encima.
+  // 3. LOD cercano (zoom >= 15): 103 manchas orgánicas y 103 glifos encima.
   expect(await setMapZoom(BLOB_MIN_ZOOM + 1), 'test should be able to set the map to zoom ' + (BLOB_MIN_ZOOM + 1));
-  const blobReady = await browser.waitFor(`document.querySelectorAll('.search-zone-blob').length === ${allHeads}`, 8000);
+  const blobReady = await browser.waitFor(`document.querySelectorAll('.search-zone-blob').length === ${totalHeads}`, 8000);
   results.zoomBlobs = await countBlobs();
   results.zoomGlyphs = await countGlyphs();
   results.zoomHiddenGlyphs = await countHiddenGlyphs();
@@ -406,16 +434,16 @@ try {
     if (!blob || !glyph) return false;
     return Boolean(blob.compareDocumentPosition(glyph) & Node.DOCUMENT_POSITION_FOLLOWING);
   })()`);
-  expect(blobReady && results.zoomBlobs === allHeads,
-    'zoom >= 15 should draw ' + allHeads + ' organic blobs, got ' + results.zoomBlobs);
-  expect(results.zoomGlyphs === allHeads,
-    'zoom >= 15 should keep one glyph over each blob (' + allHeads + '), got ' + results.zoomGlyphs);
-  expect(results.zoomHiddenGlyphs === previewCount,
-    'near LOD should keep the ' + previewCount + ' Hidden head rings, got ' + results.zoomHiddenGlyphs);
+  expect(blobReady && results.zoomBlobs === totalHeads,
+    'zoom >= 15 should draw ' + totalHeads + ' organic blobs, got ' + results.zoomBlobs);
+  expect(results.zoomGlyphs === totalHeads,
+    'zoom >= 15 should keep one glyph over each blob (' + totalHeads + '), got ' + results.zoomGlyphs);
+  expect(results.zoomHiddenGlyphs === 0,
+    'near LOD should draw no Hidden head rings, got ' + results.zoomHiddenGlyphs);
   expect(results.blobOrder, 'the glyph should be drawn after the blob (on top)');
   expect(results.blobStroke && results.blobStroke.interactive === false,
     'the organic blob should be non-interactive so only the glyph opens the popup');
-  expect(results.blobFill && results.blobFill.count === allHeads && results.blobFill.min >= BLOB_FILL.min && results.blobFill.max <= BLOB_FILL.max,
+  expect(results.blobFill && results.blobFill.count === totalHeads && results.blobFill.min >= BLOB_FILL.min && results.blobFill.max <= BLOB_FILL.max,
     'blobs should use fill-opacity ' + BLOB_FILL.min + '-' + BLOB_FILL.max + ', got ' + JSON.stringify(results.blobFill));
   expect(results.blobStroke && results.blobStroke.stroke === results.blobStroke.fill,
     'blob stroke should be the fill colour, got ' + JSON.stringify(results.blobStroke));
@@ -424,18 +452,18 @@ try {
 
   // Back to the far LOD: redraw is clean, no duplicated markers.
   expect(await setMapZoom(14), 'test should be able to set the map back to zoom 14');
-  const backReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 8000);
+  const backReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 8000);
   results.backGlyphs = await countGlyphs();
   results.backBlobs = await countBlobs();
-  expect(backReady && results.backGlyphs === allHeads && results.backBlobs === 0,
-    'zooming out should redraw exactly ' + allHeads + ' glyphs, got ' + results.backGlyphs + '/' + results.backBlobs);
+  expect(backReady && results.backGlyphs === totalHeads && results.backBlobs === 0,
+    'zooming out should redraw exactly ' + totalHeads + ' glyphs, got ' + results.backGlyphs + '/' + results.backBlobs);
 
   // 4. The ficha (popup): name, coordinates, placeholder photo, radar action.
   await browser.evaluate(`(() => {
     const marker = document.querySelector('.leaflet-interactive.search-zone-glyph');
     marker.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
   })()`);
-  await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-open-head]')`, 5000);
+  await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-hike-head]')`, 5000);
   await browser.waitFor(`(() => {
     const img = document.querySelector('.leaflet-popup-content .head-photo img');
     return Boolean(img && img.naturalWidth > 0);
@@ -443,8 +471,10 @@ try {
   results.popup = await browser.evaluate(`JSON.stringify({
     name: document.querySelector('.leaflet-popup-content b')?.textContent || '',
     headId: document.querySelector('.leaflet-popup-content [data-head-id]')?.getAttribute('data-head-id') || '',
-    hasRadar: !!document.querySelector('.leaflet-popup-content [data-open-head]'),
-    primaryAction: (document.querySelector('.leaflet-popup-content [data-open-head]')?.textContent || '').trim(),
+    hasHike: !!document.querySelector('.leaflet-popup-content [data-hike-head]'),
+    primaryAction: (document.querySelector('.leaflet-popup-content [data-hike-head]')?.textContent || '').trim(),
+    primaryClasses: document.querySelector('.leaflet-popup-content [data-hike-head]')?.className || '',
+    hasOpenHead: !!document.querySelector('.leaflet-popup-content [data-open-head]'),
     directions: (() => {
       const link = document.querySelector('.leaflet-popup-content a[href*="maps"]');
       if (!link) return null;
@@ -453,7 +483,8 @@ try {
         href: link.getAttribute('href') || '',
         target: link.getAttribute('target') || '',
         rel: link.getAttribute('rel') || '',
-        primary: link.classList.contains('btn-primary') || link.classList.contains('btn')
+        primary: link.classList.contains('btn-primary') || link.classList.contains('btn'),
+        color: getComputedStyle(link).color
       };
     })(),
     externalLinks: document.querySelectorAll('.leaflet-popup-content a[target="_blank"]').length,
@@ -465,10 +496,14 @@ try {
     coordinates: (document.querySelector('.leaflet-popup-content .tabular')?.textContent || '').trim()
   })`).then(JSON.parse);
   const popupHead = headById.get(results.popup.headId);
-  expect(results.popup.hasRadar, 'popup should offer the main action (Vis på kartet)');
-  expect(results.popup.primaryAction === 'Vis på kartet',
-    'the ficha main action should stay in the app, got "' + results.popup.primaryAction + '"');
-  // v14: Google Maps es una salida secundaria explícita, nunca la acción principal.
+  const popupPoint = data.points.find(point => String(point.id) === results.popup.headId);
+  expect(results.popup.hasHike, 'popup should offer the main action («Let her»)');
+  expect(results.popup.primaryAction === 'Let her',
+    'the ficha main action should be «Let her», got "' + results.popup.primaryAction + '"');
+  expect(/btn-primary/.test(results.popup.primaryClasses),
+    '«Let her» should look like the primary action, got class "' + results.popup.primaryClasses + '"');
+  expect(!results.popup.hasOpenHead, '«Vis på kartet» must be gone from the public ficha');
+  // Google Maps es una salida secundaria explícita, nunca la acción principal.
   expect(results.popup.directions, 'the ficha should offer «Veibeskrivelse»');
   expect(results.popup.directions.text === 'Veibeskrivelse',
     'directions should be labelled «Veibeskrivelse», got "' + (results.popup.directions && results.popup.directions.text) + '"');
@@ -476,6 +511,9 @@ try {
   expect(/noopener/.test(results.popup.directions.rel) && /noreferrer/.test(results.popup.directions.rel),
     'directions should carry rel="noopener noreferrer", got "' + results.popup.directions.rel + '"');
   expect(!results.popup.directions.primary, 'directions must not look like the primary action');
+  // El enlace secundario usa la paleta (tinta), nunca el azul de Leaflet.
+  expect(results.popup.directions.color === 'rgb(32, 44, 40)',
+    'directions should use the ink palette, got ' + results.popup.directions.color);
   expect(results.popup.externalLinks === 1,
     'Veibeskrivelse should be the only external link in the ficha, got ' + results.popup.externalLinks);
   expect(results.popup.name.length > 1, 'popup should name the head');
@@ -488,23 +526,25 @@ try {
   expect(results.popup.photoNaturalWidth > 0,
     'popup placeholder image should load, got naturalWidth ' + results.popup.photoNaturalWidth);
   expect(results.popup.photoHeight >= 80, 'popup should show the photo block, got ' + results.popup.photoHeight + 'px');
-  expect(/\d+\.\d{4}° N, \d+\.\d{4}° Ø/.test(results.popup.coordinates), 'popup should show name coordinates, got "' + results.popup.coordinates + '"');
-  expect(Boolean(popupHead), 'the popup head should exist in the verified dataset, got "' + results.popup.headId + '"');
+  // v16: las coordenadas exactas son material de campo: la ficha pública no las enseña.
+  expect(results.popup.coordinates === '',
+    'public ficha must not show coordinates, got "' + results.popup.coordinates + '"');
+  expect(Boolean(popupHead) && Boolean(popupPoint), 'the popup head should exist in the verified dataset, got "' + results.popup.headId + '"');
 
-  // 4b. La acción principal de la ficha se queda en la app: centra la pieza a
-  // zoom 15-16 y reabre su ficha, sin pestaña nueva ni window.open.
+  // 4b. «Let her» es la acción principal: centra el área de búsqueda de la pieza
+  // (18-25 m del punto real) a zoom ~17 y cierra la ficha, sin salir de la app.
+  const searchCenter = headSearchCenterOf(popupPoint);
   await browser.evaluate(`window.__openCalls = 0; window.open = function () { window.__openCalls += 1; return null; }; window.__hrefBefore = location.href; true`);
-  await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-open-head]').click(), true`);
+  await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-hike-head]').click(), true`);
   const popupFocused = await browser.waitFor(`(() => {
     const map = window.__testMap;
-    const popup = document.querySelector('.leaflet-popup-content [data-head-id]');
-    if (!map || !popup) return false;
+    if (!map) return false;
     const center = map.getCenter();
-    return popup.getAttribute('data-head-id') === ${JSON.stringify(results.popup.headId)}
-      && Math.abs(center.lat - ${popupHead.lat}) <= ${HEAD_TOLERANCE}
-      && Math.abs(center.lng - ${popupHead.lng}) <= ${HEAD_TOLERANCE}
-      && map.getZoom() >= ${FOCUS_ZOOM.min} && map.getZoom() <= ${FOCUS_ZOOM.max};
-  })()`, 8000);
+    return !document.querySelector('.leaflet-popup-content')
+      && map.getZoom() >= 16.5 && map.getZoom() <= 17.5
+      && Math.abs(center.lat - ${searchCenter.lat}) <= 0.00025
+      && Math.abs(center.lng - ${searchCenter.lng}) <= 0.00025;
+  })()`, 10000);
   results.popupFocus = await browser.evaluate(`(() => {
     const map = window.__testMap;
     const center = map ? map.getCenter() : null;
@@ -513,24 +553,36 @@ try {
       zoom: map ? map.getZoom() : 0,
       lat: center ? Math.round(center.lat * 10000) / 10000 : 0,
       lng: center ? Math.round(center.lng * 10000) / 10000 : 0,
-      popup: (document.querySelector('.leaflet-popup-content')?.textContent || '').replace(/\\s+/g, ' ').trim(),
+      popupOpen: !!document.querySelector('.leaflet-popup-content'),
       openCalls: window.__openCalls,
       sameHref: location.href === window.__hrefBefore
     };
   })()`);
-  expect(popupFocused, '«Vis på kartet» should center the head at zoom 15-16 with its ficha open, got ' + JSON.stringify(results.popupFocus));
-  expect(/03/.test(results.popupFocus.screen), '«Vis på kartet» should stay on the map tab, got ' + results.popupFocus.screen);
-  expect(results.popupFocus.popup.includes(results.popup.name),
-    'the ficha should stay open after centering, got "' + results.popupFocus.popup + '"');
+  expect(popupFocused, '«Let her» should center the search area at zoom 17 and close the ficha, got ' + JSON.stringify(results.popupFocus));
+  expect(/03/.test(results.popupFocus.screen), '«Let her» should stay on the map tab, got ' + results.popupFocus.screen);
+  expect(!results.popupFocus.popupOpen, '«Let her» should close the ficha');
   expect(results.popupFocus.openCalls === 0, 'the main action must not call window.open, got ' + results.popupFocus.openCalls);
   expect(results.popupFocus.sameHref, 'the main action must not navigate away from the app');
 
-  // 4c. «Let her» sigue existiendo como acción secundaria separada: abre 07.
-  await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-hike-head]').click(), true`);
-  await sleep(400);
-  results.hike = await browser.evaluate(`document.getElementById('current-screen-label')?.textContent || ''`);
-  expect(/07/.test(results.hike), '«Let her» should still open 07 Underveis, got ' + results.hike);
+  // 4c. v16: ningún flujo activo navega a 07 Underveis. «Let her» ya no abre el
+  // radar y no queda ningún control público con ruta a la vieja pantalla.
+  await sleep(500);
+  results.afterLetHer = await browser.evaluate(`(() => ({
+    screen: document.getElementById('current-screen-label')?.textContent || '',
+    entries: document.querySelectorAll('[data-nav="underveis"]').length,
+    inspectorJump: Boolean(document.querySelector('.inspector-bar [data-jump="underveis"]'))
+  }))()`);
+  expect(/03/.test(results.afterLetHer.screen),
+    '«Let her» must not navigate to 07, got ' + results.afterLetHer.screen);
+  expect(results.afterLetHer.entries === 0,
+    'no active control should route to 07 Underveis, got ' + results.afterLetHer.entries);
+  expect(results.afterLetHer.inspectorJump,
+    'only the hidden test inspector may reach 07');
 
+  // El registro de la vieja vista sigue vivo para la cobertura GPS: se llega por
+  // el inspector oculto, no por un flujo de producto.
+  await browser.evaluate(`document.querySelector('[data-jump="underveis"]').click(), true`);
+  await browser.waitFor(`!!document.getElementById('distance-sim-slider')`, 4000);
   await browser.evaluate(`(() => { const s = document.getElementById('distance-sim-slider'); s.value = 3; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await sleep(200);
   await installHaptics();
@@ -543,17 +595,17 @@ try {
     'marking a head found should fire one 12 ms pulse, got ' + JSON.stringify(results.foundHaptics));
 
   await openMapScreen();
-  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 8000);
+  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 8000);
   results.afterGlyphs = await countGlyphs();
   results.afterFound = await countFoundGlyphs();
   expect(results.afterFound === 1, 'the registered head should turn moss in glyph mode, got ' + results.afterFound);
-  expect(results.afterGlyphs === allHeads, 'all heads should stay drawn as glyphs, got ' + results.afterGlyphs);
+  expect(results.afterGlyphs === totalHeads, 'all heads should stay drawn as glyphs, got ' + results.afterGlyphs);
   results.foundGlyphFill = await glyphFill('.search-zone-glyph.is-found');
   expect(results.foundGlyphFill === '#5c7a67', 'found glyph should use the calm moss colour, got ' + results.foundGlyphFill);
 
   // 5. Found state also holds in the near LOD (blob + glyph over it).
   expect(await setMapZoom(BLOB_MIN_ZOOM + 1), 'the second map should also reach zoom ' + (BLOB_MIN_ZOOM + 1));
-  await browser.waitFor(`document.querySelectorAll('.search-zone-blob').length === ${allHeads}`, 8000);
+  await browser.waitFor(`document.querySelectorAll('.search-zone-blob').length === ${totalHeads}`, 8000);
   results.foundBlobs = await countFoundBlobs();
   results.foundGlyphsNear = await countFoundGlyphs();
   results.blobFoundFill = await glyphFill('.search-zone-blob.is-found');
@@ -733,15 +785,32 @@ try {
   expect(/\/\s*107$/.test(results.previewLabel.trim()), 'preview must not change the Jernhoder counter, got ' + results.previewLabel);
   expect(/Hidden heads/.test(results.previewLegend), 'preview legend should name Hidden heads, got ' + results.previewLegend);
 
+  // ?preview=1 recupera el chip de colección (7 testpoints) y sigue sin enseñar
+  // coordenadas exactas: eso queda reservado a ?field=1.
+  results.previewChips = await browser.evaluate(`Array.from(document.querySelectorAll('[data-map-collection]')).map(b => b.dataset.mapCollection)`);
+  expect(results.previewChips.join(',') === 'Alle,jernhode,hidden_head',
+    'preview should offer the Hidden heads chip, got ' + results.previewChips.join(','));
+  await browser.evaluate(`document.querySelector('[data-map-collection="hidden_head"]').click(), true`);
+  const previewChipReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${previewCount}`, 6000);
+  results.previewChipGlyphs = await countGlyphs();
+  results.previewChipHidden = await countHiddenGlyphs();
+  expect(previewChipReady && results.previewChipGlyphs === previewCount && results.previewChipHidden === previewCount,
+    'Hidden heads chip should leave ' + previewCount + ' rings, got ' + JSON.stringify(results));
+  await browser.evaluate(`document.querySelector('[data-map-collection="Alle"]').click(), true`);
+  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 6000);
+
   await browser.evaluate(`(() => {
     const ring = document.querySelector('.leaflet-interactive.search-zone-glyph.is-hidden-head');
     ring.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
   })()`);
   await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-collection]')`, 5000);
   results.previewPopup = await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-collection]')?.getAttribute('data-collection') || ''`);
-  results.previewPopupHasRadar = await browser.evaluate(`!!document.querySelector('.leaflet-popup-content [data-open-head]')`);
+  results.previewPopupHasRadar = await browser.evaluate(`!!document.querySelector('.leaflet-popup-content [data-hike-head], .leaflet-popup-content [data-open-head]')`);
+  results.previewPopupCoords = await browser.evaluate(`Array.from(document.querySelectorAll('.leaflet-popup-content .tabular')).map(n => n.textContent).join(' ')`);
   expect(results.previewPopup === 'hidden_head', 'Hidden head popup should be labelled hidden_head, got ' + results.previewPopup);
   expect(!results.previewPopupHasRadar, 'Hidden heads are test points: no registration action in their popup');
+  expect(!/\d+\.\d{4}° N/.test(results.previewPopupCoords),
+    'test-point coordinates stay field-only, got "' + results.previewPopupCoords + '"');
 
   // 8. ?preview=0 turns the preview off: exactly the 103 Jernhoder glyphs.
   await browser.goto(`${base}${appPath}?preview=0`);
@@ -801,23 +870,59 @@ try {
     'each card should show a distance in m or km, got "' + results.offCatalog.distance + '"');
   expect(await openMapScreen(), '?preview=0 map should stay mounted after visiting Utforsk');
 
-  // 9. Hoja en dos estados: desplegada (zonas + descarga) y plegada.
+  // 9. Hoja en dos estados: v16 abre PLEGADA (selector + «Nærmeste») para que
+  // el mapa mande, y se despliega al toque (zonas + descarga).
   results.sheetInitial = await sheetState();
-  expect(results.sheetInitial.mode === 'expanded', 'sheet should start expanded, got ' + results.sheetInitial.mode);
-  expect(results.sheetInitial.expanded === 'true' && results.sheetInitial.label === 'Skjul kartpanelet',
-    'expanded control should expose aria-expanded=true and Skjul kartpanelet, got ' + JSON.stringify(results.sheetInitial));
-  expect(results.sheetInitial.bodyHeight > 60, 'expanded sheet should show its body, got ' + results.sheetInitial.bodyHeight + 'px');
-  expect(results.sheetInitial.downloadVisible, 'download button should be visible when expanded');
-  expect(/Lagre kart uten nett/.test(results.sheetInitial.downloadText) && !/MB/.test(results.sheetInitial.text),
-    'download should read «Lagre kart uten nett» without MB, got "' + results.sheetInitial.downloadText + '"');
-  expect(results.sheetInitial.zones >= 4, 'expanded sheet should list the zone chips, got ' + results.sheetInitial.zones);
+  expect(results.sheetInitial.mode === 'compact', 'sheet should start collapsed, got ' + results.sheetInitial.mode);
+  expect(results.sheetInitial.expanded === 'false' && results.sheetInitial.label === 'Vis kartpanelet',
+    'collapsed control should expose aria-expanded=false and Vis kartpanelet, got ' + JSON.stringify(results.sheetInitial));
+  expect(results.sheetInitial.bodyHeight === 0 && !results.sheetInitial.downloadVisible,
+    'collapsed sheet must hide the body and the download, got body ' + results.sheetInitial.bodyHeight + 'px');
+  expect(!/MB/.test(results.sheetInitial.text), 'collapsed sheet must not mention MB, got "' + results.sheetInitial.text + '"');
+  expect(/Slå på GPS/.test(results.sheetInitial.nearest), 'collapsed sheet should keep the nearest row');
   expect(results.sheetInitial.collections.join(',') === 'Alle,jernhode',
-    '?preview=0 should offer only Alle + Jernhoder, got ' + results.sheetInitial.collections.join(','));
+    'public sheet should offer only Alle + Jernhoder, got ' + results.sheetInitial.collections.join(','));
   expect(!results.sheetInitial.extra, 'the long sheet-extra block should be gone');
   expect(results.sheetInitial.nearestCta === 'Slå på GPS',
     'without GPS the nearest row should offer Slå på GPS, got "' + results.sheetInitial.nearest + '"');
 
-  const sheetExpanded = await sheetHeights();
+  const sheetCollapsedSizes = await sheetHeights();
+  await installHaptics();
+  await browser.evaluate(`document.getElementById('sheet-toggle').click(), true`);
+  const expandedReady = await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'expanded'`, 4000);
+  await sleep(400);
+  results.sheetExpanded = await sheetState();
+  results.sheetExpandedSizes = await sheetHeights();
+  results.sheetExpandedHaptics = await browser.evaluate(`window.__haptics.slice()`);
+  expect(expandedReady && results.sheetExpanded.mode === 'expanded', 'toggle should expand the sheet, got ' + results.sheetExpanded.mode);
+  expect(results.sheetExpanded.expanded === 'true' && results.sheetExpanded.label === 'Skjul kartpanelet',
+    'expanded control should expose aria-expanded=true and Skjul kartpanelet, got ' + JSON.stringify(results.sheetExpanded));
+  expect(results.sheetExpanded.bodyHeight > 60 && results.sheetExpanded.downloadVisible,
+    'expanded sheet should show its body and the download, got body ' + results.sheetExpanded.bodyHeight + 'px');
+  expect(/Lagre kart uten nett/.test(results.sheetExpanded.downloadText) && !/MB/.test(results.sheetExpanded.text),
+    'download should read «Lagre kart uten nett» without MB, got "' + results.sheetExpanded.downloadText + '"');
+  expect(results.sheetExpanded.zones >= 4, 'expanded sheet should list the zone chips, got ' + results.sheetExpanded.zones);
+  expect(results.sheetExpandedSizes.sheet > sheetCollapsedSizes.sheet + 80,
+    'expanding should grow the sheet (' + sheetCollapsedSizes.sheet + ' -> ' + results.sheetExpandedSizes.sheet + ')');
+  expect(results.sheetExpandedSizes.map < sheetCollapsedSizes.map,
+    'expanding should give part of the height back (' + sheetCollapsedSizes.map + ' -> ' + results.sheetExpandedSizes.map + ')');
+  expect(results.sheetExpandedSizes.legend > 0, 'the legend must stay visible with the sheet expanded');
+  expect(results.sheetExpandedHaptics.filter(pattern => pattern === 12).length === 1,
+    'snapping the sheet should fire one 12 ms pulse, got ' + JSON.stringify(results.sheetExpandedHaptics));
+
+  // La preferencia guardada (desplegada) sobrevive al re-render.
+  await browser.evaluate(`document.querySelector('[data-jump="samling"]').click(), true`);
+  await sleep(350);
+  await openMapScreen();
+  await browser.waitFor(`!!document.getElementById('draggable-sheet')`, 6000);
+  results.sheetAfterRender = await sheetState();
+  results.sheetSaved = await browser.evaluate(`JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}').sheetMode || ''`);
+  expect(results.sheetAfterRender.mode === 'expanded' && results.sheetAfterRender.expanded === 'true'
+    && results.sheetAfterRender.bodyHeight > 60,
+    'expanded sheet should survive a re-render, got ' + JSON.stringify(results.sheetAfterRender));
+  expect(results.sheetSaved === 'expanded', 'the sheet mode should be saved as a view preference, got ' + results.sheetSaved);
+
+  // Plegar: el mapa gana altura real y la hoja encoge.
   await installHaptics();
   await browser.evaluate(`document.getElementById('sheet-toggle').click(), true`);
   const collapsedReady = await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'compact'`, 4000);
@@ -826,46 +931,23 @@ try {
   results.sheetCollapsedSizes = await sheetHeights();
   results.sheetCollapsedHaptics = await browser.evaluate(`window.__haptics.slice()`);
   expect(collapsedReady && results.sheetCollapsed.mode === 'compact', 'toggle should collapse the sheet, got ' + results.sheetCollapsed.mode);
-  expect(results.sheetCollapsed.expanded === 'false' && results.sheetCollapsed.label === 'Vis kartpanelet',
-    'collapsed control should expose aria-expanded=false and Vis kartpanelet, got ' + JSON.stringify(results.sheetCollapsed));
   expect(results.sheetCollapsed.bodyHeight === 0 && !results.sheetCollapsed.downloadVisible,
     'collapsed sheet must hide the download and the zone chips, got body ' + results.sheetCollapsed.bodyHeight + 'px');
-  expect(!/MB/.test(results.sheetCollapsed.text), 'collapsed sheet must not mention MB, got "' + results.sheetCollapsed.text + '"');
-  expect(/Slå på GPS/.test(results.sheetCollapsed.nearest), 'collapsed sheet should keep the nearest row');
-  expect(results.sheetCollapsedSizes.map >= sheetExpanded.map + 60,
-    'collapsed sheet should give real height to the map (' + sheetExpanded.map + ' -> ' + results.sheetCollapsedSizes.map + ')');
-  expect(results.sheetCollapsedSizes.sheet <= sheetExpanded.sheet - 100,
-    'collapsed sheet should shrink (' + sheetExpanded.sheet + ' -> ' + results.sheetCollapsedSizes.sheet + ')');
-  expect(results.sheetCollapsedSizes.legend > 0, 'the legend must stay visible with the sheet collapsed');
+  expect(results.sheetCollapsedSizes.map >= results.sheetExpandedSizes.map + 60,
+    'collapsed sheet should give real height to the map (' + results.sheetExpandedSizes.map + ' -> ' + results.sheetCollapsedSizes.map + ')');
+  expect(results.sheetCollapsedSizes.sheet <= results.sheetExpandedSizes.sheet - 100,
+    'collapsed sheet should shrink (' + results.sheetExpandedSizes.sheet + ' -> ' + results.sheetCollapsedSizes.sheet + ')');
   expect(results.sheetCollapsedHaptics.filter(pattern => pattern === 12).length === 1,
-    'snapping the sheet should fire one 12 ms pulse, got ' + JSON.stringify(results.sheetCollapsedHaptics));
+    'collapsing should fire one 12 ms pulse, got ' + JSON.stringify(results.sheetCollapsedHaptics));
 
-  // La hoja plegada sobrevive al re-render (otra pantalla y volver al mapa).
-  await browser.evaluate(`document.querySelector('[data-jump="samling"]').click(), true`);
-  await sleep(350);
-  await openMapScreen();
-  await browser.waitFor(`!!document.getElementById('draggable-sheet')`, 6000);
-  results.sheetAfterRender = await sheetState();
-  results.sheetSaved = await browser.evaluate(`JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}').sheetMode || ''`);
-  expect(results.sheetAfterRender.mode === 'compact' && results.sheetAfterRender.expanded === 'false'
-    && results.sheetAfterRender.bodyHeight === 0,
-    'collapsed sheet should survive a re-render, got ' + JSON.stringify(results.sheetAfterRender));
-  expect(results.sheetSaved === 'compact', 'collapsed sheet should be saved as a view preference, got ' + results.sheetSaved);
-
+  // Desplegar de nuevo para las pruebas de arrastre.
   await browser.evaluate(`document.getElementById('sheet-toggle').click(), true`);
   await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'expanded'`, 4000);
   await sleep(400);
   results.sheetRestored = await sheetState();
-  results.sheetRestoredSizes = await sheetHeights();
   expect(results.sheetRestored.expanded === 'true' && results.sheetRestored.label === 'Skjul kartpanelet'
     && results.sheetRestored.downloadVisible,
     'restored control should expose aria-expanded=true and Skjul kartpanelet, got ' + JSON.stringify(results.sheetRestored));
-  // La alerta meteorológica aparece de forma asíncrona y puede añadir ~20 px a
-  // la hoja; se comprueba el retorno de espacio, no un píxel exacto.
-  expect(results.sheetRestoredSizes.map < results.sheetCollapsedSizes.map
-    && results.sheetRestoredSizes.sheet > results.sheetCollapsedSizes.sheet + 80,
-    'restoring the sheet should give the space back to the sheet ('
-      + JSON.stringify({ map: results.sheetRestoredSizes.map, sheet: results.sheetRestoredSizes.sheet }) + ')');
 
   // Arrastre real (pointer events): abajo -> plegada, arriba -> desplegada.
   await installHaptics();
@@ -1045,12 +1127,11 @@ try {
     return true;
   })()`);
   const expectedLabels = DISTANCE_STEPS.map(distanceLabel);
-  const oneKmHeads = headsWithin(1, FALLBACK_CENTER);
-  const twoKmHeads = headsWithin(2, FALLBACK_CENTER);
-  const fiveKmHeads = headsWithin(5, FALLBACK_CENTER);
-  const oneKmHidden = hiddenWithin(1, FALLBACK_CENTER);
+  const oneKmHeads = publicWithin(1, FALLBACK_CENTER);
+  const twoKmHeads = publicWithin(2, FALLBACK_CENTER);
+  const fiveKmHeads = publicWithin(5, FALLBACK_CENTER);
 
-  // 12. Utforsk: catálogo real de piezas (110 = 103 + 7) con foto/placeholder,
+  // 12. Utforsk: catálogo real de piezas (103 publicadas) con foto/placeholder,
   // estado, distancia y filtros conectados (buscador, colección y km).
   const waitHeadCount = n => browser.waitFor(`(() => {
     const count = document.getElementById('head-count')?.textContent || '';
@@ -1087,13 +1168,13 @@ try {
       naturalWidth: img?.naturalWidth || 0
     };
   })()`);
-  expect(results.utforskCatalog.count === 'Hidden Heads som passer (' + allHeads + ')',
-    'Utforsk should count the ' + allHeads + ' real pieces, got "' + results.utforskCatalog.count + '"');
-  expect(results.utforskCatalog.cards === allHeads && results.utforskCatalog.visible === allHeads,
-    'Utforsk should list every real piece, got ' + JSON.stringify(results.utforskCatalog));
-  expect(results.utforskCatalog.chips.join(',') === 'Alle,jernhode,hidden_head'
+  expect(results.utforskCatalog.count === 'Hidden Heads som passer (' + totalHeads + ')',
+    'Utforsk should count the ' + totalHeads + ' published pieces, got "' + results.utforskCatalog.count + '"');
+  expect(results.utforskCatalog.cards === totalHeads && results.utforskCatalog.visible === totalHeads,
+    'Utforsk should list every published piece, got ' + JSON.stringify(results.utforskCatalog));
+  expect(results.utforskCatalog.chips.join(',') === 'Alle,jernhode'
     && results.utforskCatalog.active === 'Alle',
-    'collection chips should be Alle/Jernhoder/Hidden heads, got ' + results.utforskCatalog.chips.join(','));
+    'collection chips should be Alle/Jernhoder, got ' + results.utforskCatalog.chips.join(','));
   expect(results.utforskCatalog.role === 'button' && results.utforskCatalog.tabindex === '0',
     'head cards should be real buttons, got ' + JSON.stringify({ role: results.utforskCatalog.role, tabindex: results.utforskCatalog.tabindex }));
   expect(results.utforskCatalog.label.includes(results.utforskCatalog.name)
@@ -1107,16 +1188,15 @@ try {
     && results.utforskCatalog.lazy === 'lazy' && results.utforskCatalog.naturalWidth > 0,
     'a piece without photo should show the lazy placeholder, got ' + JSON.stringify(results.utforskCatalog));
 
-  // Los chips de colección filtran la lista con los mismos 7 / 103 / 110 del mapa.
-  await browser.evaluate(`document.querySelector('[data-map-collection="hidden_head"]').click(), true`);
-  const hiddenChipReady = await waitHeadCount(previewCount);
+  // v16: el público no ofrece chip Hidden heads ni piezas de prueba en el catálogo.
   results.utforskHidden = await browser.evaluate(`(() => ({
-    count: (document.getElementById('head-count')?.textContent || '').trim(),
-    visible: document.querySelectorAll('#head-grid [data-head]:not([hidden])').length,
-    pressed: document.querySelector('[data-map-collection="hidden_head"]')?.getAttribute('aria-pressed') || ''
+    chip: Boolean(document.querySelector('[data-map-collection="hidden_head"]')),
+    cards: document.querySelectorAll('#head-grid [data-head]').length
   }))()`);
-  expect(hiddenChipReady && results.utforskHidden.visible === previewCount && results.utforskHidden.pressed === 'true',
-    'Hidden heads chip should leave the ' + previewCount + ' preview pieces, got ' + JSON.stringify(results.utforskHidden));
+  expect(!results.utforskHidden.chip,
+    'public Utforsk must not offer the Hidden heads chip');
+  expect(results.utforskHidden.cards === totalHeads,
+    'public Utforsk catalog should hold exactly the ' + totalHeads + ' published pieces, got ' + results.utforskHidden.cards);
 
   await browser.evaluate(`document.querySelector('[data-map-collection="jernhode"]').click(), true`);
   const jernhodeChipReady = await waitHeadCount(totalHeads);
@@ -1125,7 +1205,7 @@ try {
     'Jernhoder chip should leave the ' + totalHeads + ' published pieces, got ' + results.utforskJernhode);
 
   await browser.evaluate(`document.querySelector('[data-map-collection="Alle"]').click(), true`);
-  expect(await waitHeadCount(allHeads), 'Alle should restore the ' + allHeads + ' pieces');
+  expect(await waitHeadCount(totalHeads), 'Alle should restore the ' + totalHeads + ' pieces');
 
   // Buscador por nombre y zona: «Gyland» reduce y el resto queda oculto.
   await browser.evaluate(`(() => {
@@ -1142,12 +1222,12 @@ try {
     clear: !document.getElementById('clear-search')?.hidden
   }))()`);
   expect(searchReady && results.utforskSearch.visible === SEARCH_COUNT
-    && results.utforskSearch.hidden === allHeads - SEARCH_COUNT,
+    && results.utforskSearch.hidden === totalHeads - SEARCH_COUNT,
     'searching «' + SEARCH_TERM + '» should leave ' + SEARCH_COUNT + ' pieces, got ' + JSON.stringify(results.utforskSearch));
   expect(results.utforskSearch.clear, 'searching should offer the clear control');
 
   await browser.evaluate(`document.getElementById('clear-search').click(), true`);
-  expect(await waitHeadCount(allHeads), 'clearing the search should restore the ' + allHeads + ' pieces');
+  expect(await waitHeadCount(totalHeads), 'clearing the search should restore the ' + totalHeads + ' pieces');
 
   // Estado vacío: mensaje real y botón que devuelve buscador, colección y km.
   await browser.evaluate(`(() => {
@@ -1169,7 +1249,7 @@ try {
   expect(emptyCatalogReady && /Ingen Hidden Heads matcher valget akkurat nå\./.test(results.utforskEmpty.text),
     'an empty filter should show the Hidden Heads empty state, got ' + JSON.stringify(results.utforskEmpty));
   await browser.evaluate(`document.getElementById('reset-head-filters').click(), true`);
-  const resetCatalogReady = await waitHeadCount(allHeads);
+  const resetCatalogReady = await waitHeadCount(totalHeads);
   results.utforskReset = await browser.evaluate(`(() => ({
     input: document.getElementById('search-input')?.value || '',
     active: document.querySelector('[data-map-collection].active')?.dataset.mapCollection || '',
@@ -1268,7 +1348,7 @@ try {
     const count = document.getElementById('head-count')?.textContent || '';
     const n = Number((count.match(/\\((\\d+)\\)$/) || [])[1]);
     const cards = document.querySelectorAll('#head-grid [data-head]:not([hidden])').length;
-    return n < ${allHeads} && cards === n;
+    return n < ${totalHeads} && cards === n;
   })()`, 6000);
   results.kmOneList = await browser.evaluate(`(() => {
     const count = (document.getElementById('head-count')?.textContent || '').trim();
@@ -1278,7 +1358,7 @@ try {
       empty: !document.getElementById('head-empty')?.hidden
     };
   })()`);
-  expect(reducedCatalog && results.kmOneList.cards < allHeads,
+  expect(reducedCatalog && results.kmOneList.cards < totalHeads,
     '1 km should reduce the Utforsk catalog, got ' + JSON.stringify(results.kmOneList));
   expect(results.kmOneList.empty === (results.kmOneList.cards === 0),
     'the empty state should match an empty 1 km catalog, got ' + JSON.stringify(results.kmOneList));
@@ -1291,8 +1371,8 @@ try {
   }))()`);
   expect(oneKmDrawn && results.kmOneMap.glyphs === oneKmHeads,
     '1 km should draw the ' + oneKmHeads + ' heads around Flekkefjord, got ' + results.kmOneMap.glyphs);
-  expect(results.kmOneMap.hidden === oneKmHidden,
-    'Hidden heads should obey the distance limit too (' + oneKmHidden + '), got ' + results.kmOneMap.hidden);
+  expect(results.kmOneMap.hidden === 0,
+    'the public map must not draw Hidden heads at any distance step, got ' + results.kmOneMap.hidden);
 
   // 2 km: vuelven tres turer y más piezas.
   await browser.evaluate(`document.querySelector('[data-jump="filtre"]').click(), true`);
@@ -1321,12 +1401,12 @@ try {
   expect(results.kmAll.label === 'Alle avstander' && /^Vis 4 turer/.test(results.kmAll.button),
     '«Alle» should restore the 4 trails, got ' + JSON.stringify(results.kmAll));
   await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
-  expect(await waitHeadCount(allHeads), '«Alle» should restore the ' + allHeads + ' pieces in Utforsk');
+  expect(await waitHeadCount(totalHeads), '«Alle» should restore the ' + totalHeads + ' pieces in Utforsk');
   expect(await openMapScreen(), 'the map should mount with «Alle»');
-  const allDrawn = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 12000);
+  const allDrawn = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 12000);
   results.kmAllMap = await browser.evaluate(`document.querySelectorAll('.search-zone-glyph').length`);
-  expect(allDrawn && results.kmAllMap === allHeads,
-    '«Alle» should restore the ' + allHeads + ' heads, got ' + results.kmAllMap);
+  expect(allDrawn && results.kmAllMap === totalHeads,
+    '«Alle» should restore the ' + totalHeads + ' heads, got ' + results.kmAllMap);
 
   // 12b. Compatibilidad: un guardado de v13 con maxKm 5 se sigue leyendo y cae
   // en el paso «Inntil 5 km» (índice 2 del control).
@@ -1351,6 +1431,303 @@ try {
   results.kmLegacyMap = await browser.evaluate(`document.querySelectorAll('.search-zone-glyph').length`);
   expect(legacyDrawn && results.kmLegacyMap === fiveKmHeads,
     'maxKm 5 should filter the map to ' + fiveKmHeads + ' heads, got ' + results.kmLegacyMap);
+
+  // 15. Utforsk · pieza protagonista: una sola pieza manda arriba del catálogo y
+  // «Finn denne nå» la abre centrada en Kart, sin window.open ni salir de la app.
+  await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
+  const spotlightReady = await browser.waitFor(`!!document.getElementById('spotlight-head')`, 6000);
+  results.spotlight = await browser.evaluate(`(() => {
+    const card = document.getElementById('spotlight-head');
+    if (!card) return null;
+    const cta = card.querySelector('[data-spotlight-head]');
+    return {
+      kicker: (card.querySelector('.spotlight-kicker')?.textContent || '').trim(),
+      name: (card.querySelector('.spotlight-name')?.textContent || '').trim(),
+      meta: (card.querySelector('.spotlight-meta')?.textContent || '').trim(),
+      cta: (cta ? cta.textContent : '').trim(),
+      id: cta ? (cta.dataset.spotlightHead || '') : '',
+      buttons: card.querySelectorAll('button').length,
+      photo: card.querySelector('.head-photo img')?.getAttribute('src') || '',
+      placeholder: Boolean(card.querySelector('.head-photo.is-placeholder')),
+      beforeCatalog: (() => {
+        const grid = document.getElementById('head-grid');
+        return Boolean(grid && (card.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING));
+      })()
+    };
+  })()`);
+  expect(spotlightReady && results.spotlight, 'Utforsk should show a protagonist card');
+  expect(results.spotlight.cta === 'Finn denne nå',
+    'the protagonist card should offer «Finn denne nå», got "' + results.spotlight.cta + '"');
+  expect(results.spotlight.buttons === 1,
+    'the protagonist card should have a single action, got ' + results.spotlight.buttons);
+  expect(results.spotlight.name.length > 1 && results.spotlight.meta.includes('·'),
+    'the protagonist should name the piece and show zone + distance, got ' + JSON.stringify(results.spotlight));
+  expect(results.spotlight.beforeCatalog,
+    'the protagonist card should sit above the catalog, got ' + JSON.stringify(results.spotlight));
+  expect(results.spotlight.placeholder && /placeholder-heads\.webp$/.test(results.spotlight.photo),
+    'without a real photo the protagonist keeps the project placeholder, got "' + results.spotlight.photo + '"');
+  const spotlightPoint = headById.get(results.spotlight.id);
+  expect(Boolean(spotlightPoint), 'the protagonist should be a published piece, got "' + results.spotlight.id + '"');
+
+  // La página de 12b se cargó sin envolver L.map: se hace antes de navegar para
+  // poder leer el centro/zoom del mapa que monta «Finn denne nå».
+  expect(await patchLeaflet(), 'spotlight page should expose Leaflet before opening the piece');
+  await browser.evaluate(`window.__openCalls = 0; window.open = function () { window.__openCalls += 1; return null; }; window.__hrefBefore = location.href; true`);
+  await browser.evaluate(`document.querySelector('[data-spotlight-head]').click(), true`);
+  const spotlightFocused = await browser.waitFor(`(() => {
+    const map = window.__testMap;
+    const popup = document.querySelector('.leaflet-popup-content [data-head-id]');
+    if (!map || !popup) return false;
+    const center = map.getCenter();
+    return popup.getAttribute('data-head-id') === ${JSON.stringify(results.spotlight.id)}
+      && Math.abs(center.lat - ${spotlightPoint.lat}) <= ${HEAD_TOLERANCE}
+      && Math.abs(center.lng - ${spotlightPoint.lng}) <= ${HEAD_TOLERANCE}
+      && map.getZoom() >= ${FOCUS_ZOOM.min} && map.getZoom() <= ${FOCUS_ZOOM.max};
+  })()`, 12000);
+  results.spotlightNav = await browser.evaluate(`(() => ({
+    screen: document.getElementById('current-screen-label')?.textContent || '',
+    openCalls: window.__openCalls,
+    sameHref: location.href === window.__hrefBefore,
+    zoom: window.__testMap ? window.__testMap.getZoom() : null,
+    popup: document.querySelector('.leaflet-popup-content [data-head-id]')?.getAttribute('data-head-id') || '',
+    center: window.__testMap ? [window.__testMap.getCenter().lat, window.__testMap.getCenter().lng] : null,
+    expected: ${JSON.stringify({ lat: spotlightPoint.lat, lng: spotlightPoint.lng })},
+    dlat: window.__testMap ? Math.abs(window.__testMap.getCenter().lat - ${spotlightPoint.lat}) : null,
+    dlng: window.__testMap ? Math.abs(window.__testMap.getCenter().lng - ${spotlightPoint.lng}) : null
+  }))()`);
+  expect(spotlightFocused, '«Finn denne nå» should center the piece on the map at zoom 15-16, got ' + JSON.stringify(results.spotlightNav));
+  expect(/03/.test(results.spotlightNav.screen),
+    '«Finn denne nå» should land on the map tab, got ' + results.spotlightNav.screen);
+  expect(results.spotlightNav.openCalls === 0 && results.spotlightNav.sameHref,
+    '«Finn denne nå» must stay inside the app, got ' + JSON.stringify(results.spotlightNav));
+
+  // 16. Barra de proximidad + revelación + postal, con geolocalización real por
+  // CDP. La pieza #024 («Nonknuten») está a más de 400 m de cualquier otra, así
+  // que a 45/55/200 m el objetivo es determinista.
+  await browser.send('Browser.grantPermissions', { origin: base, permissions: ['geolocation'] });
+  await browser.send('Emulation.setGeolocationOverride', {
+    latitude: metersNorth(REVEAL_TARGET, PROXIMITY.near).lat,
+    longitude: metersNorth(REVEAL_TARGET, PROXIMITY.near).lng,
+    accuracy: 4
+  });
+  await browser.goto(`${base}${appPath}`);
+  await browser.evaluate(`window.__permState = 'granted'; window.__geoReal = true; true`);
+  expect(await patchLeaflet(), 'proximity page should expose Leaflet before mounting the map');
+  expect(await openMapScreen(), 'proximity map screen should mount Leaflet');
+  const barReady = await browser.waitFor(`(() => {
+    const banner = document.getElementById('map-near-banner');
+    const text = document.getElementById('map-near-text')?.textContent || '';
+    const cta = document.getElementById('map-near-open')?.textContent || '';
+    return Boolean(banner && !banner.hidden) && /Du er i nærheten/.test(text) && /Jeg fant hodet!/.test(cta);
+  })()`, 15000);
+  results.proximityBar = await browser.evaluate(`(() => ({
+    text: (document.getElementById('map-near-text')?.textContent || '').trim(),
+    cta: (document.getElementById('map-near-open')?.textContent || '').trim(),
+    hidden: document.getElementById('map-near-banner')?.hidden,
+    nearest: (document.getElementById('map-gps-status')?.textContent || '').trim()
+  }))()`);
+  expect(barReady, 'at ~45 m the calm proximity bar should appear, got ' + JSON.stringify(results.proximityBar));
+  expect(results.proximityBar.text === 'Du er i nærheten. Se deg rundt i steinen.',
+    'the bar should speak calmly, got "' + results.proximityBar.text + '"');
+
+  // 55 m: la barra sigue y «Jeg fant hodet!» valida (margen 50-60 m).
+  await browser.send('Emulation.setGeolocationOverride', {
+    latitude: metersNorth(REVEAL_TARGET, PROXIMITY.valid).lat,
+    longitude: metersNorth(REVEAL_TARGET, PROXIMITY.valid).lng,
+    accuracy: 4
+  });
+  await browser.goto(`${base}${appPath}`);
+  await browser.evaluate(`window.__permState = 'granted'; window.__geoReal = true; true`);
+  expect(await patchLeaflet(), 'validation page should expose Leaflet before mounting the map');
+  expect(await openMapScreen(), 'validation map screen should mount Leaflet');
+  const barStill = await browser.waitFor(`(() => {
+    const banner = document.getElementById('map-near-banner');
+    return Boolean(banner && !banner.hidden) && /Jeg fant hodet!/.test(document.getElementById('map-near-open')?.textContent || '');
+  })()`, 15000);
+  results.proximityValid = await browser.evaluate(`(() => ({
+    bar: !document.getElementById('map-near-banner')?.hidden,
+    nearest: (document.getElementById('map-gps-status')?.textContent || '').trim(),
+    badge: (document.getElementById('nav-badge')?.textContent || '').trim(),
+    found: JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}').foundHeadIds || []
+  }))()`);
+  expect(barStill, 'at ~55 m the bar should still be there and validate');
+  await installHaptics();
+  await browser.evaluate(`document.getElementById('map-near-open').click(), true`);
+  const revealReady = await browser.waitFor(`(() => {
+    const overlay = document.getElementById('head-reveal');
+    return Boolean(overlay && !overlay.hidden && overlay.querySelector('[role="dialog"][aria-modal="true"]'));
+  })()`, 6000);
+  results.reveal = await browser.evaluate(`(() => {
+    const overlay = document.getElementById('head-reveal');
+    const dialog = overlay ? overlay.querySelector('[role="dialog"]') : null;
+    return {
+      open: Boolean(overlay && !overlay.hidden),
+      role: dialog ? dialog.getAttribute('role') : '',
+      modal: dialog ? dialog.getAttribute('aria-modal') : '',
+      number: (document.getElementById('reveal-number')?.textContent || '').trim(),
+      title: (document.getElementById('reveal-title')?.textContent || '').trim(),
+      meta: (document.querySelector('.reveal-meta')?.textContent || '').replace(/\\s+/g, ' ').trim(),
+      share: (document.getElementById('reveal-share')?.textContent || '').trim(),
+      save: (document.getElementById('reveal-save')?.textContent || '').trim(),
+      hasClose: Boolean(document.getElementById('reveal-close')),
+      focused: document.activeElement === dialog || Boolean(dialog && dialog.contains(document.activeElement)),
+      haptics: window.__haptics.slice(),
+      badge: (document.getElementById('nav-badge')?.textContent || '').trim(),
+      found: JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}').foundHeadIds || [],
+      dates: JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}').foundHeadDates || {}
+    };
+  })()`);
+  const expectedDate = new Intl.DateTimeFormat('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+  expect(revealReady && results.reveal.open, 'validating at ~55 m should open the full-screen reveal');
+  expect(results.reveal.role === 'dialog' && results.reveal.modal === 'true',
+    'the reveal must be an accessible modal dialog, got ' + JSON.stringify(results.reveal));
+  expect(results.reveal.number === REVEAL_NUMBER,
+    'the reveal should stamp the serial number ' + REVEAL_NUMBER + ', got "' + results.reveal.number + '"');
+  expect(results.reveal.title === REVEAL_TARGET.name,
+    'the reveal should name the place, got "' + results.reveal.title + '"');
+  expect(results.reveal.meta.includes(expectedDate),
+    'the reveal should stamp today (' + expectedDate + '), got "' + results.reveal.meta + '"');
+  expect(/Del oppdagelsen/.test(results.reveal.share) && /Legg i samlingen/.test(results.reveal.save),
+    'the reveal should offer the two actions, got ' + JSON.stringify({ share: results.reveal.share, save: results.reveal.save }));
+  expect(results.reveal.hasClose, 'the reveal should keep an explicit × close');
+  expect(results.reveal.focused, 'opening the reveal should move the focus into the dialog');
+  expect(results.reveal.haptics.indexOf(35) !== -1,
+    'the reveal should fire a 35 ms pulse, got ' + JSON.stringify(results.reveal.haptics));
+  expect(results.reveal.found.indexOf(String(REVEAL_TARGET.id)) !== -1,
+    'the find should be registered at reveal time, got ' + JSON.stringify(results.reveal.found.slice(-3)));
+  expect(Boolean(results.reveal.dates[String(REVEAL_TARGET.id)]),
+    'the find should record its date');
+  expect(Number(results.reveal.badge) === Number(results.proximityValid.badge) + 1,
+    'the counter should grow by one (' + results.proximityValid.badge + ' -> ' + results.reveal.badge + ')');
+
+  // 16b. «Del oppdagelsen»: canvas local 1080×1920 y compartir con files +
+  // fallback de descarga cuando la hoja no acepta archivos.
+  await browser.evaluate(`document.getElementById('reveal-share').click(), true`);
+  const canvasReady = await browser.waitFor(`!!document.getElementById('share-card-canvas')`, 6000);
+  results.shareCard = await browser.evaluate(`(() => {
+    const canvas = document.getElementById('share-card-canvas');
+    if (!canvas) return null;
+    let data = '';
+    try { data = canvas.toDataURL('image/png'); } catch (e) { data = 'ERROR:' + e.message; }
+    return {
+      width: canvas.width,
+      height: canvas.height,
+      dataLength: data.length,
+      dataPrefix: data.slice(0, 22),
+      overlay: !document.getElementById('share-card')?.hidden,
+      fileInput: Boolean(document.querySelector('#share-photo-input[type="file"][accept^="image/"][capture]')),
+      actions: Array.from(document.querySelectorAll('.share-controls button, .share-controls label')).map(n => (n.textContent || '').trim())
+    };
+  })()`);
+  expect(canvasReady && results.shareCard, '«Del oppdagelsen» should build the share canvas');
+  expect(results.shareCard.width === 1080 && results.shareCard.height === 1920,
+    'the share card should be 1080×1920, got ' + JSON.stringify(results.shareCard));
+  expect(results.shareCard.dataLength > 1000 && /^data:image\/png/.test(results.shareCard.dataPrefix),
+    'the share card should rasterise to a PNG, got ' + JSON.stringify({ length: results.shareCard.dataLength, prefix: results.shareCard.dataPrefix }));
+  expect(results.shareCard.fileInput, 'the card should let the user take/pick a photo');
+  expect(results.shareCard.actions.indexOf('Del') !== -1 && results.shareCard.actions.indexOf('Last ned') !== -1,
+    'the sheet should offer Del + Last ned, got ' + JSON.stringify(results.shareCard.actions));
+
+  await browser.evaluate(`(() => {
+    window.__shareCalls = [];
+    window.__downloads = [];
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: function () { return false; } });
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: function (data) { window.__shareCalls.push(data); return Promise.resolve(); }
+    });
+    HTMLAnchorElement.prototype.click = function () {
+      window.__downloads.push({ download: this.download || '', href: this.href || '' });
+    };
+    return true;
+  })()`);
+  await browser.evaluate(`document.getElementById('share-card-send').click(), true`);
+  const fallbackReady = await browser.waitFor(`window.__downloads.length > 0`, 10000);
+  results.shareFallback = await browser.evaluate(`({
+    downloads: window.__downloads.slice(),
+    calls: window.__shareCalls.length,
+    toast: (document.getElementById('toast-pill')?.textContent || '').trim()
+  })`);
+  expect(fallbackReady && results.shareFallback.calls === 0,
+    'without file support the card must fall back to a download, got ' + JSON.stringify(results.shareFallback));
+  expect(results.shareFallback.downloads[0].download === 'jernhoder-024.png',
+    'the download should be a real PNG file, got "' + results.shareFallback.downloads[0].download + '"');
+  expect(/^(blob:|data:image\/png)/.test(results.shareFallback.downloads[0].href),
+    'the fallback should download the image itself, got "' + results.shareFallback.downloads[0].href + '"');
+
+  // Con soporte de archivos, navigator.share recibe el PNG y el texto.
+  await browser.evaluate(`(() => {
+    window.__downloads = [];
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: function () { return true; } });
+    return true;
+  })()`);
+  await browser.evaluate(`document.getElementById('share-card-send').click(), true`);
+  const sharedReady = await browser.waitFor(`window.__shareCalls.length === 1`, 10000);
+  results.shareNative = await browser.evaluate(`(() => {
+    const call = window.__shareCalls[0] || {};
+    const files = call.files || [];
+    return {
+      calls: window.__shareCalls.length,
+      files: files.length,
+      type: files[0] ? files[0].type : '',
+      text: call.text || '',
+      downloads: window.__downloads.length
+    };
+  })()`);
+  expect(sharedReady && results.shareNative.files === 1 && results.shareNative.type === 'image/png',
+    'navigator.share should receive the PNG file, got ' + JSON.stringify(results.shareNative));
+  expect(/#finnhodet/.test(results.shareNative.text),
+    'the share text should invite to #finnhodet, got "' + results.shareNative.text + '"');
+
+  await browser.evaluate(`document.getElementById('share-card-close').click(), true`);
+  const shareClosed = await browser.waitFor(`document.getElementById('share-card')?.hidden === true`, 4000);
+  results.revealAfterShare = await browser.evaluate(`(() => ({
+    revealOpen: Boolean(document.getElementById('head-reveal') && !document.getElementById('head-reveal').hidden),
+    shareHidden: document.getElementById('share-card')?.hidden
+  }))()`);
+  expect(shareClosed && results.revealAfterShare.revealOpen,
+    'closing the card should return to the reveal, got ' + JSON.stringify(results.revealAfterShare));
+
+  // 16c. «Legg i samlingen»: cierra, no vuelve a marcar y deja una línea con la
+  // siguiente pieza más cercana.
+  await browser.evaluate(`document.getElementById('reveal-save').click(), true`);
+  const savedReady = await browser.waitFor(`document.getElementById('head-reveal')?.hidden === true`, 4000);
+  results.revealSaved = await browser.evaluate(`(() => ({
+    hidden: document.getElementById('head-reveal')?.hidden,
+    toast: (document.getElementById('toast-pill')?.textContent || '').trim(),
+    badge: (document.getElementById('nav-badge')?.textContent || '').trim(),
+    found: JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}').foundHeadIds || [],
+    screen: document.getElementById('current-screen-label')?.textContent || ''
+  }))()`);
+  expect(savedReady && results.revealSaved.hidden, '«Legg i samlingen» should close the reveal');
+  expect(/Neste hode er \d+ min unna/.test(results.revealSaved.toast),
+    'closing should show the next head line, got "' + results.revealSaved.toast + '"');
+  expect(results.revealSaved.found.filter(id => id === String(REVEAL_TARGET.id)).length === 1,
+    'closing must not mark the find twice, got ' + JSON.stringify(results.revealSaved.found.slice(-3)));
+  expect(results.revealSaved.badge === results.reveal.badge,
+    'the counter should stay the same after closing (' + results.reveal.badge + ' -> ' + results.revealSaved.badge + ')');
+  expect(/03/.test(results.revealSaved.screen), 'saving must keep the map on screen, got ' + results.revealSaved.screen);
+
+  // 16d. A 200 m la barra no aparece: el margen de validación no invita a marcar
+  // desde lejos.
+  await browser.send('Emulation.setGeolocationOverride', {
+    latitude: metersNorth(REVEAL_TARGET, PROXIMITY.far).lat,
+    longitude: metersNorth(REVEAL_TARGET, PROXIMITY.far).lng,
+    accuracy: 4
+  });
+  await browser.goto(`${base}${appPath}`);
+  await browser.evaluate(`window.__permState = 'granted'; window.__geoReal = true; true`);
+  expect(await patchLeaflet(), 'far page should expose Leaflet before mounting the map');
+  expect(await openMapScreen(), 'far map screen should mount Leaflet');
+  await sleep(3500);
+  results.farBar = await browser.evaluate(`(() => ({
+    hidden: document.getElementById('map-near-banner')?.hidden,
+    nearest: (document.getElementById('map-gps-status')?.textContent || '').trim()
+  }))()`);
+  expect(results.farBar.hidden === true,
+    'at ~200 m the proximity bar must stay hidden, got ' + JSON.stringify(results.farBar));
+  await browser.send('Browser.resetPermissions');
+  await browser.send('Emulation.clearGeolocationOverride');
 
   // 13. Planner map draws them and mirrors the found colour from localStorage.
   // Vuelve al viewport de escritorio del harness para el planificador y el estudio.
