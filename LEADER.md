@@ -27,9 +27,9 @@ visitante; el estudio del artista es herramienta interna.
 - El Leader define objetivo, arquitectura, dependencias, reparto, aceptación, revisión y cierre.
 - El **código de producto lo implementan workers** (slot `dev`) en su tarjeta; el Leader no lo
   escribe salvo un ajuste trivial acordado o una corrección urgente sin worker disponible.
-- Las **lecturas/inspecciones de solo lectura** se delegan al slot `research` (modelo local
-  Ollama). Si Ollama no responde, no se delega: el Leader hace la lectura directamente (regla
-  global de delegación).
+- Las **lecturas/inspecciones de solo lectura** se delegan al slot `research`
+  (`groq/llama-3.3-70b-versatile`). Si ese modelo no responde o devuelve una salida vacía, no se
+  delega: el Leader hace la lectura directamente (regla global de delegación).
 - Identidad visual: `jernhoder-brand` (manual y `tokens.css`) y `jernhoder-control` (edición
   quirúrgica) son locales del proyecto; las skills genéricas de calidad web viven en
   `~/.dsh/skills` (global). Ningún slot otorga permisos por sí mismo.

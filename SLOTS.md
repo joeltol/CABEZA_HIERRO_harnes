@@ -2,7 +2,7 @@
 slots:
   research:
     label: Exploración
-    model: ollama-local/qwen2.5:7b
+    model: groq/llama-3.3-70b-versatile
   dev:
     label: Desarrollo
     model: deepseek-account/deepseek-flash
@@ -19,13 +19,13 @@ slots:
 
 ## research
 
-Exploración, lectura y búsqueda. Modelo local **`ollama-local/qwen2.5:7b`** (32k, servido en local).
+Exploración, lectura y búsqueda. Modelo **`groq/llama-3.3-70b-versatile`** (Groq, contexto amplio, servido en la nube).
 
 - Solo lectura: no edites archivos, no ejecutes build/tests/deploy.
 - Lee lo mínimo necesario con `read`/`grep` y cita siempre `archivo:línea`.
 - Separa hechos de inferencias; di qué no pudiste comprobar.
 - Devuelve hallazgos concretos, riesgos y archivos relevantes; no vuelques archivos enteros.
-- Si Ollama no responde, el Leader hace la lectura directamente (no hay modelo de respaldo).
+- Si el modelo de `research` no responde o devuelve una salida vacía, el Leader hace la lectura directamente (no hay modelo de respaldo).
 
 ## dev
 
