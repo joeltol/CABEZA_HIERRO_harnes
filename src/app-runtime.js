@@ -1669,13 +1669,14 @@
       if (recenter) leafletMap.setView(latlng, 16, { animate: true });
     }
 
-    // v16: proximidad tranquila. La barra aparece al entrar en el radio de
-    // búsqueda (≤ 55 m del punto no encontrado más cercano) y se queda hasta
-    // alejarse de verdad (> 65 m): sin parpadeo en el borde. La distancia que se
-    // enseña es una media móvil de los últimos 5 fixes, redondeada a 5 m.
-    const MAP_NEAR_SHOW = 55;
-    const MAP_NEAR_KEEP = 65;
-    const FOUND_VALIDATION_METERS = 60;
+    // v17: radio de hallazgo a 20 m. La barra aparece al entrar en los 20 m del
+    // punto no encontrado más cercano y se queda hasta alejarse de verdad
+    // (> 28 m): sin parpadeo en el borde. La distancia que se enseña es una media
+    // móvil de los últimos 5 fixes, redondeada a 5 m.
+    const MAP_NEAR_SHOW = 20;
+    const MAP_NEAR_KEEP = 28;
+    // «Jeg fant hodet!» admite el margen del GPS (±4 m) sobre esos 20 m.
+    const FOUND_VALIDATION_METERS = 22;
     const MAP_SMOOTH_WINDOW = 5;
     let mapDistanceRecent = [];
     let mapDistanceKey = '';
@@ -1768,7 +1769,7 @@
         if (meters > MAP_NEAR_KEEP) mapFoundArmed = true;
         return;
       }
-      // Barra con histéresis: entra a 55 m y no se va hasta pasar de 65 m.
+      // Barra con histéresis: entra a 20 m y no se va hasta pasar de 28 m.
       if (meters <= MAP_NEAR_SHOW) showProximityBar('near', meters, head);
       else if (meters > MAP_NEAR_KEEP) hideMapNearBanner();
 
@@ -2018,8 +2019,9 @@
       return true;
     }
 
-    // «Jeg fant hodet!» valida con 60 m de margen: el GPS rebota y no puede
-    // rechazar a quien está de verdad en la zona. En ?field=1 valida directo.
+    // «Jeg fant hodet!» valida a 20 m con el margen del GPS (22 m): no puede
+    // rechazar a quien está de verdad junto a la pieza. En ?field=1 valida
+    // directo, sin restricción de radio (trabajo de campo).
     function confirmFoundFromMap() {
       let entry = mapGpsNearest;
       if (!entry && fieldModeEnabled()) {
@@ -2063,21 +2065,19 @@
       return overlay;
     }
 
-    // Foto oficial cuando existe; si no, emblema en relieve. El sistema de
+    // Fotografía real siempre: la de la ficha si existe y, si aún no la tiene,
+    // una pieza real del catálogo (v17: fuera el emblema lineal). El sistema de
     // placeholders de las fichas no se toca: esto es material de celebración.
     function revealMediaHtml(head) {
-      if (headHasRealPhoto(head)) {
-        return `<img class="reveal-photo" src="${escapeHtml(head.image)}" alt="${escapeHtml(head.name)}">`;
-      }
-      return `<div class="reveal-emblem" aria-hidden="true">
-        <svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="60" cy="60" r="46"/>
-          <circle cx="60" cy="60" r="37"/>
-          <path d="M34 79V57c0-16 11-27 26-27s26 11 26 27v22"/>
-          <path d="M46 79V61c0-9 6-14 14-14s14 5 14 14v18"/>
-          <path d="M60 47v32"/>
-        </svg>
-      </div>`;
+      const source = headHasRealPhoto(head) ? head.image : ASSET_BASE + SHARE_FALLBACK_PHOTO;
+      return `<img class="reveal-photo" src="${escapeHtml(source)}" alt="${escapeHtml(head.name)}" onerror="this.onerror=null;this.src='${escapeHtml(ASSET_BASE + SHARE_FALLBACK_PHOTO)}'">`;
+    }
+
+    // Denominador del hallazgo: las piezas activas que la app está enseñando
+    // (103 en público; 110 con ?field=1, que añade los testpoints). El objetivo
+    // de la marca (x / 107) sigue intacto en los contadores globales.
+    function activeHeadsTotal() {
+      return Array.isArray(verifiedHeads) && verifiedHeads.length ? verifiedHeads.length : state.totalHeads;
     }
 
     function todayLabel() {
@@ -2111,7 +2111,7 @@
         <h2 class="reveal-title" id="reveal-title">${escapeHtml(head.name)}</h2>
         <div class="reveal-media">${revealMediaHtml(head)}</div>
         <p class="reveal-meta"><span>${escapeHtml(head.zone)}</span><span class="tabular">${todayLabel()}</span></p>
-        <p class="reveal-note tabular">${t('revealFoundNote')} · ${state.foundCount} / ${state.totalHeads}</p>
+        <p class="reveal-note tabular">${t('revealFoundNote')} · ${state.foundCount} / ${activeHeadsTotal()}</p>
         <div class="reveal-actions">
           <button class="btn btn-primary" type="button" id="reveal-share">${icons.share}<span>${t('revealShare')}</span></button>
           <button class="btn btn-secondary" type="button" id="reveal-save">${t('revealSave')}</button>
@@ -2189,6 +2189,12 @@
     const SHARE_MUTED = '#58625C';
     const SHARE_ACCENT = '#A44C2D';
     const SHARE_MOSS = '#5C7A67';
+    // v17: la postal enseña siempre una fotografía real. Si la ficha todavía no
+    // tiene la suya se usa una pieza real del catálogo; nunca un emblema.
+    const SHARE_FALLBACK_PHOTO = 'assets/22.webp';
+    // Una imagen que no carga no puede dejar la postal colgada: pasado este
+    // tiempo se pinta el panel de papel y la postal sigue siendo exportable.
+    const SHARE_IMAGE_TIMEOUT = 8000;
     let shareCardHead = null;
     let shareUserPhoto = null;
     let sharePreviousFocus = null;
@@ -2219,29 +2225,15 @@
       ctx.closePath();
     }
 
-    // Emblema en relieve sobre papel: mismo trazo que la señalética, sin fotos
-    // inventadas y sin tocar el placeholder del proyecto.
-    function paintShareEmblem(ctx, x, y, w, h) {
+    // Panel de espera sobre papel: el hueco de la foto, sin dibujo ni emblema.
+    function paintSharePhotoPanel(ctx, x, y, w, h) {
       ctx.fillStyle = SHARE_PAPER_DARK;
       roundRectPath(ctx, x, y, w, h, 28);
       ctx.fill();
       ctx.save();
-      ctx.strokeStyle = 'rgba(164, 76, 45, 0.55)';
-      ctx.lineWidth = 5;
-      const cx = x + w / 2;
-      const cy = y + h / 2;
-      const r = Math.min(w, h) * 0.3;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(cx, cy, r * 0.82, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(cx - r * 0.62, cy + r * 0.55);
-      ctx.lineTo(cx - r * 0.62, cy);
-      ctx.arc(cx, cy, r * 0.62, Math.PI, 0, false);
-      ctx.lineTo(cx + r * 0.62, cy + r * 0.55);
+      ctx.strokeStyle = 'rgba(164, 76, 45, 0.32)';
+      ctx.lineWidth = 2;
+      roundRectPath(ctx, x + 1, y + 1, w - 2, h - 2, 27);
       ctx.stroke();
       ctx.restore();
     }
@@ -2298,22 +2290,23 @@
       ctx.font = shareFont(800, 64);
       ctx.fillText(fitCanvasText(ctx, head.name, W - margin * 2, 64, 800), margin, 424);
 
-      // Imagen de la pieza: foto elegida > foto oficial > emblema.
+      // Imagen de la pieza: foto elegida > foto de la ficha > foto real del
+      // catálogo. Mientras la imagen carga se pinta el panel de papel.
       const px = margin;
       const py = 512;
       const pw = W - margin * 2;
       const ph = 760;
       if (image) paintShareImage(ctx, image, px, py, pw, ph);
-      else paintShareEmblem(ctx, px, py, pw, ph);
+      else paintSharePhotoPanel(ctx, px, py, pw, ph);
 
-      // Fecha del hallazgo + progreso real.
+      // Fecha del hallazgo + progreso real del catálogo activo.
       const foundDate = formatFoundDate((state.foundHeadDates && state.foundHeadDates[head.id]) || new Date().toISOString());
       ctx.fillStyle = SHARE_INK;
       ctx.font = shareFont(500, 36);
       ctx.fillText(foundDate, margin, 1376);
       ctx.fillStyle = SHARE_INK;
       ctx.font = shareFont(900, 68);
-      ctx.fillText(t('shareProgress', { found: state.foundCount, total: state.totalHeads }), margin, 1472);
+      ctx.fillText(t('shareProgress', { found: state.foundCount, total: activeHeadsTotal() }), margin, 1472);
 
       // Sello del perfil actual.
       const stampX = W - margin - 96;
@@ -2368,29 +2361,61 @@
     // La imagen de la pieza sólo entra en el canvas si no lo «mancha»: data URLs
     // (foto del usuario u oficial embebida) siempre; rutas relativas en web real
     // (mismo origen) también. En file:// una ruta local tinta el canvas y rompe
-    // toDataURL, así que se queda el emblema. Nada se sube a ningún servidor.
+    // toDataURL, así que ahí se queda el panel de papel. Nada se sube a ningún
+    // servidor. Nunca hay emblema: o foto real, o panel de papel.
     function shareImageSource(head) {
-      if (!headHasRealPhoto(head)) return null;
-      if (/^(data:|blob:)/.test(head.image)) return head.image;
+      const photo = headHasRealPhoto(head) ? head.image : ASSET_BASE + SHARE_FALLBACK_PHOTO;
+      if (/^(data:|blob:)/.test(photo)) return photo;
       if (typeof location !== 'undefined' && location.protocol === 'file:') return null;
-      return head.image;
+      return photo;
     }
+
+    // Carga la foto antes de pintarla: la postal sale con imagen, no con el
+    // hueco. Resuelve con la imagen, o con null si falla o tarda demasiado.
+    function loadShareImage(source) {
+      if (!source) return Promise.resolve(null);
+      return new Promise(resolve => {
+        const image = new Image();
+        let timer = null;
+        let settled = false;
+        const finish = value => {
+          if (settled) return;
+          settled = true;
+          if (timer) clearTimeout(timer);
+          resolve(value);
+        };
+        timer = setTimeout(() => finish(null), SHARE_IMAGE_TIMEOUT);
+        image.onload = () => finish(image);
+        image.onerror = () => finish(null);
+        try { image.src = source; } catch { finish(null); }
+      });
+    }
+
+    // La postal se pinta en dos pasadas: marco y textos ya, foto cuando carga.
+    // Devuelve una promesa que resuelve cuando el canvas está listo para exportar.
+    let shareRenderToken = 0;
+    let shareRenderPending = Promise.resolve(null);
 
     function renderShareCard() {
       const canvas = document.getElementById('share-card-canvas');
-      if (!canvas || !shareCardHead) return;
+      const head = shareCardHead;
+      if (!canvas || !head) return Promise.resolve(null);
+      const token = ++shareRenderToken;
       canvas.width = SHARE_CARD_WIDTH;
       canvas.height = SHARE_CARD_HEIGHT;
-      paintShareCard(canvas, shareCardHead, null);
-      const source = shareUserPhoto || shareImageSource(shareCardHead);
-      if (!source) return;
-      // Una imagen local no mancha el canvas; si falla, se queda el emblema.
-      const image = new Image();
-      image.onload = () => {
-        if (shareCardHead) paintShareCard(canvas, shareCardHead, image);
-      };
-      image.onerror = () => {};
-      image.src = source;
+      canvas.dataset.photo = 'pending';
+      canvas.dataset.photoSrc = '';
+      paintShareCard(canvas, head, null);
+      const source = shareUserPhoto || shareImageSource(head);
+      shareRenderPending = loadShareImage(source).then(image => {
+        // Otra pieza (u otra foto) tomó el relevo: no se pinta encima.
+        if (token !== shareRenderToken || !shareCardHead) return image;
+        paintShareCard(canvas, shareCardHead, image);
+        canvas.dataset.photo = image ? 'ready' : 'failed';
+        canvas.dataset.photoSrc = image ? (/^data:/.test(String(source)) ? 'custom' : String(source)) : '';
+        return image;
+      });
+      return shareRenderPending;
     }
 
     function onShareKeydown(event) {
@@ -2459,6 +2484,10 @@
       const canvas = document.getElementById('share-card-canvas');
       const head = shareCardHead;
       if (!canvas || !head) return 'failed';
+      // La foto entra en el canvas de forma asíncrona: hay que esperar a que
+      // renderShareCard() la haya pintado (o haya fallado) antes de rasterizar,
+      // o la postal se comparte sin imagen.
+      try { await shareRenderPending; } catch {}
       const fileName = shareFileName(head);
       const text = t('shareCaption', { number: '#' + headNumber(head), name: head.name });
       let blob = null;
@@ -4761,7 +4790,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v16';
+    const APP_VERSION_FALLBACK = 'jernhoder-v17';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {

@@ -49,6 +49,63 @@ const haversine = (lat1, lng1, lat2, lng2) => {
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 };
+// Contraste WCAG 2.1 medido sobre los colores computados reales: luminancia
+// relativa y ratio entre dos colores, componiendo la transparencia sobre el
+// fondo del modal. Nada se da por bueno «a ojo».
+const parseCssColor = (value) => {
+  const numbers = String(value || '').match(/[\d.]+/g) || [];
+  const [r, g, b] = numbers.slice(0, 3).map(Number);
+  if (![r, g, b].every(Number.isFinite)) return null;
+  const alpha = numbers.length > 3 ? Number(numbers[3]) : 1;
+  return { r, g, b, a: Number.isFinite(alpha) ? alpha : 1 };
+};
+const relativeLuminance = ({ r, g, b }) => {
+  const channel = (value) => {
+    const s = value / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+};
+const compositeOver = (front, back) => (front.a >= 1 ? front : {
+  r: front.r * front.a + back.r * (1 - front.a),
+  g: front.g * front.a + back.g * (1 - front.a),
+  b: front.b * front.a + back.b * (1 - front.a),
+  a: 1
+});
+const contrastRatio = (front, back) => {
+  const fg = relativeLuminance(compositeOver(front, back));
+  const bg = relativeLuminance(back);
+  const [hi, lo] = fg >= bg ? [fg, bg] : [bg, fg];
+  return (hi + 0.05) / (lo + 0.05);
+};
+// Informe de contraste de un modal: fondo del overlay y cada texto/botón.
+const contrastReport = (snapshot) => {
+  const backdrop = parseCssColor(snapshot.overlay && snapshot.overlay.background);
+  const report = {
+    overlay: snapshot.overlay ? snapshot.overlay.background : '',
+    overlayLuminance: Number(relativeLuminance(backdrop).toFixed(3))
+  };
+  for (const [key, el] of Object.entries(snapshot)) {
+    if (key === 'overlay' || !el) continue;
+    const own = parseCssColor(el.background);
+    const base = own && own.a > 0 ? compositeOver(own, backdrop) : backdrop;
+    const pair = { text: Number(contrastRatio(parseCssColor(el.color), base).toFixed(2)) };
+    if (el.borderWidth > 0 && el.border) pair.border = Number(contrastRatio(parseCssColor(el.border), base).toFixed(2));
+    report[key] = pair;
+  }
+  return report;
+};
+// Cada par texto/fondo debe llegar a AA (4.5:1); los bordes de control, a 3:1.
+const expectAa = (label, report, keys) => {
+  for (const key of keys) {
+    const pair = report[key];
+    if (!pair) continue;
+    expect(pair.text >= 4.5, `${label} ${key} text contrast must reach AA 4.5:1, got ${pair.text}:1`);
+    if (pair.border != null) {
+      expect(pair.border >= 3, `${label} ${key} border contrast must reach AA 3:1, got ${pair.border}:1`);
+    }
+  }
+};
 // Cuántas piezas (Jernhoder + Hidden heads) caen dentro del paso desde el centro
 // de respaldo del mapa: sin GPS el límite se mide desde ahí.
 const headsWithin = (km, center) => (km == null
@@ -87,7 +144,21 @@ const metersNorth = (head, meters) => ({
 // Hallazgo del test: la 24.ª pieza publicada -> número de serie #024.
 const REVEAL_TARGET = data.points[23];
 const REVEAL_NUMBER = '#' + String(data.points.indexOf(REVEAL_TARGET) + 1).padStart(3, '0');
-const PROXIMITY = { near: 45, valid: 55, far: 200 };
+// Pieza aislada para los escenarios de la postal (foto propia y ?field=1): la
+// más lejana a cualquier otra, así el GPS apunta a una única candidata. Se
+// excluye la pieza de la revelación porque a esas alturas ya está encontrada.
+const ISOLATED_TARGET = data.points
+  .filter(point => point !== REVEAL_TARGET)
+  .map(point => ({
+    point,
+    gap: Math.min(...data.points
+      .filter(other => other !== point)
+      .map(other => haversine(Number(point.latitude), Number(point.longitude), Number(other.latitude), Number(other.longitude))))
+  }))
+  .sort((a, b) => b.gap - a.gap)[0].point;
+// v17: el hallazgo se juega a 20 m. A 18 m la barra aparece y valida; a 30 m
+// (fuera del radio, histéresis 20/28 m) la barra ya no invita a marcar.
+const PROXIMITY = { near: 18, valid: 20, far: 30 };
 // El LOD del mapa: por debajo del corte, glifos de px; a partir de ahí, manchas
 // orgánicas con el glifo encima.
 const BLOB_MIN_ZOOM = 15;
@@ -144,9 +215,21 @@ const MIME = {
   '.svg': 'image/svg+xml'
 };
 
+// Catálogo alternativo para el escenario de la postal: la pieza aislada recibe
+// su propia foto, como cuando el cliente suba las fichas reales.
+let photoVariantHeadId = null;
+
 const server = createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    if (photoVariantHeadId && pathname === '/data/jernhoder-verified.json') {
+      const variant = JSON.parse(JSON.stringify(data));
+      const point = variant.points.find(item => String(item.id) === photoVariantHeadId);
+      if (point) point.image = '/assets/21.webp';
+      response.writeHead(200, { 'content-type': MIME['.json'] });
+      response.end(JSON.stringify(variant));
+      return;
+    }
     const target = normalize(join(repo, pathname));
     if (!target.startsWith(repo + sep) && target !== repo) {
       response.writeHead(403).end('forbidden');
@@ -268,6 +351,65 @@ async function installHaptics() {
     return typeof navigator.vibrate === 'function';
   })()`);
 }
+
+// Los textos de la postal viven dentro del canvas: se capturan al pintarlos para
+// poder comprobar el denominador que llevan impreso.
+async function trapCanvasText() {
+  return browser.evaluate(`(() => {
+    window.__canvasText = [];
+    const proto = CanvasRenderingContext2D.prototype;
+    if (proto.__jernhoderTextTrap) return true;
+    const real = proto.fillText;
+    proto.fillText = function (text, ...rest) {
+      window.__canvasText.push(String(text));
+      return real.call(this, text, ...rest);
+    };
+    proto.__jernhoderTextTrap = true;
+    return true;
+  })()`);
+}
+
+// Colores computados reales de los modales, listos para medir contraste.
+async function readComputedStyles(selectors) {
+  const reads = Object.entries(selectors).map(([key, selector]) => `(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    if (!el) { out[${JSON.stringify(key)}] = null; return; }
+    const cs = getComputedStyle(el);
+    out[${JSON.stringify(key)}] = {
+      color: cs.color,
+      background: cs.backgroundColor,
+      border: cs.borderTopColor,
+      borderWidth: parseFloat(cs.borderTopWidth) || 0,
+      fontSize: parseFloat(cs.fontSize) || 0
+    };
+  })();`).join('\n    ');
+  return browser.evaluate(`(() => {
+    const out = {};
+    ${reads}
+    return out;
+  })()`);
+}
+
+const REVEAL_STYLES = {
+  overlay: '.reveal-overlay',
+  card: '.reveal-card',
+  kicker: '.reveal-kicker',
+  number: '.reveal-number',
+  title: '.reveal-title',
+  meta: '.reveal-meta',
+  note: '.reveal-note',
+  primary: '#reveal-share',
+  secondary: '#reveal-save',
+  close: '#reveal-close'
+};
+const SHARE_STYLES = {
+  overlay: '.share-overlay',
+  title: '.share-card-title',
+  primary: '#share-card-send',
+  secondary: '#share-card-download',
+  photo: '.share-photo-btn',
+  close: '#share-card-close'
+};
 
 async function openMapScreen() {
   await browser.evaluate(`document.querySelector('[data-jump="kart"]').click(), true`);
@@ -1503,7 +1645,7 @@ try {
 
   // 16. Barra de proximidad + revelación + postal, con geolocalización real por
   // CDP. La pieza #024 («Nonknuten») está a más de 400 m de cualquier otra, así
-  // que a 45/55/200 m el objetivo es determinista.
+  // que a 18/20/30 m el objetivo es determinista.
   await browser.send('Browser.grantPermissions', { origin: base, permissions: ['geolocation'] });
   await browser.send('Emulation.setGeolocationOverride', {
     latitude: metersNorth(REVEAL_TARGET, PROXIMITY.near).lat,
@@ -1526,11 +1668,11 @@ try {
     hidden: document.getElementById('map-near-banner')?.hidden,
     nearest: (document.getElementById('map-gps-status')?.textContent || '').trim()
   }))()`);
-  expect(barReady, 'at ~45 m the calm proximity bar should appear, got ' + JSON.stringify(results.proximityBar));
+  expect(barReady, 'at ~18 m the calm proximity bar should appear, got ' + JSON.stringify(results.proximityBar));
   expect(results.proximityBar.text === 'Du er i nærheten. Se deg rundt i steinen.',
     'the bar should speak calmly, got "' + results.proximityBar.text + '"');
 
-  // 55 m: la barra sigue y «Jeg fant hodet!» valida (margen 50-60 m).
+  // 20 m: la barra sigue y «Jeg fant hodet!» valida (margen del GPS hasta 22 m).
   await browser.send('Emulation.setGeolocationOverride', {
     latitude: metersNorth(REVEAL_TARGET, PROXIMITY.valid).lat,
     longitude: metersNorth(REVEAL_TARGET, PROXIMITY.valid).lng,
@@ -1550,16 +1692,22 @@ try {
     badge: (document.getElementById('nav-badge')?.textContent || '').trim(),
     found: JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}').foundHeadIds || []
   }))()`);
-  expect(barStill, 'at ~55 m the bar should still be there and validate');
+  expect(barStill, 'at ~20 m the bar should still be there and validate');
   await installHaptics();
   await browser.evaluate(`document.getElementById('map-near-open').click(), true`);
   const revealReady = await browser.waitFor(`(() => {
     const overlay = document.getElementById('head-reveal');
     return Boolean(overlay && !overlay.hidden && overlay.querySelector('[role="dialog"][aria-modal="true"]'));
   })()`, 6000);
+  // v17: la revelación también enseña fotografía real (fuera el emblema).
+  const revealPhotoReady = await browser.waitFor(`(() => {
+    const photo = document.querySelector('#head-reveal img.reveal-photo');
+    return Boolean(photo && photo.complete && photo.naturalWidth > 0);
+  })()`, 8000);
   results.reveal = await browser.evaluate(`(() => {
     const overlay = document.getElementById('head-reveal');
     const dialog = overlay ? overlay.querySelector('[role="dialog"]') : null;
+    const photo = document.querySelector('#head-reveal img.reveal-photo');
     return {
       open: Boolean(overlay && !overlay.hidden),
       role: dialog ? dialog.getAttribute('role') : '',
@@ -1569,6 +1717,8 @@ try {
       meta: (document.querySelector('.reveal-meta')?.textContent || '').replace(/\\s+/g, ' ').trim(),
       share: (document.getElementById('reveal-share')?.textContent || '').trim(),
       save: (document.getElementById('reveal-save')?.textContent || '').trim(),
+      note: (document.querySelector('.reveal-note')?.textContent || '').replace(/\\s+/g, ' ').trim(),
+      photo: photo ? { src: photo.getAttribute('src') || '', loaded: photo.complete && photo.naturalWidth > 0 } : null,
       hasClose: Boolean(document.getElementById('reveal-close')),
       focused: document.activeElement === dialog || Boolean(dialog && dialog.contains(document.activeElement)),
       haptics: window.__haptics.slice(),
@@ -1578,7 +1728,7 @@ try {
     };
   })()`);
   const expectedDate = new Intl.DateTimeFormat('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
-  expect(revealReady && results.reveal.open, 'validating at ~55 m should open the full-screen reveal');
+  expect(revealReady && results.reveal.open, 'validating at ~20 m should open the full-screen reveal');
   expect(results.reveal.role === 'dialog' && results.reveal.modal === 'true',
     'the reveal must be an accessible modal dialog, got ' + JSON.stringify(results.reveal));
   expect(results.reveal.number === REVEAL_NUMBER,
@@ -1590,6 +1740,8 @@ try {
   expect(/Del oppdagelsen/.test(results.reveal.share) && /Legg i samlingen/.test(results.reveal.save),
     'the reveal should offer the two actions, got ' + JSON.stringify({ share: results.reveal.share, save: results.reveal.save }));
   expect(results.reveal.hasClose, 'the reveal should keep an explicit × close');
+  expect(revealPhotoReady && results.reveal.photo && results.reveal.photo.loaded && /assets\/22\.webp$/.test(results.reveal.photo.src),
+    'the reveal must show a real photograph (never the emblem), got ' + JSON.stringify(results.reveal.photo));
   expect(results.reveal.focused, 'opening the reveal should move the focus into the dialog');
   expect(results.reveal.haptics.indexOf(35) !== -1,
     'the reveal should fire a 35 ms pulse, got ' + JSON.stringify(results.reveal.haptics));
@@ -1599,21 +1751,62 @@ try {
     'the find should record its date');
   expect(Number(results.reveal.badge) === Number(results.proximityValid.badge) + 1,
     'the counter should grow by one (' + results.proximityValid.badge + ' -> ' + results.reveal.badge + ')');
+  // v17: el modal cuenta sobre el catálogo público activo (103), no sobre el
+  // objetivo de marca (107).
+  expect(/\/\s*103$/.test(results.reveal.note),
+    'the reveal should count the public total (103), got "' + results.reveal.note + '"');
 
-  // 16b. «Del oppdagelsen»: canvas local 1080×1920 y compartir con files +
-  // fallback de descarga cuando la hoja no acepta archivos.
+  // 16a-v17. Modales de marca: fondo cálido claro (luminancia alta) y contraste
+  // AA medido sobre los colores computados reales.
+  results.revealContrast = contrastReport(await readComputedStyles(REVEAL_STYLES));
+  expect(results.revealContrast.overlayLuminance >= 0.7,
+    'the reveal overlay should be warm paper, got luminance ' + results.revealContrast.overlayLuminance + ' (' + results.revealContrast.overlay + ')');
+  expectAa('reveal', results.revealContrast, ['card', 'kicker', 'number', 'title', 'meta', 'note', 'primary', 'secondary', 'close']);
+
+  // 16b. «Del oppdagelsen»: canvas local 1080×1920, foto real por defecto y
+  // compartir con files + fallback de descarga cuando la hoja no acepta archivos.
+  // La postal se pinta en dos pasadas: hay que esperar a que la foto esté dentro
+  // del canvas antes de rasterizar.
+  await trapCanvasText();
   await browser.evaluate(`document.getElementById('reveal-share').click(), true`);
-  const canvasReady = await browser.waitFor(`!!document.getElementById('share-card-canvas')`, 6000);
+  const canvasReady = await browser.waitFor(`document.getElementById('share-card-canvas')?.dataset.photo === 'ready'`, 12000);
   results.shareCard = await browser.evaluate(`(() => {
     const canvas = document.getElementById('share-card-canvas');
     if (!canvas) return null;
     let data = '';
     try { data = canvas.toDataURL('image/png'); } catch (e) { data = 'ERROR:' + e.message; }
+    // El hueco de la foto va de (112,512) a (968,1272): se muestrea para probar
+    // que hay una fotografía de verdad (muchos colores y rango tonal), no un
+    // panel liso ni un emblema.
+    let pixels = null;
+    try {
+      const rect = { x: 112, y: 512, w: 856, h: 760 };
+      const data32 = canvas.getContext('2d').getImageData(rect.x, rect.y, rect.w, rect.h).data;
+      const colors = new Set();
+      let min = 255;
+      let max = 0;
+      for (let y = 0; y < rect.h; y += 32) {
+        for (let x = 0; x < rect.w; x += 32) {
+          const i = (y * rect.w + x) * 4;
+          colors.add(data32[i] + ',' + data32[i + 1] + ',' + data32[i + 2]);
+          const lum = 0.2126 * data32[i] + 0.7152 * data32[i + 1] + 0.0722 * data32[i + 2];
+          if (lum < min) min = lum;
+          if (lum > max) max = lum;
+        }
+      }
+      pixels = { colors: colors.size, range: Math.round(max - min) };
+    } catch (e) {
+      pixels = { error: String(e && e.message) };
+    }
     return {
       width: canvas.width,
       height: canvas.height,
       dataLength: data.length,
       dataPrefix: data.slice(0, 22),
+      photo: canvas.dataset.photo,
+      photoSrc: canvas.dataset.photoSrc,
+      pixels,
+      progress: (window.__canvasText || []).filter(text => /^\\d+\\s*\\/\\s*\\d+$/.test(text)).pop() || '',
       overlay: !document.getElementById('share-card')?.hidden,
       fileInput: Boolean(document.querySelector('#share-photo-input[type="file"][accept^="image/"][capture]')),
       actions: Array.from(document.querySelectorAll('.share-controls button, .share-controls label')).map(n => (n.textContent || '').trim())
@@ -1624,9 +1817,23 @@ try {
     'the share card should be 1080×1920, got ' + JSON.stringify(results.shareCard));
   expect(results.shareCard.dataLength > 1000 && /^data:image\/png/.test(results.shareCard.dataPrefix),
     'the share card should rasterise to a PNG, got ' + JSON.stringify({ length: results.shareCard.dataLength, prefix: results.shareCard.dataPrefix }));
+  // v17: foto real por defecto. La pieza no tiene ficha propia, así que entra el
+  // asset fotográfico del catálogo; nunca el emblema lineal.
+  expect(/assets\/22\.webp$/.test(results.shareCard.photoSrc),
+    'without a record photo the card must fall back to a real catalogue photo, got "' + results.shareCard.photoSrc + '"');
+  expect(results.shareCard.pixels && results.shareCard.pixels.colors >= 40 && results.shareCard.pixels.range >= 30,
+    'the card photo area must hold a real photograph, got ' + JSON.stringify(results.shareCard.pixels));
+  expect(/\/\s*103$/.test(results.shareCard.progress),
+    'the card should print the public total (103), got "' + results.shareCard.progress + '"');
   expect(results.shareCard.fileInput, 'the card should let the user take/pick a photo');
   expect(results.shareCard.actions.indexOf('Del') !== -1 && results.shareCard.actions.indexOf('Last ned') !== -1,
     'the sheet should offer Del + Last ned, got ' + JSON.stringify(results.shareCard.actions));
+
+  // 16b-v17. La hoja de compartir también vive sobre papel cálido.
+  results.shareContrast = contrastReport(await readComputedStyles(SHARE_STYLES));
+  expect(results.shareContrast.overlayLuminance >= 0.7,
+    'the share overlay should be warm paper, got luminance ' + results.shareContrast.overlayLuminance + ' (' + results.shareContrast.overlay + ')');
+  expectAa('share', results.shareContrast, ['title', 'primary', 'secondary', 'photo', 'close']);
 
   await browser.evaluate(`(() => {
     window.__shareCalls = [];
@@ -1708,8 +1915,8 @@ try {
     'the counter should stay the same after closing (' + results.reveal.badge + ' -> ' + results.revealSaved.badge + ')');
   expect(/03/.test(results.revealSaved.screen), 'saving must keep the map on screen, got ' + results.revealSaved.screen);
 
-  // 16d. A 200 m la barra no aparece: el margen de validación no invita a marcar
-  // desde lejos.
+  // 16d. A 30 m la barra no aparece: fuera del radio de 20 m no se invita a
+  // marcar desde lejos.
   await browser.send('Emulation.setGeolocationOverride', {
     latitude: metersNorth(REVEAL_TARGET, PROXIMITY.far).lat,
     longitude: metersNorth(REVEAL_TARGET, PROXIMITY.far).lng,
@@ -1725,7 +1932,57 @@ try {
     nearest: (document.getElementById('map-gps-status')?.textContent || '').trim()
   }))()`);
   expect(results.farBar.hidden === true,
-    'at ~200 m the proximity bar must stay hidden, got ' + JSON.stringify(results.farBar));
+    'at ~30 m the proximity bar must stay hidden, got ' + JSON.stringify(results.farBar));
+  await browser.send('Browser.resetPermissions');
+  await browser.send('Emulation.clearGeolocationOverride');
+
+  // 16e. La postal usa la foto propia de la ficha (head.image) cuando existe y,
+  // con ?field=1, el denominador pasa al catálogo activo completo (110). El
+  // catálogo servido le da su foto a la pieza aislada, como hará el cliente.
+  photoVariantHeadId = String(ISOLATED_TARGET.id);
+  await browser.send('Browser.grantPermissions', { origin: base, permissions: ['geolocation'] });
+  await browser.send('Emulation.setGeolocationOverride', {
+    latitude: metersNorth(ISOLATED_TARGET, PROXIMITY.near).lat,
+    longitude: metersNorth(ISOLATED_TARGET, PROXIMITY.near).lng,
+    accuracy: 4
+  });
+  await browser.goto(`${base}${appPath}?field=1`);
+  await browser.evaluate(`window.__permState = 'granted'; window.__geoReal = true; true`);
+  expect(await patchLeaflet(), 'field page should expose Leaflet before mounting the map');
+  expect(await openMapScreen(), 'field map screen should mount Leaflet');
+  const fieldBar = await browser.waitFor(`(() => {
+    const banner = document.getElementById('map-near-banner');
+    return Boolean(banner && !banner.hidden) && /Jeg fant hodet!/.test(document.getElementById('map-near-open')?.textContent || '');
+  })()`, 15000);
+  expect(fieldBar, '?field=1 should keep the calm bar next to the piece');
+  await browser.evaluate(`document.getElementById('map-near-open').click(), true`);
+  const fieldReveal = await browser.waitFor(`(() => {
+    const overlay = document.getElementById('head-reveal');
+    return Boolean(overlay && !overlay.hidden) && /\\/\\s*110$/.test((document.querySelector('.reveal-note')?.textContent || '').trim());
+  })()`, 8000);
+  results.fieldRevealNote = await browser.evaluate(`(document.querySelector('.reveal-note')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
+  expect(fieldReveal, '?field=1 reveal should count the active catalogue (110), got "' + results.fieldRevealNote + '"');
+  await trapCanvasText();
+  await browser.evaluate(`document.getElementById('reveal-share').click(), true`);
+  const fieldCardReady = await browser.waitFor(`document.getElementById('share-card-canvas')?.dataset.photo === 'ready'`, 12000);
+  results.fieldCard = await browser.evaluate(`(() => {
+    const canvas = document.getElementById('share-card-canvas');
+    return {
+      ready: canvas?.dataset.photo || '',
+      photoSrc: canvas?.dataset.photoSrc || '',
+      progress: (window.__canvasText || []).filter(text => /^\\d+\\s*\\/\\s*\\d+$/.test(text)).pop() || ''
+    };
+  })()`);
+  expect(fieldCardReady && results.fieldCard.ready === 'ready', '?field=1 card should paint its photo');
+  expect(/assets\/21\.webp$/.test(results.fieldCard.photoSrc),
+    'the card should use the piece own photo when the record has one, got "' + results.fieldCard.photoSrc + '"');
+  expect(/\/\s*110$/.test(results.fieldCard.progress),
+    '?field=1 card should print 110 heads, got "' + results.fieldCard.progress + '"');
+  await browser.evaluate(`document.getElementById('share-card-close').click(), true`);
+  await browser.waitFor(`document.getElementById('share-card')?.hidden === true`, 4000);
+  await browser.evaluate(`document.getElementById('reveal-save').click(), true`);
+  await browser.waitFor(`document.getElementById('head-reveal')?.hidden === true`, 4000);
+  photoVariantHeadId = null;
   await browser.send('Browser.resetPermissions');
   await browser.send('Emulation.clearGeolocationOverride');
 
