@@ -193,7 +193,7 @@
         foundTooFar: 'Gå nærmere: du er {meters} m unna. Du må være innenfor {limit} m for å registrere funnet.',
         revealKicker: 'Funnet',
         revealShare: 'Del oppdagelsen',
-        revealSave: 'Legg i samlingen',
+        revealSave: 'Fortsett å utforske',
         revealClose: 'Lukk',
         revealFoundNote: 'Lagt til i samlingen din',
         nextHead: 'Neste hode er {minutes} min unna',
@@ -2099,28 +2099,34 @@
       closeRevealToCollection();
     }
 
-    // Contador gamificado: 24 → 25 con un salto breve ~300 ms después de abrir
-    // (cuando la foto ya se ha asentado). Con reduced-motion se pinta el valor
-    // final sin animación ni pulso.
-    function animateRevealCount(overlay, target) {
+    // Contador gamificado: el número sube de 24 → 25 y el arco del anillo barre
+    // hasta su proporción real ~300 ms después de abrir (foto ya asentada).
+    // Con reduced-motion se pinta el valor final sin animación ni pulso.
+    function animateRevealCount(overlay, target, total) {
       const el = overlay.querySelector('#reveal-count');
+      const ring = overlay.querySelector('#reveal-ring');
       if (!el) return;
       const start = Math.max(0, target - 1);
+      const arcTarget = total > 0 ? (target / total) * 360 : 0;
       el.textContent = String(start);
+      if (ring) ring.style.setProperty('--reveal-deg', '0deg');
       if (prefersReducedMotion()) {
         el.textContent = String(target);
+        if (ring) ring.style.setProperty('--reveal-deg', arcTarget.toFixed(1) + 'deg');
         return;
       }
       const delay = 300;
-      const duration = 420;
+      const duration = 620;
       window.setTimeout(() => {
         const begin = performance.now();
         const tick = now => {
           const k = Math.min(1, (now - begin) / duration);
           const eased = 1 - Math.pow(1 - k, 3);
           el.textContent = String(Math.round(start + (target - start) * eased));
+          if (ring) ring.style.setProperty('--reveal-deg', (arcTarget * eased).toFixed(1) + 'deg');
           if (k < 1) { requestAnimationFrame(tick); return; }
           el.textContent = String(target);
+          if (ring) ring.style.setProperty('--reveal-deg', arcTarget.toFixed(1) + 'deg');
           el.classList.add('is-bumped');
           window.setTimeout(() => el.classList.remove('is-bumped'), 700);
         };
@@ -2140,8 +2146,14 @@
         <h2 class="reveal-title" id="reveal-title">${escapeHtml(head.name)}</h2>
         <p class="reveal-number tabular" id="reveal-number">${number}</p>
         <div class="reveal-media">${revealMediaHtml(head)}</div>
-        <p class="reveal-meta"><span>${escapeHtml(head.zone)}</span><span class="tabular">${todayLabel()}</span></p>
-        <p class="reveal-note tabular">${t('revealFoundNote')} · <span class="reveal-count" id="reveal-count">${Math.max(0, state.foundCount - 1)}</span> / ${activeHeadsTotal()}</p>
+        <div class="reveal-ring" id="reveal-ring" role="img" aria-label="${t('revealFoundNote')}">
+          <div class="reveal-ring-inner">
+            <b class="tabular" id="reveal-count">${Math.max(0, state.foundCount - 1)}</b>
+            <span class="reveal-ring-total tabular">/ ${activeHeadsTotal()}</span>
+          </div>
+        </div>
+        <div class="reveal-meta"><span>${escapeHtml(head.zone)}</span><span class="tabular">${todayLabel()}</span></div>
+        <p class="reveal-note">${t('revealFoundNote')}</p>
         <div class="reveal-actions">
           <button class="btn btn-primary" type="button" id="reveal-share">${icons.share}<span>${t('revealShare')}</span></button>
           <button class="btn btn-secondary" type="button" id="reveal-save">${t('revealSave')}</button>
@@ -2156,7 +2168,7 @@
         try { dialog.focus({ preventScroll: true }); } catch {}
       }
       document.addEventListener('keydown', onRevealKeydown);
-      animateRevealCount(overlay, state.foundCount);
+      animateRevealCount(overlay, state.foundCount, activeHeadsTotal());
       void registered;
       return true;
     }

@@ -1708,8 +1708,10 @@ try {
   const revealCountSettled = await browser.waitFor(`(() => {
     const count = document.getElementById('reveal-count');
     const badge = document.getElementById('nav-badge');
-    return Boolean(count && badge && count.textContent.trim() === badge.textContent.trim());
-  })()`, 5000);
+    const ring = document.getElementById('reveal-ring');
+    const deg = ring ? parseFloat(ring.style.getPropertyValue('--reveal-deg')) : 0;
+    return Boolean(count && badge && count.textContent.trim() === badge.textContent.trim() && deg > 0);
+  })()`, 6000);
   results.reveal = await browser.evaluate(`(() => {
     const overlay = document.getElementById('head-reveal');
     const dialog = overlay ? overlay.querySelector('[role="dialog"]') : null;
@@ -1727,6 +1729,17 @@ try {
       photo: photo ? { src: photo.getAttribute('src') || '', loaded: photo.complete && photo.naturalWidth > 0 } : null,
       hasClose: Boolean(document.getElementById('reveal-close')),
       count: (document.getElementById('reveal-count')?.textContent || '').trim(),
+      ring: (() => {
+        const ring = document.getElementById('reveal-ring');
+        if (!ring) return null;
+        const rect = ring.getBoundingClientRect();
+        return {
+          total: (ring.querySelector('.reveal-ring-total')?.textContent || '').replace(/\\s+/g, ' ').trim(),
+          deg: ring.style.getPropertyValue('--reveal-deg'),
+          size: Math.round(rect.width),
+          aria: ring.getAttribute('aria-label') || ''
+        };
+      })(),
       mediaAnimation: (() => {
         const media = document.querySelector('.reveal-media');
         return media ? getComputedStyle(media).animationName : '';
@@ -1752,7 +1765,7 @@ try {
     'the reveal should name the place, got "' + results.reveal.title + '"');
   expect(results.reveal.meta.includes(expectedDate),
     'the reveal should stamp today (' + expectedDate + '), got "' + results.reveal.meta + '"');
-  expect(/Del oppdagelsen/.test(results.reveal.share) && /Legg i samlingen/.test(results.reveal.save),
+  expect(/Del oppdagelsen/.test(results.reveal.share) && /Fortsett å utforske/.test(results.reveal.save),
     'the reveal should offer the two actions, got ' + JSON.stringify({ share: results.reveal.share, save: results.reveal.save }));
   expect(results.reveal.hasClose, 'the reveal should keep an explicit × close');
   expect(revealPhotoReady && results.reveal.photo && results.reveal.photo.loaded && /assets\/22\.webp$/.test(results.reveal.photo.src),
@@ -1766,10 +1779,15 @@ try {
     'the find should record its date');
   expect(Number(results.reveal.badge) === Number(results.proximityValid.badge) + 1,
     'the counter should grow by one (' + results.proximityValid.badge + ' -> ' + results.reveal.badge + ')');
-  // v17: el modal cuenta sobre el catálogo público activo (103), no sobre el
-  // objetivo de marca (107).
-  expect(/\/\s*103$/.test(results.reveal.note),
-    'the reveal should count the public total (103), got "' + results.reveal.note + '"');
+  // v17c: el progreso vive en un anillo compacto bajo la foto; la nota ya no
+  // repite números y el botón secundario invita a continuar, no a «guardar» algo
+  // que ya está guardado.
+  expect(/Lagt til i samlingen din/.test(results.reveal.note) && !/\d/.test(results.reveal.note),
+    'the reveal note should state the find without repeating numbers, got "' + results.reveal.note + '"');
+  expect(results.reveal.ring && /\/\s*103$/.test(results.reveal.ring.total),
+    'the reveal ring should count the public total (103), got ' + JSON.stringify(results.reveal.ring));
+  expect(results.reveal.ring && results.reveal.ring.size >= 80 && parseFloat(results.reveal.ring.deg) > 0,
+    'the reveal ring should be compact and swept, got ' + JSON.stringify(results.reveal.ring));
 
   // 16a-v17b. La revelación usa el oscuro cálido de la bienvenida (--night), no
   // negro ni papel claro, y sigue midiéndose AA sobre los colores computados.
@@ -1930,7 +1948,7 @@ try {
     found: JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}').foundHeadIds || [],
     screen: document.getElementById('current-screen-label')?.textContent || ''
   }))()`);
-  expect(savedReady && results.revealSaved.hidden, '«Legg i samlingen» should close the reveal');
+  expect(savedReady && results.revealSaved.hidden, '«Fortsett å utforske» should close the reveal');
   expect(/Neste hode er \d+ min unna/.test(results.revealSaved.toast),
     'closing should show the next head line, got "' + results.revealSaved.toast + '"');
   expect(results.revealSaved.found.filter(id => id === String(REVEAL_TARGET.id)).length === 1,
@@ -1982,9 +2000,10 @@ try {
   await browser.evaluate(`document.getElementById('map-near-open').click(), true`);
   const fieldReveal = await browser.waitFor(`(() => {
     const overlay = document.getElementById('head-reveal');
-    return Boolean(overlay && !overlay.hidden) && /\\/\\s*110$/.test((document.querySelector('.reveal-note')?.textContent || '').trim());
+    const total = document.querySelector('#reveal-ring .reveal-ring-total');
+    return Boolean(overlay && !overlay.hidden && total && /\\/\\s*110$/.test(total.textContent.trim()));
   })()`, 8000);
-  results.fieldRevealNote = await browser.evaluate(`(document.querySelector('.reveal-note')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
+  results.fieldRevealNote = await browser.evaluate(`(document.querySelector('#reveal-ring .reveal-ring-total')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
   expect(fieldReveal, '?field=1 reveal should count the active catalogue (110), got "' + results.fieldRevealNote + '"');
   await trapCanvasText();
   await browser.evaluate(`document.getElementById('reveal-share').click(), true`);

@@ -1745,20 +1745,23 @@
       animation: revealRise 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .reveal-card:focus { outline: none; }
+    /* Cierre discreto: sin círculo pesado, pero con 44×44 de área táctil. */
     .reveal-close {
       position: absolute;
-      top: -8px;
-      right: -4px;
+      top: -10px;
+      right: -8px;
       width: 44px;
       height: 44px;
-      border: 1px solid rgba(245, 243, 237, 0.55);
+      border: 0;
       border-radius: 999px;
-      background: rgba(245, 243, 237, 0.08);
+      background: transparent;
       color: var(--paper);
-      font-size: 22px;
+      opacity: 0.62;
+      font-size: 26px;
       line-height: 1;
       cursor: pointer;
     }
+    .reveal-close:active { opacity: 0.9; }
     .reveal-kicker {
       margin: 0;
       font-size: 10px;
@@ -1768,12 +1771,12 @@
       color: var(--accent-soft);
     }
     .reveal-number {
-      margin: 10px 0 0;
-      font-size: 15px;
+      margin: 8px 0 0;
+      font-size: 13px;
       font-weight: 600;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.04em;
       line-height: 1.2;
-      color: rgba(245, 243, 237, 0.78);
+      color: rgba(245, 243, 237, 0.66);
     }
     .reveal-title { margin: 12px 0 0; font-size: 38px; font-weight: 900; letter-spacing: -0.04em; line-height: 1.05; color: var(--paper); }
     /* Rebote elástico suave de la pieza al aparecer (respeta reduced-motion). */
@@ -1793,13 +1796,29 @@
       color: rgba(245, 243, 237, 0.78);
     }
     .reveal-note { margin: 8px 0 0; font-size: 11.5px; color: rgba(245, 243, 237, 0.78); }
-    /* Salto del contador: el número nuevo entra con acento óxido y un pulso breve. */
-    .reveal-count {
-      display: inline-block;
-      font-weight: 800;
-      color: var(--accent-soft);
+    /* Anillo de progreso compacto bajo la foto (mismo lenguaje que Min samling). */
+    .reveal-ring {
+      --reveal-deg: 0deg;
+      width: 96px;
+      height: 96px;
+      margin: 18px auto 0;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: conic-gradient(var(--accent) 0deg var(--reveal-deg), rgba(245, 243, 237, 0.14) var(--reveal-deg) 360deg);
     }
-    .reveal-count.is-bumped { animation: countPop 620ms cubic-bezier(0.22, 1.35, 0.36, 1) both; }
+    .reveal-ring-inner {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      background: var(--night);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    #reveal-count { font-size: 26px; font-weight: 900; line-height: 1; color: var(--paper); display: inline-block; }
+    .reveal-ring-total { font-size: 11px; color: rgba(245, 243, 237, 0.7); }
     .reveal-actions { display: grid; gap: 8px; margin-top: 22px; }
     .reveal-actions .btn { width: 100%; justify-content: center; }
     .reveal-actions .btn-primary { background: var(--paper); color: var(--forest); }
@@ -1893,6 +1912,6 @@
       }
       .new-head-card { animation: none; }
       .is-newly-added { animation: none; }
-      .reveal-media, .reveal-count.is-bumped { animation: none; }
+      .reveal-media, #reveal-count.is-bumped { animation: none; }
     }
   
