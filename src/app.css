@@ -1766,13 +1766,13 @@
     }
     .reveal-number {
       margin: 10px 0 0;
-      font-size: 54px;
-      font-weight: 900;
-      letter-spacing: -0.04em;
-      line-height: 1;
-      color: var(--accent);
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      line-height: 1.2;
+      color: var(--muted);
     }
-    .reveal-title { margin: 8px 0 0; font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+    .reveal-title { margin: 12px 0 0; font-size: 38px; font-weight: 900; letter-spacing: -0.04em; line-height: 1.05; }
     .reveal-media { margin: 22px auto 0; width: 100%; max-width: 280px; }
     .reveal-photo { display: block; width: 100%; border-radius: 16px; }
     .reveal-meta {

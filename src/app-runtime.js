@@ -206,6 +206,7 @@
         shareDownload: 'Last ned',
         sharePhoto: 'Bruk eget bilde',
         shareLead: 'Jeg fant {number}',
+  shareSecondary: '{number} · {zone}',
         shareTitle: 'Jeg fant {number} · {name}',
         shareCanvasAlt: 'Delbart kort fra Jernhoder',
         shareCaption: 'Jeg fant {number} · {name} i Flekkefjord. #finnhodet',
@@ -2107,8 +2108,8 @@
       overlay.innerHTML = `<div class="reveal-card" role="dialog" aria-modal="true" aria-labelledby="reveal-title" aria-describedby="reveal-number" tabindex="-1" data-head-id="${escapeHtml(head.id)}">
         <button class="reveal-close" type="button" id="reveal-close" aria-label="${t('revealClose')}">×</button>
         <p class="reveal-kicker">${t('revealKicker')}</p>
-        <p class="reveal-number tabular" id="reveal-number">${number}</p>
         <h2 class="reveal-title" id="reveal-title">${escapeHtml(head.name)}</h2>
+        <p class="reveal-number tabular" id="reveal-number">${number}</p>
         <div class="reveal-media">${revealMediaHtml(head)}</div>
         <p class="reveal-meta"><span>${escapeHtml(head.zone)}</span><span class="tabular">${todayLabel()}</span></p>
         <p class="reveal-note tabular">${t('revealFoundNote')} · ${state.foundCount} / ${activeHeadsTotal()}</p>
@@ -2282,13 +2283,13 @@
       ctx.font = shareFont(700, 30);
       ctx.fillText(t('shareStamp').toUpperCase(), margin, 196);
 
-      // «Jeg fant #024» + nombre.
+      // El lugar es el protagonista de la postal; número y zona son dato secundario.
       ctx.fillStyle = SHARE_INK;
-      ctx.font = shareFont(900, 92);
-      ctx.fillText(t('shareLead', { number }), margin, 336);
+      ctx.font = shareFont(900, 96);
+      ctx.fillText(fitCanvasText(ctx, head.name, W - margin * 2, 96, 900), margin, 336);
       ctx.fillStyle = SHARE_ACCENT;
-      ctx.font = shareFont(800, 64);
-      ctx.fillText(fitCanvasText(ctx, head.name, W - margin * 2, 64, 800), margin, 424);
+      ctx.font = shareFont(700, 38);
+      ctx.fillText(fitCanvasText(ctx, t('shareSecondary', { number, zone: head.zone || '' }), W - margin * 2, 38, 700), margin, 400);
 
       // Imagen de la pieza: foto elegida > foto de la ficha > foto real del
       // catálogo. Mientras la imagen carga se pinta el panel de papel.
