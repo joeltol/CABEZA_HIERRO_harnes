@@ -8,11 +8,11 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
   <title>Jernhoder · Flekkefjord App</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <!-- v18: Leaflet e Inter vendorizados en local (sin unpkg ni Google Fonts en
+       runtime) para que la PWA funcione de verdad sin conexión. -->
+  <link rel="stylesheet" href="./vendor/inter.css">
+  <link rel="stylesheet" href="./vendor/leaflet.css">
+  <script defer src="./vendor/leaflet.js"></script>
   <link rel="stylesheet" href="./app.css">
 </head>
 <body>

@@ -2,7 +2,7 @@
 node_modules/
 .npm-cache/
 
-# Respaldos y contextos generados (no van al repo público)
+# Respaldos y contextos generados (no van al repo pÃºblico)
 _backups/
 public/
 project-context.json
@@ -21,7 +21,7 @@ Thumbs.db
 .harness-sync/runtime/
 .harness-sync/*.local.json
 
-# Versión antigua del cascarón de la app
+# VersiÃ³n antigua del cascarÃ³n de la app
 appold.html
 
 # Variables de entorno locales (claves)
@@ -31,3 +31,9 @@ appold.html
 # Claves y archivos locales sueltos
 opnerouter.env
 New Text Document.txt
+
+# F0 · backend local (binarios portables y configuración con secretos)
+config.local.php
+api/config.local.php
+/tools/
+

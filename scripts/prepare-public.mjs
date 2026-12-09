@@ -8,7 +8,7 @@ import path from 'path';
 const root = process.cwd();
 const out = path.join(root, 'public');
 
-// Configuración para hosting compartido tipo Apache (respeta .htaccess; otros hosts lo ignoran).
+// ConfiguraciÃ³n para hosting compartido tipo Apache (respeta .htaccess; otros hosts lo ignoran).
 const HTACCESS = `# Jernhoder - hosting compartido (Apache)
 AddDefaultCharset utf-8
 Options -Indexes
@@ -26,7 +26,7 @@ DirectoryIndex index.html
 
 <IfModule mod_expires.c>
   ExpiresActive On
-  # HTML y manifest siempre frescos; CSS/JS una hora; imágenes un mes.
+  # HTML y manifest siempre frescos; CSS/JS una hora; imÃ¡genes un mes.
   ExpiresByType text/html "access plus 0 seconds"
   ExpiresByType application/manifest+json "access plus 0 seconds"
   ExpiresByType text/css "access plus 1 hours"
@@ -44,23 +44,23 @@ DirectoryIndex index.html
 </IfModule>
 
 # El service worker debe revalidarse siempre: si el navegador se queda con una copia
-# de sw.js, la versión nueva nunca se instala y el móvil sigue con la app vieja.
+# de sw.js, la versiÃ³n nueva nunca se instala y el mÃ³vil sigue con la app vieja.
 <Files "sw.js">
   <IfModule mod_headers.c>
     Header set Cache-Control "no-cache, no-store, must-revalidate"
   </IfModule>
 </Files>
 
-# Todas las páginas HTML del sitio (index.html, landing.html, app.html, web.html) con
-# la misma política: cada visita revalida contra el servidor y una versión nueva se ve
-# sin que el usuario tenga que limpiar la caché del navegador.
+# Todas las pÃ¡ginas HTML del sitio (index.html, landing.html, app.html, web.html) con
+# la misma polÃ­tica: cada visita revalida contra el servidor y una versiÃ³n nueva se ve
+# sin que el usuario tenga que limpiar la cachÃ© del navegador.
 <FilesMatch "[.]html$">
   <IfModule mod_headers.c>
     Header set Cache-Control "no-cache, no-store, must-revalidate"
   </IfModule>
 </FilesMatch>
 
-# HTTPS: descomenta cuando el certificado del panel esté activo (lo exige la PWA).
+# HTTPS: descomenta cuando el certificado del panel estÃ© activo (lo exige la PWA).
 # <IfModule mod_rewrite.c>
 #   RewriteEngine On
 #   RewriteCond %{HTTPS} !=on
@@ -69,7 +69,8 @@ DirectoryIndex index.html
 `;
 
 const FILES = ['index.html', 'landing.html', 'app.html', 'app.css', 'app-runtime.js', 'app.js', 'web.html', 'base.css', 'style.css', 'manifest.webmanifest', 'sw.js'];
-const DIRS = ['assets', 'vendor', 'data'];
+// `api/` viaja al hosting: la API PHP (F0) se sirve junto al sitio estático.
+const DIRS = ['assets', 'vendor', 'data', 'api'];
 
 function copyDir(from, to) {
   fs.mkdirSync(to, { recursive: true });
@@ -114,7 +115,7 @@ fs.writeFileSync(
   'utf8'
 );
 
-// Apache shared hosting: MIME correcto, compresión, caché y revalidación del service worker.
+// Apache shared hosting: MIME correcto, compresiÃ³n, cachÃ© y revalidaciÃ³n del service worker.
 fs.writeFileSync(path.join(out, '.htaccess'), HTACCESS, 'utf8');
 
 const size = (dir) =>
@@ -123,4 +124,5 @@ const size = (dir) =>
     return acc + (entry.isDirectory() ? size(full) : fs.statSync(full).size);
   }, 0);
 
-console.log(`public/ ready — ${(size(out) / 1024 / 1024).toFixed(2)} MB`);
+console.log(`public/ ready â€” ${(size(out) / 1024 / 1024).toFixed(2)} MB`);
+

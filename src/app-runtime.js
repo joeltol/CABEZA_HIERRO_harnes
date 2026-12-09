@@ -5299,7 +5299,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v17';
+    const APP_VERSION_FALLBACK = 'jernhoder-v18';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {

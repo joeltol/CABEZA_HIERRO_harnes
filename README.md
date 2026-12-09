@@ -43,6 +43,24 @@ npm run test:app   # GPS, alertas, compartir, landing y persistencia (src/app.ht
 Necesita Chrome o Edge (o `CHROME_PATH`) y Node ≥ 20. Si el `node` del PATH es más antiguo,
 el runner se reejecuta solo con el Node que trae Harness.
 
+## Backend local y API (F0)
+
+Entorno portable PHP 8.4 + MariaDB 11.4 (se descarga solo la primera vez en `tools/`,
+ignorado por git). Node no se usa en runtime:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\local-env.ps1 all
+powershell -ExecutionPolicy Bypass -File .\scripts\local-env.ps1 stop   # parar
+```
+
+- App: <http://127.0.0.1:8081/app.html>
+- API real: <http://127.0.0.1:8081/api/health> (`/api/heads`, `/api/heads/{slug}`)
+- Verificación: `npm run test:api` (10 comprobaciones contra MySQL)
+
+Detalle de la estructura, migración y seed: [`docs/F0-local.md`](docs/F0-local.md).
+La app ya no depende de unpkg/Google Fonts: Leaflet e Inter se vendorizan en `vendor/`
+y entran en el `SHELL` del service worker (`jernhoder-v18`).
+
 ## Entrada por QR y PWA
 
 El QR de los carteles abre **[landing.html](landing.html)**, una página ligera que presenta el

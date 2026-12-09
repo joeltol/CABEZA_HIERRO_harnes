@@ -2,7 +2,7 @@
   "name": "jernhoder-flekkefjord",
   "version": "0.1.0",
   "private": true,
-  "description": "Jernhoder Flekkefjord — web + app nativa (Capacitor). Misma base HTML: app.html (móvil), web.html (planificador), admin.html (estudio).",
+  "description": "Jernhoder Flekkefjord â€” web + app nativa (Capacitor). Misma base HTML: app.html (mÃ³vil), web.html (planificador), admin.html (estudio).",
   "scripts": {
     "build:public": "node scripts/prepare-public.mjs",
     "context": "npm run context:app && npm run context:web && npm run context:admin",
@@ -17,6 +17,7 @@
     "cap:doctor": "cap doctor",
     "build:app": "node scripts/build-app.mjs",
     "test:app": "node scripts/tests/run-app-tests.mjs",
+    "test:api": "node scripts/verify-api.mjs",
     "llm": "node scripts/llm.mjs"
   },
   "dependencies": {
@@ -39,3 +40,4 @@
     "terser": "^5.51.4"
   }
 }
+
