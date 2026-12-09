@@ -19,6 +19,10 @@ const gylandCount = data.points.filter(point => point.zone === 'Gyland').length;
 const totalHeads = data.points.length;
 const previewData = JSON.parse(readFileSyncNode(join(repo, 'data', 'hidden-heads-preview.json'), 'utf8'));
 const previewCount = previewData.points.filter(point => point.collection === 'hidden_head').length;
+// v17b: la app pública vuelve a dibujar las 103 piezas publicadas + los 7
+// testpoints de Hidden heads (preview): 110 piezas visibles. Los testpoints no
+// cuentan en el progreso oficial (/103 público, /110 con ?field=1) y se apagan
+// con ?preview=0.
 const allHeads = totalHeads + previewCount;
 // Catálogo real de Utforsk: mismas piezas y misma búsqueda nombre+zona.
 const allPoints = data.points.concat(previewData.points.filter(point => point.collection === 'hidden_head'));
@@ -116,12 +120,6 @@ const hiddenWithin = (km, center) => previewData.points
   .filter(point => point.collection === 'hidden_head')
   .filter(point => haversine(center.lat, center.lng, Number(point.latitude), Number(point.longitude)) <= km * 1000)
   .length;
-// v16: la app pública dibuja sólo las 103 piezas publicadas. Los 7 testpoints
-// de Hidden heads son material de campo (?field=1) o revisión explícita
-// (?preview=1); el catálogo y los contadores no los cuentan.
-const publicWithin = (km, center) => (km == null
-  ? totalHeads
-  : data.points.filter(point => haversine(center.lat, center.lng, Number(point.latitude), Number(point.longitude)) <= km * 1000).length);
 // Área de búsqueda de una pieza: misma fórmula que headSearchCenter() en la app.
 const headSearchCenterOf = (head) => {
   const id = String(head.id);
@@ -474,11 +472,11 @@ try {
   expect(await patchLeaflet(), 'app should expose Leaflet before mounting the map');
   expect(await installHaptics(), 'test should be able to observe navigator.vibrate');
 
-  // 1. LOD lejano (zoom inicial < 15): 103 glifos publicados, ninguna mancha,
-  // leyenda sin testpoints y contador de Jernhoder intacto. v16: los 7 Hidden
-  // heads ya no viajan en la app pública (sólo ?field=1 / ?preview=1).
+  // 1. LOD lejano (zoom inicial < 15): 110 glifos visibles (103 Jernhoder + 7
+  // Hidden heads de preview), ninguna mancha, leyenda con testpoints y contador
+  // de Jernhoder intacto.
   expect(await openMapScreen(), 'app map screen should mount Leaflet');
-  const appReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 12000);
+  const appReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 12000);
   results.appMarkers = await countMarkers();
   results.appLabel = await countLabel();
   results.appBadge = await browser.evaluate(`document.getElementById('nav-badge')?.textContent || ''`);
@@ -505,16 +503,16 @@ try {
       size: { x: size.x, y: size.y }
     };
   })()`);
-  expect(appReady && results.initialGlyphs === totalHeads,
-    'default map should draw the ' + totalHeads + ' published pieces, got ' + results.initialGlyphs);
-  expect(results.initialHidden === 0,
-    'public map must not draw Hidden head test points, got ' + results.initialHidden);
+  expect(appReady && results.initialGlyphs === allHeads,
+    'default map should draw the ' + allHeads + ' visible pieces (103 + 7 preview), got ' + results.initialGlyphs);
+  expect(results.initialHidden === previewCount,
+    'public map should draw the ' + previewCount + ' Hidden head preview rings, got ' + results.initialHidden);
   // El contador del mapa es el de cabezas encontradas, igual que la insignia de Samling.
   expect(/^\d+\s*\/\s*107$/.test(results.appLabel.trim()), 'app map counter should read findCount / 107, got ' + results.appLabel);
   expect(results.appLabel.trim().startsWith(results.appBadge.trim()), 'app map counter should match the Samling badge (' + results.appBadge + '), got ' + results.appLabel);
   expect(/Funnet/.test(results.legend) && /Ikke funnet/.test(results.legend), 'map legend should name both states, got ' + results.legend);
-  expect(!/Hidden heads/.test(results.legend) && !/testpunkter/.test(results.legend),
-    'public legend must not mention Hidden heads test points, got ' + results.legend);
+  expect(/Hidden heads/.test(results.legend) && /testpunkter/.test(results.legend),
+    'public legend should name the Hidden heads test points, got ' + results.legend);
   expect(results.initialBlobs === 0, 'below the LOD cut only glyphs are drawn, got ' + results.initialBlobs + ' blobs');
   expect(results.initialFound === 0, 'nothing should be marked found before registering');
   // Glifo de 15-18 px CSS de diámetro (radio 7,5-9 px).
@@ -540,10 +538,10 @@ try {
   results.zoneFilter = await countGlyphs();
   expect(filtered && results.zoneFilter === gylandCount, 'Gyland filter should show ' + gylandCount + ' glyphs, got ' + results.zoneFilter);
   await browser.evaluate(`document.querySelector('[data-map-zone="Alle"]').click(), true`);
-  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 6000);
+  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 6000);
 
-  // 2b. Colección pública: sólo Jernhoder (103) y Alle. El chip Hidden heads no
-  // existe fuera de ?field=1 / ?preview=1, así que no hay testpoints que filtrar.
+  // 2b. Colección pública: los tres filtros vuelven con el preview. Jernhoder
+  // deja las 103 publicadas; Alle devuelve las 110 con sus 7 testpoints.
   await browser.evaluate(`document.querySelector('[data-map-collection="jernhode"]').click(), true`);
   const jernhodeFiltered = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 6000);
   results.collectionJernhode = { glyphs: await countGlyphs(), hidden: await countHiddenGlyphs() };
@@ -553,18 +551,18 @@ try {
   results.activeCollection = await browser.evaluate(`document.querySelector('[data-map-collection].active')?.dataset.mapCollection || ''`);
   expect(results.activeCollection === 'jernhode', 'active collection chip should be jernhode, got ' + results.activeCollection);
   results.collectionChips = await browser.evaluate(`Array.from(document.querySelectorAll('[data-map-collection]')).map(b => b.dataset.mapCollection)`);
-  expect(results.collectionChips.join(',') === 'Alle,jernhode',
-    'public map should offer only Alle + Jernhoder, got ' + results.collectionChips.join(','));
+  expect(results.collectionChips.join(',') === 'Alle,jernhode,hidden_head',
+    'public map should offer Alle + Jernhoder + Hidden heads, got ' + results.collectionChips.join(','));
 
   await browser.evaluate(`document.querySelector('[data-map-collection="Alle"]').click(), true`);
-  const allFiltered = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 6000);
+  const allFiltered = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 6000);
   results.collectionAlle = { glyphs: await countGlyphs(), hidden: await countHiddenGlyphs() };
-  expect(allFiltered && results.collectionAlle.glyphs === totalHeads && results.collectionAlle.hidden === 0,
-    'Alle should restore ' + totalHeads + ' glyphs without test points, got ' + JSON.stringify(results.collectionAlle));
+  expect(allFiltered && results.collectionAlle.glyphs === allHeads && results.collectionAlle.hidden === previewCount,
+    'Alle should restore ' + allHeads + ' glyphs with the ' + previewCount + ' test points, got ' + JSON.stringify(results.collectionAlle));
 
-  // 3. LOD cercano (zoom >= 15): 103 manchas orgánicas y 103 glifos encima.
+  // 3. LOD cercano (zoom >= 15): 110 manchas orgánicas y 110 glifos encima.
   expect(await setMapZoom(BLOB_MIN_ZOOM + 1), 'test should be able to set the map to zoom ' + (BLOB_MIN_ZOOM + 1));
-  const blobReady = await browser.waitFor(`document.querySelectorAll('.search-zone-blob').length === ${totalHeads}`, 8000);
+  const blobReady = await browser.waitFor(`document.querySelectorAll('.search-zone-blob').length === ${allHeads}`, 8000);
   results.zoomBlobs = await countBlobs();
   results.zoomGlyphs = await countGlyphs();
   results.zoomHiddenGlyphs = await countHiddenGlyphs();
@@ -576,16 +574,16 @@ try {
     if (!blob || !glyph) return false;
     return Boolean(blob.compareDocumentPosition(glyph) & Node.DOCUMENT_POSITION_FOLLOWING);
   })()`);
-  expect(blobReady && results.zoomBlobs === totalHeads,
-    'zoom >= 15 should draw ' + totalHeads + ' organic blobs, got ' + results.zoomBlobs);
-  expect(results.zoomGlyphs === totalHeads,
-    'zoom >= 15 should keep one glyph over each blob (' + totalHeads + '), got ' + results.zoomGlyphs);
-  expect(results.zoomHiddenGlyphs === 0,
-    'near LOD should draw no Hidden head rings, got ' + results.zoomHiddenGlyphs);
+  expect(blobReady && results.zoomBlobs === allHeads,
+    'zoom >= 15 should draw ' + allHeads + ' organic blobs, got ' + results.zoomBlobs);
+  expect(results.zoomGlyphs === allHeads,
+    'zoom >= 15 should keep one glyph over each blob (' + allHeads + '), got ' + results.zoomGlyphs);
+  expect(results.zoomHiddenGlyphs === previewCount,
+    'near LOD should keep the ' + previewCount + ' Hidden head rings, got ' + results.zoomHiddenGlyphs);
   expect(results.blobOrder, 'the glyph should be drawn after the blob (on top)');
   expect(results.blobStroke && results.blobStroke.interactive === false,
     'the organic blob should be non-interactive so only the glyph opens the popup');
-  expect(results.blobFill && results.blobFill.count === totalHeads && results.blobFill.min >= BLOB_FILL.min && results.blobFill.max <= BLOB_FILL.max,
+  expect(results.blobFill && results.blobFill.count === allHeads && results.blobFill.min >= BLOB_FILL.min && results.blobFill.max <= BLOB_FILL.max,
     'blobs should use fill-opacity ' + BLOB_FILL.min + '-' + BLOB_FILL.max + ', got ' + JSON.stringify(results.blobFill));
   expect(results.blobStroke && results.blobStroke.stroke === results.blobStroke.fill,
     'blob stroke should be the fill colour, got ' + JSON.stringify(results.blobStroke));
@@ -594,18 +592,60 @@ try {
 
   // Back to the far LOD: redraw is clean, no duplicated markers.
   expect(await setMapZoom(14), 'test should be able to set the map back to zoom 14');
-  const backReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 8000);
+  const backReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 8000);
   results.backGlyphs = await countGlyphs();
   results.backBlobs = await countBlobs();
-  expect(backReady && results.backGlyphs === totalHeads && results.backBlobs === 0,
-    'zooming out should redraw exactly ' + totalHeads + ' glyphs, got ' + results.backGlyphs + '/' + results.backBlobs);
+  expect(backReady && results.backGlyphs === allHeads && results.backBlobs === 0,
+    'zooming out should redraw exactly ' + allHeads + ' glyphs, got ' + results.backGlyphs + '/' + results.backBlobs);
 
-  // 4. The ficha (popup): name, coordinates, placeholder photo, radar action.
+  // 4. La ficha del mapa: al abrirla la hoja se pliega (nunca expandida), el
+  // pin queda en la mitad superior y la ficha no pasa del 45 % del viewport.
+  await installHaptics();
+  await browser.evaluate(`document.getElementById('sheet-toggle').click(), true`);
+  const sheetExpandedForFicha = await browser.waitFor(`document.getElementById('draggable-sheet')?.dataset.sheetMode === 'expanded'`, 4000);
+  await sleep(400);
+  results.fichaBefore = await browser.evaluate(`(() => ({
+    mode: document.getElementById('draggable-sheet')?.dataset.sheetMode || '',
+    sheetTop: Math.round(document.getElementById('draggable-sheet')?.getBoundingClientRect().top || 0)
+  }))()`);
+  expect(sheetExpandedForFicha && results.fichaBefore.mode === 'expanded',
+    'the test should expand the sheet before opening the ficha, got ' + JSON.stringify(results.fichaBefore));
   await browser.evaluate(`(() => {
-    const marker = document.querySelector('.leaflet-interactive.search-zone-glyph');
+    const marker = document.querySelector('.leaflet-interactive.search-zone-glyph:not(.is-hidden-head)');
+    window.__fichaMarker = marker;
     marker.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
   })()`);
   await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-hike-head]')`, 5000);
+  await sleep(500);
+  results.fichaGeometry = await browser.evaluate(`(() => {
+    const sheet = document.getElementById('draggable-sheet');
+    const popup = document.querySelector('.leaflet-popup.head-popup') || document.querySelector('.head-popup');
+    const marker = window.__fichaMarker;
+    const viewport = window.innerHeight;
+    const sheetRect = sheet ? sheet.getBoundingClientRect() : null;
+    const popupRect = popup ? popup.getBoundingClientRect() : null;
+    const markerRect = marker ? marker.getBoundingClientRect() : null;
+    return {
+      viewport,
+      mode: sheet?.dataset.sheetMode || '',
+      sheetTop: sheetRect ? Math.round(sheetRect.top) : -1,
+      popupHeight: popupRect ? Math.round(popupRect.height) : -1,
+      popupTop: popupRect ? Math.round(popupRect.top) : -1,
+      popupBottom: popupRect ? Math.round(popupRect.bottom) : -1,
+      markerY: markerRect ? Math.round(markerRect.top + markerRect.height / 2) : -1
+    };
+  })()`);
+  expect(results.fichaGeometry.mode === 'compact',
+    'opening a ficha must leave the sheet compact, got ' + JSON.stringify(results.fichaGeometry));
+  expect(results.fichaGeometry.popupHeight > 0 && results.fichaGeometry.popupHeight <= results.fichaGeometry.viewport * 0.45,
+    'the ficha should stay under 45 % of the viewport, got ' + JSON.stringify(results.fichaGeometry));
+  expect(results.fichaGeometry.markerY > 0 && results.fichaGeometry.markerY <= results.fichaGeometry.viewport * 0.55,
+    'the pin should land in the upper 55 % after opening the ficha, got ' + JSON.stringify(results.fichaGeometry));
+  expect(results.fichaGeometry.popupBottom <= results.fichaGeometry.markerY,
+    'the ficha must not cover its pin, got ' + JSON.stringify(results.fichaGeometry));
+  results.fichaHaptics = await browser.evaluate(`window.__haptics.slice()`);
+  expect(results.fichaHaptics.filter(pattern => pattern === 12).length === 1,
+    'expanding fired one pulse and the ficha auto-collapse none, got ' + JSON.stringify(results.fichaHaptics));
   await browser.waitFor(`(() => {
     const img = document.querySelector('.leaflet-popup-content .head-photo img');
     return Boolean(img && img.naturalWidth > 0);
@@ -737,17 +777,17 @@ try {
     'marking a head found should fire one 12 ms pulse, got ' + JSON.stringify(results.foundHaptics));
 
   await openMapScreen();
-  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 8000);
+  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 8000);
   results.afterGlyphs = await countGlyphs();
   results.afterFound = await countFoundGlyphs();
   expect(results.afterFound === 1, 'the registered head should turn moss in glyph mode, got ' + results.afterFound);
-  expect(results.afterGlyphs === totalHeads, 'all heads should stay drawn as glyphs, got ' + results.afterGlyphs);
+  expect(results.afterGlyphs === allHeads, 'all visible heads should stay drawn as glyphs, got ' + results.afterGlyphs);
   results.foundGlyphFill = await glyphFill('.search-zone-glyph.is-found');
   expect(results.foundGlyphFill === '#5c7a67', 'found glyph should use the calm moss colour, got ' + results.foundGlyphFill);
 
   // 5. Found state also holds in the near LOD (blob + glyph over it).
   expect(await setMapZoom(BLOB_MIN_ZOOM + 1), 'the second map should also reach zoom ' + (BLOB_MIN_ZOOM + 1));
-  await browser.waitFor(`document.querySelectorAll('.search-zone-blob').length === ${totalHeads}`, 8000);
+  await browser.waitFor(`document.querySelectorAll('.search-zone-blob').length === ${allHeads}`, 8000);
   results.foundBlobs = await countFoundBlobs();
   results.foundGlyphsNear = await countFoundGlyphs();
   results.blobFoundFill = await glyphFill('.search-zone-blob.is-found');
@@ -762,6 +802,68 @@ try {
   await browser.waitFor(`!!document.querySelector('.leaflet-popup-content')`, 5000);
   results.foundPopup = await browser.evaluate(`(document.querySelector('.leaflet-popup-content')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
   expect(/Funnet/.test(results.foundPopup), 'found glyph popup should say Funnet, got ' + results.foundPopup);
+
+  // 5b. v17b: la ficha de una pieza encontrada ofrece «Del postkort» y reutiliza
+  // la postal existente (canvas 1080×1920, foto oficial y «Bruk eget bilde»),
+  // con el mismo camino de compartir/descarga.
+  results.foundFichaShare = await browser.evaluate(`(() => {
+    const button = document.querySelector('.leaflet-popup-content [data-share-head]');
+    return { present: Boolean(button), text: (button?.textContent || '').trim() };
+  })()`);
+  expect(results.foundFichaShare.present && results.foundFichaShare.text === 'Del postkort',
+    'the found ficha should offer «Del postkort», got ' + JSON.stringify(results.foundFichaShare));
+  await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-share-head]').click(), true`);
+  const fichaShareReady = await browser.waitFor(`document.getElementById('share-card-canvas')?.dataset.photo === 'ready'`, 12000);
+  results.fichaShareCard = await browser.evaluate(`(() => {
+    const canvas = document.getElementById('share-card-canvas');
+    return {
+      open: !document.getElementById('share-card')?.hidden,
+      width: canvas?.width || 0,
+      height: canvas?.height || 0,
+      photo: canvas?.dataset.photo || '',
+      fileInput: Boolean(document.querySelector('#share-photo-input[type="file"][accept^="image/"][capture]')),
+      controls: Array.from(document.querySelectorAll('.share-controls button, .share-controls label')).map(n => (n.textContent || '').trim())
+    };
+  })()`);
+  expect(fichaShareReady && results.fichaShareCard.open,
+    '«Del postkort» should open the existing share sheet, got ' + JSON.stringify(results.fichaShareCard));
+  expect(results.fichaShareCard.width === 1080 && results.fichaShareCard.height === 1920,
+    'the ficha postcard should reuse the 1080×1920 canvas, got ' + JSON.stringify(results.fichaShareCard));
+  expect(results.fichaShareCard.fileInput && results.fichaShareCard.controls.indexOf('Bruk eget bilde') !== -1,
+    'the ficha postcard should offer «Bruk eget bilde», got ' + JSON.stringify(results.fichaShareCard));
+
+  await browser.evaluate(`(() => {
+    window.__fichaShareCalls = 0;
+    window.__fichaDownloads = 0;
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: function () { return false; } });
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: function () { window.__fichaShareCalls += 1; return Promise.resolve(); }
+    });
+    window.__fichaRealAnchorClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { window.__fichaDownloads += 1; };
+    return true;
+  })()`);
+  await browser.evaluate(`document.getElementById('share-card-send').click(), true`);
+  const fichaFallback = await browser.waitFor(`window.__fichaDownloads > 0`, 10000);
+  results.fichaShareFallback = await browser.evaluate(`({ downloads: window.__fichaDownloads, calls: window.__fichaShareCalls })`);
+  expect(fichaFallback && results.fichaShareFallback.calls === 0 && results.fichaShareFallback.downloads > 0,
+    'without file support the ficha postcard must fall back to a download, got ' + JSON.stringify(results.fichaShareFallback));
+  // Se restauran los stubs para el resto de la suite (16b los redefine).
+  await browser.evaluate(`(() => {
+    if (window.__fichaRealAnchorClick) HTMLAnchorElement.prototype.click = window.__fichaRealAnchorClick;
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    return true;
+  })()`);
+  await browser.evaluate(`document.getElementById('share-card-close').click(), true`);
+  await browser.waitFor(`document.getElementById('share-card')?.hidden === true`, 4000);
+  results.fichaAfterShare = await browser.evaluate(`(() => ({
+    popupOpen: Boolean(document.querySelector('.leaflet-popup-content')),
+    shareHidden: document.getElementById('share-card')?.hidden
+  }))()`);
+  expect(results.fichaAfterShare.shareHidden && results.fichaAfterShare.popupOpen,
+    'closing the ficha postcard should return to the open map ficha, got ' + JSON.stringify(results.fichaAfterShare));
 
   // 6. Collection list: found head with check + placeholder image, no seal.
   await browser.evaluate(`document.querySelector('[data-jump="samling"]').click(), true`);
@@ -900,9 +1002,9 @@ try {
     '?field=1 should bring the «Mangler foto» seal back to the list, got ' + JSON.stringify(results.fieldList));
   expect(results.fieldList.placeholder, '?field=1 should keep the placeholder image under the seal');
   expect(await openMapScreen(), '?field=1 map screen should mount Leaflet');
-  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length >= ${totalHeads}`, 12000);
+  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 12000);
   await browser.evaluate(`(() => {
-    const marker = document.querySelector('.leaflet-interactive.search-zone-glyph');
+    const marker = document.querySelector('.leaflet-interactive.search-zone-glyph:not(.is-hidden-head)');
     marker.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
   })()`);
   const fieldPopupReady = await browser.waitFor(`!!document.querySelector('.leaflet-popup-content .photo-missing')`, 5000);
@@ -1269,12 +1371,13 @@ try {
     return true;
   })()`);
   const expectedLabels = DISTANCE_STEPS.map(distanceLabel);
-  const oneKmHeads = publicWithin(1, FALLBACK_CENTER);
-  const twoKmHeads = publicWithin(2, FALLBACK_CENTER);
-  const fiveKmHeads = publicWithin(5, FALLBACK_CENTER);
+  const oneKmHeads = headsWithin(1, FALLBACK_CENTER);
+  const twoKmHeads = headsWithin(2, FALLBACK_CENTER);
+  const fiveKmHeads = headsWithin(5, FALLBACK_CENTER);
 
-  // 12. Utforsk: catálogo real de piezas (103 publicadas) con foto/placeholder,
-  // estado, distancia y filtros conectados (buscador, colección y km).
+  // 12. Utforsk: catálogo visible de 110 piezas (103 publicadas + 7 preview) con
+  // foto/placeholder, estado, distancia y filtros conectados (buscador,
+  // colección y km). El progreso oficial sigue en /103.
   const waitHeadCount = n => browser.waitFor(`(() => {
     const count = document.getElementById('head-count')?.textContent || '';
     return count === 'Hidden Heads som passer (' + ${n} + ')'
@@ -1310,13 +1413,13 @@ try {
       naturalWidth: img?.naturalWidth || 0
     };
   })()`);
-  expect(results.utforskCatalog.count === 'Hidden Heads som passer (' + totalHeads + ')',
-    'Utforsk should count the ' + totalHeads + ' published pieces, got "' + results.utforskCatalog.count + '"');
-  expect(results.utforskCatalog.cards === totalHeads && results.utforskCatalog.visible === totalHeads,
-    'Utforsk should list every published piece, got ' + JSON.stringify(results.utforskCatalog));
-  expect(results.utforskCatalog.chips.join(',') === 'Alle,jernhode'
+  expect(results.utforskCatalog.count === 'Hidden Heads som passer (' + allHeads + ')',
+    'Utforsk should count the ' + allHeads + ' visible pieces (103 + 7 preview), got "' + results.utforskCatalog.count + '"');
+  expect(results.utforskCatalog.cards === allHeads && results.utforskCatalog.visible === allHeads,
+    'Utforsk should list every visible piece, got ' + JSON.stringify(results.utforskCatalog));
+  expect(results.utforskCatalog.chips.join(',') === 'Alle,jernhode,hidden_head'
     && results.utforskCatalog.active === 'Alle',
-    'collection chips should be Alle/Jernhoder, got ' + results.utforskCatalog.chips.join(','));
+    'collection chips should be Alle/Jernhoder/Hidden heads, got ' + results.utforskCatalog.chips.join(','));
   expect(results.utforskCatalog.role === 'button' && results.utforskCatalog.tabindex === '0',
     'head cards should be real buttons, got ' + JSON.stringify({ role: results.utforskCatalog.role, tabindex: results.utforskCatalog.tabindex }));
   expect(results.utforskCatalog.label.includes(results.utforskCatalog.name)
@@ -1330,15 +1433,17 @@ try {
     && results.utforskCatalog.lazy === 'lazy' && results.utforskCatalog.naturalWidth > 0,
     'a piece without photo should show the lazy placeholder, got ' + JSON.stringify(results.utforskCatalog));
 
-  // v16: el público no ofrece chip Hidden heads ni piezas de prueba en el catálogo.
+  // v17b: el público vuelve a ofrecer el chip Hidden heads y las 7 piezas de
+  // prueba en el catálogo, junto a las 103 publicadas.
   results.utforskHidden = await browser.evaluate(`(() => ({
     chip: Boolean(document.querySelector('[data-map-collection="hidden_head"]')),
-    cards: document.querySelectorAll('#head-grid [data-head]').length
+    cards: document.querySelectorAll('#head-grid [data-head]').length,
+    hiddenCards: document.querySelectorAll('#head-grid [data-head]').length - ${totalHeads}
   }))()`);
-  expect(!results.utforskHidden.chip,
-    'public Utforsk must not offer the Hidden heads chip');
-  expect(results.utforskHidden.cards === totalHeads,
-    'public Utforsk catalog should hold exactly the ' + totalHeads + ' published pieces, got ' + results.utforskHidden.cards);
+  expect(results.utforskHidden.chip,
+    'public Utforsk should offer the Hidden heads chip again');
+  expect(results.utforskHidden.cards === allHeads,
+    'public Utforsk catalog should hold the ' + allHeads + ' visible pieces, got ' + results.utforskHidden.cards);
 
   await browser.evaluate(`document.querySelector('[data-map-collection="jernhode"]').click(), true`);
   const jernhodeChipReady = await waitHeadCount(totalHeads);
@@ -1347,7 +1452,7 @@ try {
     'Jernhoder chip should leave the ' + totalHeads + ' published pieces, got ' + results.utforskJernhode);
 
   await browser.evaluate(`document.querySelector('[data-map-collection="Alle"]').click(), true`);
-  expect(await waitHeadCount(totalHeads), 'Alle should restore the ' + totalHeads + ' pieces');
+  expect(await waitHeadCount(allHeads), 'Alle should restore the ' + allHeads + ' visible pieces');
 
   // Buscador por nombre y zona: «Gyland» reduce y el resto queda oculto.
   await browser.evaluate(`(() => {
@@ -1364,12 +1469,12 @@ try {
     clear: !document.getElementById('clear-search')?.hidden
   }))()`);
   expect(searchReady && results.utforskSearch.visible === SEARCH_COUNT
-    && results.utforskSearch.hidden === totalHeads - SEARCH_COUNT,
+    && results.utforskSearch.hidden === allHeads - SEARCH_COUNT,
     'searching «' + SEARCH_TERM + '» should leave ' + SEARCH_COUNT + ' pieces, got ' + JSON.stringify(results.utforskSearch));
   expect(results.utforskSearch.clear, 'searching should offer the clear control');
 
   await browser.evaluate(`document.getElementById('clear-search').click(), true`);
-  expect(await waitHeadCount(totalHeads), 'clearing the search should restore the ' + totalHeads + ' pieces');
+  expect(await waitHeadCount(allHeads), 'clearing the search should restore the ' + allHeads + ' pieces');
 
   // Estado vacío: mensaje real y botón que devuelve buscador, colección y km.
   await browser.evaluate(`(() => {
@@ -1391,7 +1496,7 @@ try {
   expect(emptyCatalogReady && /Ingen Hidden Heads matcher valget akkurat nå\./.test(results.utforskEmpty.text),
     'an empty filter should show the Hidden Heads empty state, got ' + JSON.stringify(results.utforskEmpty));
   await browser.evaluate(`document.getElementById('reset-head-filters').click(), true`);
-  const resetCatalogReady = await waitHeadCount(totalHeads);
+  const resetCatalogReady = await waitHeadCount(allHeads);
   results.utforskReset = await browser.evaluate(`(() => ({
     input: document.getElementById('search-input')?.value || '',
     active: document.querySelector('[data-map-collection].active')?.dataset.mapCollection || '',
@@ -1490,7 +1595,7 @@ try {
     const count = document.getElementById('head-count')?.textContent || '';
     const n = Number((count.match(/\\((\\d+)\\)$/) || [])[1]);
     const cards = document.querySelectorAll('#head-grid [data-head]:not([hidden])').length;
-    return n < ${totalHeads} && cards === n;
+    return n < ${allHeads} && cards === n;
   })()`, 6000);
   results.kmOneList = await browser.evaluate(`(() => {
     const count = (document.getElementById('head-count')?.textContent || '').trim();
@@ -1500,7 +1605,7 @@ try {
       empty: !document.getElementById('head-empty')?.hidden
     };
   })()`);
-  expect(reducedCatalog && results.kmOneList.cards < totalHeads,
+  expect(reducedCatalog && results.kmOneList.cards < allHeads,
     '1 km should reduce the Utforsk catalog, got ' + JSON.stringify(results.kmOneList));
   expect(results.kmOneList.empty === (results.kmOneList.cards === 0),
     'the empty state should match an empty 1 km catalog, got ' + JSON.stringify(results.kmOneList));
@@ -1513,8 +1618,8 @@ try {
   }))()`);
   expect(oneKmDrawn && results.kmOneMap.glyphs === oneKmHeads,
     '1 km should draw the ' + oneKmHeads + ' heads around Flekkefjord, got ' + results.kmOneMap.glyphs);
-  expect(results.kmOneMap.hidden === 0,
-    'the public map must not draw Hidden heads at any distance step, got ' + results.kmOneMap.hidden);
+  expect(results.kmOneMap.hidden === hiddenWithin(1, FALLBACK_CENTER),
+    '1 km should keep the test points inside the radius (' + hiddenWithin(1, FALLBACK_CENTER) + '), got ' + results.kmOneMap.hidden);
 
   // 2 km: vuelven tres turer y más piezas.
   await browser.evaluate(`document.querySelector('[data-jump="filtre"]').click(), true`);
@@ -1543,12 +1648,12 @@ try {
   expect(results.kmAll.label === 'Alle avstander' && /^Vis 4 turer/.test(results.kmAll.button),
     '«Alle» should restore the 4 trails, got ' + JSON.stringify(results.kmAll));
   await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
-  expect(await waitHeadCount(totalHeads), '«Alle» should restore the ' + totalHeads + ' pieces in Utforsk');
+  expect(await waitHeadCount(allHeads), '«Alle» should restore the ' + allHeads + ' pieces in Utforsk');
   expect(await openMapScreen(), 'the map should mount with «Alle»');
-  const allDrawn = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 12000);
+  const allDrawn = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 12000);
   results.kmAllMap = await browser.evaluate(`document.querySelectorAll('.search-zone-glyph').length`);
-  expect(allDrawn && results.kmAllMap === totalHeads,
-    '«Alle» should restore the ' + totalHeads + ' heads, got ' + results.kmAllMap);
+  expect(allDrawn && results.kmAllMap === allHeads,
+    '«Alle» should restore the ' + allHeads + ' heads, got ' + results.kmAllMap);
 
   // 12b. Compatibilidad: un guardado de v13 con maxKm 5 se sigue leyendo y cae
   // en el paso «Inntil 5 km» (índice 2 del control).
@@ -2025,6 +2130,42 @@ try {
   await browser.waitFor(`document.getElementById('share-card')?.hidden === true`, 4000);
   await browser.evaluate(`document.getElementById('reveal-save').click(), true`);
   await browser.waitFor(`document.getElementById('head-reveal')?.hidden === true`, 4000);
+
+  // 16f. v17b: con ?field=1 la ficha de la pieza encontrada también comparte su
+  // postal reutilizando el canvas 1080×1920, con su foto oficial y el /110.
+  await browser.waitFor(`!!document.querySelector('.search-zone-glyph.is-found')`, 6000);
+  await browser.evaluate(`(() => {
+    const found = document.querySelector('.search-zone-glyph.is-found');
+    found.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
+  })()`);
+  await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-share-head]')`, 5000);
+  results.fieldFichaShareBtn = await browser.evaluate(`(document.querySelector('.leaflet-popup-content [data-share-head]')?.textContent || '').trim()`);
+  expect(results.fieldFichaShareBtn === 'Del postkort',
+    '?field=1 found ficha should offer «Del postkort», got "' + results.fieldFichaShareBtn + '"');
+  await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-share-head]').click(), true`);
+  const fieldFichaReady = await browser.waitFor(`document.getElementById('share-card-canvas')?.dataset.photo === 'ready'`, 12000);
+  results.fieldFichaCard = await browser.evaluate(`(() => {
+    const canvas = document.getElementById('share-card-canvas');
+    return {
+      open: !document.getElementById('share-card')?.hidden,
+      width: canvas?.width || 0,
+      height: canvas?.height || 0,
+      photoSrc: canvas?.dataset.photoSrc || '',
+      fileInput: Boolean(document.querySelector('#share-photo-input[type="file"][accept^="image/"][capture]')),
+      progress: (window.__canvasText || []).filter(text => /^\\d+\\s*\\/\\s*\\d+$/.test(text)).pop() || ''
+    };
+  })()`);
+  expect(fieldFichaReady && results.fieldFichaCard.open
+    && results.fieldFichaCard.width === 1080 && results.fieldFichaCard.height === 1920,
+    '?field=1 ficha postcard should reuse the 1080×1920 canvas, got ' + JSON.stringify(results.fieldFichaCard));
+  expect(/assets\/21\.webp$/.test(results.fieldFichaCard.photoSrc),
+    '?field=1 ficha postcard should keep the piece own photo, got "' + results.fieldFichaCard.photoSrc + '"');
+  expect(/\/\s*110$/.test(results.fieldFichaCard.progress),
+    '?field=1 ficha postcard should print 110 heads, got "' + results.fieldFichaCard.progress + '"');
+  expect(results.fieldFichaCard.fileInput, '?field=1 ficha postcard should offer «Bruk eget bilde»');
+  await browser.evaluate(`document.getElementById('share-card-close').click(), true`);
+  await browser.waitFor(`document.getElementById('share-card')?.hidden === true`, 4000);
+
   photoVariantHeadId = null;
   await browser.send('Browser.resetPermissions');
   await browser.send('Emulation.clearGeolocationOverride');

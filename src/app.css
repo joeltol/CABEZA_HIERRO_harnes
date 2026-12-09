@@ -1060,6 +1060,10 @@
       max-height: 0;
       opacity: 0;
     }
+    /* v17b: abrir una ficha pliega la hoja de golpe, sin transición, para que
+       el autoPan de Leaflet mida la altura final del mapa. */
+    .bottom-sheet.is-snap-instant,
+    .bottom-sheet.is-snap-instant .sheet-body { transition: none; }
     /* Dos estados: plegada (selector + más cercana) y desplegada (zonas +
        descarga). El cuerpo sólo se ve desplegado; nada de párrafos técnicos. */
     .sheet-collections {
@@ -1718,6 +1722,17 @@
     /* La hoja de Leaflet pinta los enlaces en azul con `.leaflet-container a`
        (0,1,1): la ficha necesita más especificidad para usar la paleta. */
     .leaflet-popup-content .popup-link { color: var(--ink); }
+
+    /* v17b: la ficha del mapa ocupa como mucho ~42 % del viewport (38-45 %);
+       si el contenido no cabe, se desplaza dentro del popup. El autoPan y la
+       hoja compacta dejan el pin y el mapa libres en la mitad superior. */
+    .head-popup .leaflet-popup-content {
+      max-height: 42vh;
+      max-height: 42dvh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
 
     /* v17b: la revelación es el momento de celebración. Fondo oscuro cálido de la
        bienvenida (--night) con foto y rebote elástico; textos en papel. Contraste

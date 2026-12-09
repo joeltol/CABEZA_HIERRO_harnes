@@ -186,6 +186,7 @@
         locale: 'nb-NO',
         letHer: 'Let her',
         directions: 'Veibeskrivelse',
+        shareFromHead: 'Del postkort',
         nearBarTitle: 'Du er i nærheten. Se deg rundt i steinen.',
         nearBarFound: 'Du er ved et funnet jernhode ({name}) — allerede i samlingen din.',
         foundCta: 'Jeg fant hodet!',
@@ -2074,11 +2075,21 @@
       return `<img class="reveal-photo" src="${escapeHtml(source)}" alt="${escapeHtml(head.name)}" onerror="this.onerror=null;this.src='${escapeHtml(ASSET_BASE + SHARE_FALLBACK_PHOTO)}'">`;
     }
 
-    // Denominador del hallazgo: las piezas activas que la app está enseñando
-    // (103 en público; 110 con ?field=1, que añade los testpoints). El objetivo
-    // de la marca (x / 107) sigue intacto en los contadores globales.
+    // Denominador del hallazgo: el progreso oficial cuenta sólo las piezas
+    // publicadas de Jernhoder (103), aunque el catálogo visible sume los 7
+    // testpoints de Hidden heads. Con ?field=1 (trabajo de campo) el catálogo
+    // activo completo manda (110). El objetivo de marca (x / 107) sigue intacto
+    // en los contadores globales.
     function activeHeadsTotal() {
-      return Array.isArray(verifiedHeads) && verifiedHeads.length ? verifiedHeads.length : state.totalHeads;
+      if (fieldModeEnabled()) {
+        return Array.isArray(verifiedHeads) && verifiedHeads.length ? verifiedHeads.length : state.totalHeads;
+      }
+      const published = state.verifiedMeta && Number(state.verifiedMeta.published);
+      if (published > 0) return published;
+      if (Array.isArray(verifiedHeads) && verifiedHeads.length) {
+        return verifiedHeads.filter(head => headCollection(head) !== 'hidden_head').length;
+      }
+      return state.totalHeads;
     }
 
     function todayLabel() {
@@ -3394,12 +3405,12 @@
       return Array.isArray(state.foundHeadIds) && state.foundHeadIds.indexOf(head.id) !== -1;
     }
 
-    // ---------- Preview de Hidden heads (sólo campo / revisión) ----------
-    // v16: los 7 Hidden heads son material de campo, no parte de la app pública.
-    // Por defecto NO viajan: el mapa dibuja las 103 piezas publicadas y la
-    // leyenda no menciona testpoints. Se encienden con ?field=1 (trabajo de
-    // campo: preview + coordenadas + leyenda) y con ?preview=1 (revisión
-    // explícita); ?preview=0 los apaga aunque el modo campo esté activo.
+    // ---------- Preview de Hidden heads ----------
+    // v17b: los 7 Hidden heads vuelven a viajar en la app pública como preview
+    // (glifos de anillo, leyenda «testpunkter» y catálogo), sin contar en el
+    // progreso: son testpoints, no parte de la colección Jernhoder. Se apagan
+    // con ?preview=0 y siguen encendidos con ?field=1 (trabajo de campo, con
+    // coordenadas y validación directa).
     // PREVIEW_MODE = false los retira de una vez antes de entregar al cliente.
     const PREVIEW_MODE = true;
     const PREVIEW_QUERY = /[?&]preview=(0|1)(?:&|$)/;
@@ -3407,8 +3418,7 @@
     function previewModeEnabled() {
       const match = PREVIEW_QUERY.exec(window.location.search);
       if (match) return match[1] === '1';
-      if (fieldModeEnabled()) return true;
-      return PREVIEW_MODE === true && FIELD_MODE === true;
+      return PREVIEW_MODE === true;
     }
 
     // Sello «Mangler foto»: oculto por defecto. La app enseña el placeholder
@@ -3759,6 +3769,11 @@
       // búsqueda de ESTA pieza (zoom de detalle) y cierra la ficha. Google Maps
       // queda como salida secundaria y explícita, con color de la paleta.
       const directions = `<a class="popup-link" href="${directionsUrl(head.latitude, head.longitude)}" target="_blank" rel="noopener noreferrer">${t('directions')}</a>`;
+      // v17b: una pieza ya encontrada comparte su postal desde la propia ficha,
+      // reutilizando el canvas 1080×1920 de la revelación (nunca se duplica).
+      const shareAction = isHeadFound(head)
+        ? `<span class="popup-sep" aria-hidden="true">·</span><button class="popup-link popup-share" type="button" data-share-head="${escapeHtml(head.id)}">${t('shareFromHead')}</button>`
+        : '';
       const primary = hidden
         ? ''
         : `<button class="btn btn-primary popup-primary" type="button" data-hike-head="${escapeHtml(head.id)}">${t('letHer')}</button>`;
@@ -3774,7 +3789,7 @@
             ? '<p class="xs muted" style="margin:8px 0 0;font-weight:600">Testpunkt · ikke en del av Jernhoder-samlingen</p>'
             : `<div class="popup-primary-row">${primary}</div>`}
           ${nearLine}
-          <div class="popup-actions">${directions}</div>
+          <div class="popup-actions">${directions}${shareAction}</div>
         </div>
       </div>`;
     }
@@ -3973,13 +3988,14 @@
         if (newlyAddedHeadIds.has(id)) {
           marker.options.className = `${marker.options.className || ''} is-newly-added`.trim();
         }
-        // v16: la ficha se abre con margen real para que ni las píldoras de
-        // arriba (contador, clima, capa y leyenda) ni la hoja/el botón de
-        // posición tapen el contenido o la «×».
+        // v17b: la ficha nunca tapa el pin. El popup se limita a ~42 % del
+        // viewport con scroll interno y el autoPan deja el marcador en la mitad
+        // superior, por encima de la hoja compacta.
         marker.bindPopup(headPopupHtml(head), {
-          autoPanPaddingTopLeft: [16, 140],
-          autoPanPaddingBottomRight: [16, 280],
-          maxWidth: 280
+          autoPanPaddingTopLeft: [16, 84],
+          autoPanPaddingBottomRight: [16, 240],
+          maxWidth: 280,
+          className: 'head-popup'
         }).addTo(headLayer);
         bindHeadAccessibility(marker, head);
         headMarkers.set(id, marker);
@@ -4376,6 +4392,13 @@
     // «Vis på kartet»: vuelo suave (~1 s), ficha abierta y pulso en el marcador.
     function focusHeadOnMap(head) {
       if (!leafletMap || !head) return;
+      // v17b: la ficha manda, pero el mapa sigue siendo protagonista. La hoja
+      // se pliega (nunca expandida) antes de volar, para que el autoPan mida la
+      // altura final y el pin aterrice en la mitad superior.
+      if (state.sheetMode !== 'compact') {
+        applySheetMode('compact', { immediate: true });
+        try { leafletMap.invalidateSize({ animate: false, pan: false }); } catch {}
+      }
       // El filtro por zona puede haber dejado el marcador fuera del mapa.
       if (state.mapZone && state.mapZone !== 'Alle' && head.zone !== state.mapZone) {
         state.mapZone = 'Alle';
@@ -4530,6 +4553,14 @@
       leafletMap.on('zoomend', () => {
         if (state.screen === 'kart') drawVerifiedHeads(false);
       });
+      // v17b: abrir cualquier ficha (también con un clic directo en el pin)
+      // pliega la hoja antes de que Leaflet ajuste el encuadre, y refresca el
+      // tamaño del mapa para que el autoPan use la altura real.
+      leafletMap.on('popupopen', () => {
+        if (state.sheetMode === 'compact') return;
+        applySheetMode('compact', { immediate: true });
+        try { leafletMap.invalidateSize({ animate: false, pan: false }); } catch {}
+      });
       drawVerifiedHeads(false);
       centerInitialMapView();
       // Sólo el movimiento del usuario cancela el re-centrado diferido; los
@@ -4621,6 +4652,9 @@
       state.sheetMode = mode;
       const sheet = document.getElementById('draggable-sheet');
       if (sheet) {
+        // v17b: al abrir una ficha la hoja se pliega sin animar; así el autoPan
+        // de Leaflet mide la geometría final y el pin no se desplaza después.
+        if (options.immediate && previous !== mode) sheet.classList.add('is-snap-instant');
         sheet.classList.toggle('collapsed', mode === 'compact');
         sheet.dataset.sheetMode = mode;
         const expanded = mode !== 'compact';
@@ -4632,6 +4666,12 @@
           control.setAttribute('aria-label', label);
           control.setAttribute('title', label);
         });
+        if (options.immediate) {
+          // Fuerza el reflujo con la transición apagada y la restaura en el
+          // siguiente frame: el estado final ya está asentado.
+          void sheet.offsetHeight;
+          requestAnimationFrame(() => sheet.classList.remove('is-snap-instant'));
+        }
       }
       resizeLeafletSoon();
       if (options.haptic && previous !== mode) triggerHaptic(12);
@@ -5123,6 +5163,16 @@
       if (openHeadButton) {
         const head = verifiedHeads.find(item => item.id === openHeadButton.dataset.openHead);
         if (head) openHeadOnMap(head);
+        return;
+      }
+
+      // v17b: «Del postkort» desde la ficha de una pieza ya encontrada. Reutiliza
+      // la hoja de postal existente (canvas 1080×1920 + foto propia), sin
+      // duplicar el generador. También vale con ?field=1.
+      const shareHeadButton = e.target.closest('[data-share-head]');
+      if (shareHeadButton) {
+        const head = verifiedHeads.find(item => item.id === shareHeadButton.dataset.shareHead);
+        if (head) openShareCard(head);
         return;
       }
 
