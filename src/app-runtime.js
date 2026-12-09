@@ -5,6 +5,7 @@
       sliders: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
       back: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>',
       right: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>',
+      info: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.8" r="1" fill="currentColor" stroke="none"/></svg>',
       pin: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>',
       layers: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
       share: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>',
@@ -187,6 +188,10 @@
         letHer: 'Let her',
         directions: 'Veibeskrivelse',
         shareFromHead: 'Del oppdagelsen',
+  infoTitle: 'Mer info',
+  infoWeather: 'Vær her',
+  infoWeatherOff: 'Vær ikke tilgjengelig uten nett',
+  infoClose: 'Lukk',
         nearBarTitle: 'Du er i nærheten. Se deg rundt i steinen.',
         nearBarFound: 'Du er ved et funnet jernhode ({name}) — allerede i samlingen din.',
         foundCta: 'Jeg fant hodet!',
@@ -697,8 +702,35 @@
     // ---------- Vær (MET/Yr), enkel og cachet ----------
     const WEATHER_CACHE_KEY = 'jernhoder_weather_v1';
     const WEATHER_TTL = 30 * 60 * 1000;
-    const WEATHER_URL = 'https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=58.2975&lon=6.6625';
+    const WEATHER_URL_BASE = 'https://api.met.no/weatherapi/locationforecast/2.0/compact';
+    // La píldora superior muestra el tiempo de la ubicación actual (o del centro
+    // de Flekkefjord si aún no hay fix). La vista «Mer info» de una pieza pide el
+    // tiempo de SUS coordenadas; eso vive en memoria durante la sesión.
+    function weatherUrl(lat, lng) {
+      return `${WEATHER_URL_BASE}?lat=${Number(lat).toFixed(4)}&lon=${Number(lng).toFixed(4)}`;
+    }
+    const WEATHER_CENTER = { lat: 58.2975, lng: 6.6625 };
+    const WEATHER_URL = weatherUrl(WEATHER_CENTER.lat, WEATHER_CENTER.lng);
+    const headWeatherPromises = new Map();
+    const headWeatherResults = new Map();
+    let weatherCoords = { ...WEATHER_CENTER };
+    let weatherRefreshTimer = null;
     let weatherCache = null;
+
+    function weatherPointFromJson(json) {
+      const timeseries = (json && json.properties && json.properties.timeseries) || [];
+      if (!timeseries.length) return null;
+      const entry = timeseries[0];
+      const details = (entry.data && entry.data.instant && entry.data.instant.details) || {};
+      const symbol = (entry.data && entry.data.next_1_hours && entry.data.next_1_hours.summary && entry.data.next_1_hours.summary.symbol_code)
+        || (entry.data && entry.data.next_6_hours && entry.data.next_6_hours.summary && entry.data.next_6_hours.summary.symbol_code)
+        || '';
+      return {
+        temp: Math.round(details.air_temperature ?? 0),
+        wind: Math.round((details.wind_speed ?? 0) * 10) / 10,
+        symbol
+      };
+    }
 
     function readWeatherCache() {
       try {
@@ -784,8 +816,13 @@
     }
 
     async function refreshWeather() {
+      const coords = mapGpsActive && mapGpsLastFix
+        ? { lat: mapGpsLastFix.lat, lng: mapGpsLastFix.lng }
+        : { ...WEATHER_CENTER };
+      weatherCoords = coords;
       const cached = readWeatherCache();
-      if (cached && Date.now() - cached.at < WEATHER_TTL) {
+      const samePlace = cached && Math.abs(cached.lat - coords.lat) < 0.001 && Math.abs(cached.lng - coords.lng) < 0.001;
+      if (cached && samePlace && Date.now() - cached.at < WEATHER_TTL) {
         weatherCache = cached;
         updateWeatherUI();
         return;
@@ -793,7 +830,7 @@
       try {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 6000);
-        const response = await fetch(WEATHER_URL, { signal: controller.signal });
+        const response = await fetch(weatherUrl(coords.lat, coords.lng), { signal: controller.signal });
         clearTimeout(timer);
         if (!response.ok) throw new Error('weather ' + response.status);
         const json = await response.json();
@@ -811,13 +848,51 @@
           };
         }).filter(point => point.time);
         if (!series.length) throw new Error('no weather');
-        weatherCache = { at: Date.now(), series };
+        weatherCache = { at: Date.now(), lat: coords.lat, lng: coords.lng, series };
         try { localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(weatherCache)); } catch {}
       } catch {
         // Fallback limpio: sin red se usa la caché anterior o no se muestra nada.
-        weatherCache = cached || null;
+        weatherCache = cached && samePlace ? cached : null;
       }
       updateWeatherUI();
+    }
+
+    // El primer fix GPS reubica la píldora del tiempo en la posición real; se
+    // agrupa con un pequeño debounce para no pedir la API en cada fix.
+    function refreshWeatherSoon() {
+      clearTimeout(weatherRefreshTimer);
+      weatherRefreshTimer = setTimeout(() => { refreshWeather(); }, 1500);
+    }
+
+    // Tiempo por coordenadas para la vista «Mer info»: una sola petición por
+    // pieza y sesión; si falla, se recuerda el fallo y la línea queda oculta.
+    function fetchHeadWeather(head) {
+      const key = String(head.id);
+      if (headWeatherResults.has(key)) return Promise.resolve(headWeatherResults.get(key));
+      if (headWeatherPromises.has(key)) return headWeatherPromises.get(key);
+      const promise = (async () => {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 6000);
+          const response = await fetch(weatherUrl(head.latitude, head.longitude), { signal: controller.signal });
+          clearTimeout(timer);
+          if (!response.ok) throw new Error('weather ' + response.status);
+          const json = await response.json();
+          const point = weatherPointFromJson(json);
+          if (!point) throw new Error('no weather');
+          const result = { ok: true, text: weatherText(point) };
+          headWeatherResults.set(key, result);
+          return result;
+        } catch {
+          const result = { ok: false };
+          headWeatherResults.set(key, result);
+          return result;
+        } finally {
+          headWeatherPromises.delete(key);
+        }
+      })();
+      headWeatherPromises.set(key, promise);
+      return promise;
     }
 
     // ---------- Nombres reales de los jernhoder ----------
@@ -1619,11 +1694,8 @@
 
     // Distancia de la píldora: metros redondeados en corto y kilómetros con coma
     // a partir de 1 km (la misma regla que la ficha y el catálogo).
-    function mapGpsNearestSuffix(meters) {
-      if (meters == null || !isFinite(meters)) return '';
-      if (Math.round(meters) < 1000) return ' · nærmeste ' + roundedMapDistance(meters) + ' m';
-      return ' · nærmeste ' + (meters / 1000).toFixed(1).replace('.', ',') + ' km';
-    }
+    // v17d: una sola fuente de verdad para la cabeza más cercana (mapGpsNearest y
+    // la línea «Nærmeste:» de la hoja). La píldora ya no repite distancias.
 
     function nearestVerifiedHead(lat, lng, list) {
       const pool = Array.isArray(list) ? list : verifiedHeads;
@@ -1856,9 +1928,9 @@
         target = near.found;
       }
       mapGpsNearest = target || nearestVerifiedHead(lat, lng);
-      const nearest = mapGpsNearest ? mapGpsNearestSuffix(mapGpsNearest.meters) : '';
-      setMapGpsStatus('GPS på' + nearest, 'active', 'Nøyaktighet ±' + accuracy + ' m');
+      setMapGpsStatus('GPS på', 'active', 'Nøyaktighet ±' + accuracy + ' m');
       onFirstSpotlightFix(hadFix);
+      refreshWeatherSoon();
       syncSheetNearest();
       if (target) {
         // Distancia suavizada y redondeada: la barra no parpadea en metros.
@@ -1983,13 +2055,13 @@
       } catch {}
     }
 
-    // Pille og nærmeste avstand fra siste kjente fiks, uten å vente på neste svar.
+    // Estado y distancia más cercana desde el último fix conocido, sin esperar
+    // al siguiente. La distancia sólo vive en la línea «Nærmeste:» de la hoja.
     function syncMapGpsFromLastFix() {
       if (!mapGpsActive || !mapGpsLastFix) return;
       const nearest = mapGpsNearest || nearestVerifiedHead(mapGpsLastFix.lat, mapGpsLastFix.lng);
       mapGpsNearest = nearest;
-      const suffix = nearest ? mapGpsNearestSuffix(nearest.meters) : '';
-      setMapGpsStatus('GPS på' + suffix, 'active', 'Nøyaktighet ±' + (mapGpsLastFix.accuracy || 0) + ' m');
+      setMapGpsStatus('GPS på', 'active', 'Nøyaktighet ±' + (mapGpsLastFix.accuracy || 0) + ' m');
     }
 
     // GPS er globalt: når fanen blir synlig igjen (eller appen får fokus etter å
@@ -2560,6 +2632,99 @@
       return 'jernhoder-' + headNumber(head) + '.png';
     }
 
+    // ---------- «Mer info»: detalle de una pieza sin perder el estado del mapa ----------
+    // Overlay de consulta (foto, zona, distancia real, coordenadas de campo y el
+    // tiempo de ESE punto). No navega: el zoom/centro del mapa quedan intactos.
+    let headInfoHead = null;
+    let headInfoPreviousFocus = null;
+
+    function headInfoOverlay() {
+      let overlay = document.getElementById('head-info');
+      if (overlay) return overlay;
+      overlay = document.createElement('div');
+      overlay.id = 'head-info';
+      overlay.className = 'head-info-overlay';
+      overlay.hidden = true;
+      overlay.innerHTML = `<div class="head-info-card" role="dialog" aria-modal="true" aria-labelledby="head-info-title" tabindex="-1">
+        <button class="head-info-close" type="button" id="head-info-close" aria-label="${t('infoClose')}">×</button>
+        <p class="head-info-kicker">${t('infoTitle')}</p>
+        <h2 class="head-info-title" id="head-info-title"></h2>
+        <p class="head-info-meta tabular" id="head-info-meta"></p>
+        <div class="head-info-photo" id="head-info-photo"></div>
+        <div class="head-info-weather" id="head-info-weather" hidden>
+          <span class="head-info-weather-label">${t('infoWeather')}</span>
+          <b class="tabular" id="head-info-weather-text"></b>
+        </div>
+        <div class="head-info-actions">
+          <button class="btn btn-secondary" type="button" id="head-info-close-btn">${t('infoClose')}</button>
+        </div>
+      </div>`;
+      document.body.appendChild(overlay);
+      overlay.addEventListener('click', e => { if (e.target === overlay) closeHeadInfo(); });
+      overlay.querySelector('#head-info-close').addEventListener('click', closeHeadInfo);
+      overlay.querySelector('#head-info-close-btn').addEventListener('click', closeHeadInfo);
+      return overlay;
+    }
+
+    function headInfoMeta(head) {
+      const last = mapGpsLastFix;
+      const meters = last && (mapGpsActive || state.gpsActive)
+        ? haversineMeters(last.lat, last.lng, head.latitude, head.longitude)
+        : null;
+      const parts = [head.zone, formatDistanceMeters(meters)].filter(Boolean);
+      const coords = headCoordinates(head);
+      if (coords) parts.push(coords);
+      return parts.join(' · ');
+    }
+
+    function openHeadInfo(head) {
+      if (!head) return false;
+      headInfoHead = head;
+      const overlay = headInfoOverlay();
+      headInfoPreviousFocus = document.activeElement;
+      overlay.querySelector('#head-info-title').textContent = head.name;
+      overlay.querySelector('#head-info-meta').textContent = headInfoMeta(head);
+      overlay.querySelector('#head-info-photo').innerHTML = headPhotoHtml(head, 168);
+      const weather = overlay.querySelector('#head-info-weather');
+      const weatherText = overlay.querySelector('#head-info-weather-text');
+      weather.hidden = true;
+      weatherText.textContent = '';
+      fetchHeadWeather(head).then(result => {
+        if (!headInfoHead || headInfoHead.id !== head.id) return;
+        if (result.ok) {
+          weatherText.textContent = result.text;
+          weather.hidden = false;
+        } else {
+          weather.hidden = true;
+        }
+      });
+      overlay.hidden = false;
+      document.body.classList.add('head-info-open');
+      document.addEventListener('keydown', onHeadInfoKeydown);
+      const dialog = overlay.querySelector('[role="dialog"]');
+      if (dialog) { try { dialog.focus({ preventScroll: true }); } catch {} }
+      return true;
+    }
+
+    function closeHeadInfo() {
+      const overlay = document.getElementById('head-info');
+      document.removeEventListener('keydown', onHeadInfoKeydown);
+      document.body.classList.remove('head-info-open');
+      if (overlay) overlay.hidden = true;
+      headInfoHead = null;
+      const previous = headInfoPreviousFocus;
+      headInfoPreviousFocus = null;
+      if (previous && typeof previous.focus === 'function' && document.contains(previous)) {
+        try { previous.focus({ preventScroll: true }); } catch {}
+      }
+    }
+
+    function onHeadInfoKeydown(event) {
+      if (event.key !== 'Escape' && event.key !== 'Esc') return;
+      event.preventDefault();
+      closeHeadInfo();
+    }
+
     function downloadShareCard(canvas, fileName, blob) {
       try {
         const link = document.createElement('a');
@@ -2774,12 +2939,12 @@
               </div>
               <div class="map-stage">
                 <div id="app-leaflet-map" class="map-canvas"></div>
-                <span class="map-pill map-gps-status" id="map-gps-status" role="status" aria-live="polite" data-state="off" title="GPS er slått av" aria-label="GPS av">GPS av</span>
                 <div class="map-near-banner" id="map-near-banner" role="status" aria-live="polite" hidden>
                   <p id="map-near-text">${t('nearBarTitle')}</p>
                   <button class="map-near-open" type="button" id="map-near-open">${t('foundCta')}</button>
                 </div>
                 <div class="map-gps-controls">
+                  <span class="map-gps-state" id="map-gps-status" role="status" aria-live="polite" data-state="off" title="GPS er slått av" aria-label="GPS av">GPS av</span>
                   <button class="map-pill map-gps-btn" type="button" id="map-gps-btn" aria-pressed="false">${icons.pin} Min posisjon</button>
                   <button class="map-pill map-gps-off" type="button" id="map-gps-off" hidden>Slå av</button>
                 </div>
@@ -3841,26 +4006,27 @@
       const hidden = headCollection(head) === 'hidden_head';
       const found = isHeadFound(head);
       const coords = headCoordinates(head);
-      // v17c: tarjeta compacta anclada al pin. Miniatura ~1/4 a la izquierda,
-      // nombre como título, zona + distancia como dato subordinado y una sola
-      // salida secundaria. El botón principal ocupa media fila: «Let her» lleva
-      // a la búsqueda; «Del oppdagelsen» abre la postal de la pieza encontrada.
+      // v17d: tarjeta anclada al pin, compacta y sin huecos. Cabecera en dos
+      // columnas (miniatura 52 px + título/meta), control «Mer info» arriba a la
+      // derecha y una fila de dos acciones iguales al pie.
       const distance = formatDistanceMeters(meters);
       const meta = [escapeHtml(head.zone), distance].filter(Boolean).join(' · ');
-      const directions = `<a class="popup-link popup-directions" href="${directionsUrl(head.latitude, head.longitude)}" target="_blank" rel="noopener noreferrer">${t('directions')}</a>`;
+      const directions = `<a class="btn btn-secondary popup-directions" href="${directionsUrl(head.latitude, head.longitude)}" target="_blank" rel="noopener noreferrer">${t('directions')}</a>`;
       const primary = hidden
         ? ''
         : found
           ? `<button class="btn btn-primary popup-primary" type="button" data-share-head="${escapeHtml(head.id)}">${t('shareFromHead')}</button>`
           : `<button class="btn btn-primary popup-primary" type="button" data-hike-head="${escapeHtml(head.id)}">${t('letHer')}</button>`;
       return `<div class="head-popup-card" data-head-id="${escapeHtml(head.id)}" data-collection="${hidden ? 'hidden_head' : 'jernhode'}">
-        <div class="head-popup-thumb">${headPhotoHtml(head, 68)}</div>
-        <div class="head-popup-body">
-          ${hidden ? '<span class="head-popup-kicker">Hidden head</span>' : ''}
-          <b class="head-popup-name">${escapeHtml(head.name)}</b>
-          <p class="head-popup-meta tabular">${meta}</p>
-          ${coords ? `<p class="head-popup-coords xs muted tabular">${coords}</p>` : ''}
-          ${hidden ? '<p class="head-popup-note xs muted">Ikke en del av Jernhoder-samlingen</p>' : ''}
+        <div class="head-popup-head">
+          <div class="head-popup-thumb">${headPhotoHtml(head, 52)}</div>
+          <div class="head-popup-body">
+            ${hidden ? '<span class="head-popup-kicker">Hidden head</span>' : ''}
+            <b class="head-popup-name">${escapeHtml(head.name)}</b>
+            <p class="head-popup-meta tabular">${meta}</p>
+            ${coords ? `<p class="head-popup-coords tabular">${coords}</p>` : ''}
+          </div>
+          <button class="head-popup-info" type="button" data-head-info="${escapeHtml(head.id)}" aria-label="${t('infoTitle')}" title="${t('infoTitle')}">${icons.info}</button>
         </div>
         <div class="head-popup-actions">
           ${primary}
@@ -4642,7 +4808,6 @@
       leafletMap.on('popupopen', () => {
         setFichaChrome(true);
         hideMapNearBanner();
-        if (state.sheetMode !== 'compact') applySheetMode('compact', { immediate: true });
         requestAnimationFrame(() => requestAnimationFrame(() => {
           if (!leafletMap) return;
           fitFichaViewport();
@@ -4684,9 +4849,12 @@
     // Dos estados de la hoja: plegada (fila 1 selector + fila 2 más cercana) y
     // desplegada (zonas + descarga). La hoja vive en el flujo, así que al
     // plegarse el mapa gana altura real; el canvas se re-mide al terminar el snap.
-    const SHEET_MODES = ['compact', 'expanded'];
+    // v17d: tres estados. «peek» es la tira mínima que queda pegada a la barra de
+    // pestañas mientras una ficha está abierta (mantiene el acceso a la hoja).
+    const SHEET_MODES = ['peek', 'compact', 'expanded'];
 
     function sheetModeClass(mode) {
+      if (mode === 'peek') return 'peek';
       return mode === 'compact' ? 'collapsed' : '';
     }
 
@@ -4742,13 +4910,19 @@
       </p>`;
     }
 
-    // v17c: con una ficha abierta, la tarjeta manda y el resto del chrome se
-    // retira (hoja, banner de proximidad, píldora y controles de posición). Así
-    // no se apila una superficie clara sobre otra y el pin respira.
+    // v17d: con una ficha abierta la hoja se colapsa a «peek» (tira mínima con
+    // tirador, pegada a la barra de pestañas): no se pierde el acceso al mapa
+    // offline ni a las utilidades de campo, pero el mapa respira. Al cerrar la
+    // ficha vuelve a su estado compacto.
     function setFichaChrome(open) {
       const screen = document.querySelector('.map-screen');
       if (screen) screen.classList.toggle('is-ficha-open', open);
-      if (open) hideMapNearBanner();
+      if (open) {
+        hideMapNearBanner();
+        if (state.sheetMode !== 'peek') applySheetMode('peek', { immediate: true });
+      } else if (state.sheetMode === 'peek') {
+        applySheetMode('compact', { immediate: true });
+      }
     }
 
     // En modo búsqueda la hoja (y con ella su leyenda y sus chips) también se
@@ -4816,8 +4990,9 @@
         // de Leaflet mide la geometría final y el pin no se desplaza después.
         if (options.immediate && previous !== mode) sheet.classList.add('is-snap-instant');
         sheet.classList.toggle('collapsed', mode === 'compact');
+        sheet.classList.toggle('peek', mode === 'peek');
         sheet.dataset.sheetMode = mode;
-        const expanded = mode !== 'compact';
+        const expanded = mode === 'expanded';
         ['sheet-toggle'].forEach(id => {
           const control = document.getElementById(id);
           if (!control) return;
@@ -4836,8 +5011,9 @@
       resizeLeafletSoon();
       if (options.haptic && previous !== mode) triggerHaptic(12);
       // El estado de la hoja se queda plegado también al re-renderizar y al
-      // volver a abrir la app: se guarda como preferencia de vista.
-      if (previous !== mode) AppStorage.save();
+      // volver a abrir la app: se guarda como preferencia de vista. «peek» es
+      // transitorio (ficha abierta) y no se persiste.
+      if (previous !== mode && mode !== 'peek') AppStorage.save();
       return previous !== mode;
     }
 
@@ -4910,8 +5086,10 @@
       const toggle = document.getElementById('sheet-toggle');
       if (toggle) {
         toggle.addEventListener('click', () => {
-          // El botón alterna entero: plegada <-> desplegada.
-          const next = state.sheetMode === 'compact' ? 'expanded' : 'compact';
+          // peek -> compacto; plegada <-> desplegada.
+          const next = state.sheetMode === 'peek'
+            ? 'compact'
+            : state.sheetMode === 'compact' ? 'expanded' : 'compact';
           applySheetMode(next, { haptic: true });
         });
       }
@@ -5329,6 +5507,15 @@
       if (openHeadButton) {
         const head = verifiedHeads.find(item => item.id === openHeadButton.dataset.openHead);
         if (head) openHeadOnMap(head);
+        return;
+      }
+
+      // «Mer info» (v17d): detalle de la pieza sin mover el mapa. Reutiliza el
+      // overlay de consulta y pide el tiempo de SUS coordenadas (caché de sesión).
+      const headInfoButton = e.target.closest('[data-head-info]');
+      if (headInfoButton) {
+        const head = verifiedHeads.find(item => String(item.id) === headInfoButton.dataset.headInfo);
+        if (head) openHeadInfo(head);
         return;
       }
 

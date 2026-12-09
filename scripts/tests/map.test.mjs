@@ -708,6 +708,7 @@ try {
     const viewport = window.innerHeight;
     const mapRect = map.getBoundingClientRect();
     const popupRect = popup.getBoundingClientRect();
+    const wrapRect = popup.querySelector('.leaflet-popup-content-wrapper')?.getBoundingClientRect() || null;
     const overlap = Math.max(0, Math.min(mapRect.bottom, popupRect.bottom) - Math.max(mapRect.top, popupRect.top));
     const free = Math.max(0, mapRect.height - overlap);
     const thumbRect = thumb ? thumb.getBoundingClientRect() : null;
@@ -716,12 +717,14 @@ try {
     return {
       freeRatio: Math.round((free / viewport) * 1000) / 1000,
       sheet: getComputedStyle(document.getElementById('draggable-sheet')).display,
+      sheetHeight: Math.round(document.getElementById('draggable-sheet')?.getBoundingClientRect().height || 0),
       legendHeight: Math.round(legend ? legend.getBoundingClientRect().height : 0),
       controls: getComputedStyle(document.querySelector('.map-gps-controls')).display,
-      gpsPill: getComputedStyle(document.getElementById('map-gps-status')).display,
+      gpsPillHeight: Math.round(document.getElementById('map-gps-status')?.getBoundingClientRect().height || 0),
       bannerHidden: document.getElementById('map-near-banner').hidden,
       popupTop: Math.round(popupRect.top),
       mapTop: Math.round(mapRect.top),
+      cardWidth: wrapRect ? Math.round(wrapRect.width) : 0,
       thumbWidth: Math.round(thumbRect?.width || 0),
       thumbHeight: Math.round(thumbRect?.height || 0),
       name: (name?.textContent || '').trim(),
@@ -730,27 +733,35 @@ try {
       nameTracking: name ? getComputedStyle(name).letterSpacing : '',
       meta: (meta?.textContent || '').replace(/\\s+/g, ' ').trim(),
       primaryText: (primary?.textContent || '').trim(),
-      primaryRatio: actionsRect && primaryRect ? Math.round((primaryRect.width / actionsRect.width) * 100) / 100 : 0
+      primaryRatio: actionsRect && primaryRect ? Math.round((primaryRect.width / actionsRect.width) * 100) / 100 : 0,
+      actionHeights: Array.from(document.querySelectorAll('.head-popup-actions .btn')).map(el => Math.round(el.getBoundingClientRect().height)),
+      hasInfo: Boolean(document.querySelector('.head-popup-card [data-head-info]'))
     };
   })()`);
-  expect(results.fichaGeometry.mode === 'compact',
-    'opening a ficha must leave the sheet compact, got ' + JSON.stringify(results.fichaGeometry));
-  expect(results.fichaChrome.sheet === 'none' && results.fichaChrome.legendHeight === 0,
-    'opening a ficha must hide the sheet and its legend, got ' + JSON.stringify(results.fichaChrome));
-  expect(results.fichaChrome.controls === 'none' && results.fichaChrome.gpsPill === 'none' && results.fichaChrome.bannerHidden,
-    'opening a ficha must hide position controls, the GPS pill and the proximity banner, got ' + JSON.stringify(results.fichaChrome));
+  expect(results.fichaGeometry.mode === 'peek',
+    'opening a ficha must leave the sheet in «peek», got ' + JSON.stringify(results.fichaGeometry));
+  expect(results.fichaChrome.sheet !== 'none' && results.fichaChrome.sheetHeight <= 84 && results.fichaChrome.legendHeight === 0,
+    'opening a ficha must collapse the sheet to a peek strip (legend hidden), got ' + JSON.stringify(results.fichaChrome));
+  expect(results.fichaChrome.controls === 'none' && results.fichaChrome.gpsPillHeight === 0 && results.fichaChrome.bannerHidden,
+    'opening a ficha must hide position controls, the GPS state chip and the proximity banner, got ' + JSON.stringify(results.fichaChrome));
   expect(results.fichaChrome.freeRatio >= 0.55,
     'with the ficha open at least 55 % of the viewport must stay free map, got ' + results.fichaChrome.freeRatio);
   expect(results.fichaChrome.popupTop >= results.fichaChrome.mapTop + 60,
     'the ficha must not overlap the floating pills, got ' + JSON.stringify(results.fichaChrome));
-  expect(results.fichaChrome.thumbWidth >= 60 && results.fichaChrome.thumbWidth <= 76
-    && results.fichaChrome.thumbHeight >= 60 && results.fichaChrome.thumbHeight <= 76,
-    'the ficha thumbnail should be roughly 64-72 px, got ' + results.fichaChrome.thumbWidth + '×' + results.fichaChrome.thumbHeight);
-  expect(results.fichaChrome.name.length > 1 && Number(results.fichaChrome.nameWeight) >= 800
+  expect(results.fichaChrome.cardWidth >= 264 && results.fichaChrome.cardWidth <= 276,
+    'the anchored card should be 264-276 px wide, got ' + results.fichaChrome.cardWidth);
+  expect(results.fichaChrome.thumbWidth >= 48 && results.fichaChrome.thumbWidth <= 56
+    && results.fichaChrome.thumbHeight >= 48 && results.fichaChrome.thumbHeight <= 56,
+    'the ficha thumbnail should be 52 px, got ' + results.fichaChrome.thumbWidth + '×' + results.fichaChrome.thumbHeight);
+  expect(results.fichaChrome.name.length > 1 && Number(results.fichaChrome.nameWeight) >= 700
     && parseFloat(results.fichaChrome.nameTracking) < 0,
-    'the piece name should be the display title (800+, negative tracking), got ' + JSON.stringify(results.fichaChrome));
+    'the piece name should be the display title (700+, negative tracking), got ' + JSON.stringify(results.fichaChrome));
   expect(results.fichaChrome.primaryText === 'Let her' && results.fichaChrome.primaryRatio >= 0.45 && results.fichaChrome.primaryRatio <= 0.55,
     'the primary action should take half the row, got ' + JSON.stringify(results.fichaChrome));
+  expect(results.fichaChrome.actionHeights.length === 2
+    && results.fichaChrome.actionHeights.every(h => h >= 36 && h <= 38),
+    'the two ficha actions should share a 36-38 px height, got ' + JSON.stringify(results.fichaChrome.actionHeights));
+  expect(results.fichaChrome.hasInfo, 'the ficha should offer a discreet «Mer info» control');
   expect(results.fichaGeometry.popupHeight > 0 && results.fichaGeometry.popupHeight <= results.fichaGeometry.viewport * 0.45,
     'the ficha should stay under 45 % of the viewport, got ' + JSON.stringify(results.fichaGeometry));
   expect(results.fichaGeometry.markerY > 0 && results.fichaGeometry.markerY <= results.fichaGeometry.viewport * 0.55,
@@ -779,7 +790,7 @@ try {
         href: link.getAttribute('href') || '',
         target: link.getAttribute('target') || '',
         rel: link.getAttribute('rel') || '',
-        primary: link.classList.contains('btn-primary') || link.classList.contains('btn'),
+        primary: link.classList.contains('btn-primary'),
         color: getComputedStyle(link).color
       };
     })(),
@@ -807,9 +818,9 @@ try {
   expect(/noopener/.test(results.popup.directions.rel) && /noreferrer/.test(results.popup.directions.rel),
     'directions should carry rel="noopener noreferrer", got "' + results.popup.directions.rel + '"');
   expect(!results.popup.directions.primary, 'directions must not look like the primary action');
-  // El enlace secundario usa la paleta (tinta), nunca el azul de Leaflet.
-  expect(results.popup.directions.color === 'rgb(32, 44, 40)',
-    'directions should use the ink palette, got ' + results.popup.directions.color);
+  // El enlace secundario usa la paleta (verde bosque), nunca el azul de Leaflet.
+  expect(results.popup.directions.color === 'rgb(36, 61, 49)',
+    'directions should use the forest palette, got ' + results.popup.directions.color);
   expect(results.popup.externalLinks === 1,
     'Veibeskrivelse should be the only external link in the ficha, got ' + results.popup.externalLinks);
   expect(results.popup.name.length > 1, 'popup should name the head');
@@ -821,12 +832,96 @@ try {
     'popup should use the placeholder heads image, got "' + results.popup.photoSrc + '"');
   expect(results.popup.photoNaturalWidth > 0,
     'popup placeholder image should load, got naturalWidth ' + results.popup.photoNaturalWidth);
-  expect(results.popup.photoHeight >= 60 && results.popup.photoHeight <= 76,
-    'popup should show the ~64-72 px thumbnail, got ' + results.popup.photoHeight + 'px');
+  expect(results.popup.photoHeight >= 48 && results.popup.photoHeight <= 56,
+    'popup should show the 52 px thumbnail, got ' + results.popup.photoHeight + 'px');
   // v16: las coordenadas exactas son material de campo: la ficha pública no las enseña.
   expect(results.popup.coordinates === '',
     'public ficha must not show coordinates, got "' + results.popup.coordinates + '"');
   expect(Boolean(popupHead) && Boolean(popupPoint), 'the popup head should exist in the verified dataset, got "' + results.popup.headId + '"');
+
+  // 4a-bis. v17d: el estado GPS vive junto a los controles de posición (no hay
+  // píldora suelta) y la ficha ofrece «Mer info» con el tiempo de SUS coordenadas.
+  results.gpsChrome = await browser.evaluate(`(() => {
+    const gps = document.getElementById('map-gps-status');
+    return {
+      inControls: Boolean(gps && gps.closest('.map-gps-controls')),
+      text: (gps?.textContent || '').trim(),
+      floating: Boolean(document.querySelector('.map-stage > .map-gps-status'))
+    };
+  })()`);
+  expect(results.gpsChrome.inControls && !results.gpsChrome.floating,
+    'the GPS state should live with the position controls, got ' + JSON.stringify(results.gpsChrome));
+  expect(results.gpsChrome.text === 'GPS på' || results.gpsChrome.text === 'GPS av',
+    'the GPS state chip should read «GPS på»/«GPS av», got ' + JSON.stringify(results.gpsChrome));
+  // Distancia única: con la ficha abierta no se ve otra línea con distancia. Sin
+  // fix válido la tarjeta no inventa una distancia (no hay dato real).
+  results.singleDistance = await browser.evaluate(`(() => {
+    const popupText = (document.querySelector('.leaflet-popup-content')?.textContent || '');
+    const nearestRow = document.getElementById('sheet-nearest');
+    const nearestVisible = nearestRow ? nearestRow.getBoundingClientRect().height > 0 : false;
+    const gpsOn = (document.getElementById('map-gps-status')?.textContent || '').trim() === 'GPS på';
+    return { popupHasDistance: /(km|m) unna/.test(popupText), nearestVisible, gpsOn };
+  })()`);
+  expect(!results.singleDistance.nearestVisible && (results.singleDistance.popupHasDistance || !results.singleDistance.gpsOn),
+    'with the ficha open only the card distance should be visible, got ' + JSON.stringify(results.singleDistance));
+
+  // «Mer info»: se abre sin perder el mapa y pide el tiempo de las coordenadas
+  // de la pieza (fetch stubbeado para no depender de la red).
+  await browser.evaluate(`(() => {
+    window.__weatherCalls = [];
+    const realFetch = window.fetch;
+    window.__realFetch = realFetch;
+    window.fetch = function (input, init) {
+      const url = String(input && input.url ? input.url : input);
+      if (url.indexOf('locationforecast') === -1) return realFetch.call(this, input, init);
+      window.__weatherCalls.push(url);
+      return Promise.resolve(new Response(JSON.stringify({ properties: { timeseries: [
+        { time: new Date().toISOString(), data: { instant: { details: { air_temperature: 4.6, wind_speed: 3.2 } }, next_1_hours: { summary: { symbol_code: 'clearsky_day' } } } }
+      ] } }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    };
+    return true;
+  })()`);
+  await browser.evaluate(`document.querySelector('.head-popup-card [data-head-info]').click(), true`);
+  const infoReady = await browser.waitFor(`!!document.getElementById('head-info') && !document.getElementById('head-info').hidden`, 4000);
+  const infoWeatherReady = await browser.waitFor(`(() => {
+    const w = document.getElementById('head-info-weather');
+    return Boolean(w && !w.hidden && /°C/.test(w.textContent || ''));
+  })()`, 6000);
+  results.headInfo = await browser.evaluate(`(() => {
+    const overlay = document.getElementById('head-info');
+    const title = document.getElementById('head-info-title');
+    const meta = document.getElementById('head-info-meta');
+    const weather = document.getElementById('head-info-weather');
+    return {
+      open: Boolean(overlay && !overlay.hidden),
+      title: (title?.textContent || '').trim(),
+      meta: (meta?.textContent || '').replace(/\\s+/g, ' ').trim(),
+      weather: weather && !weather.hidden ? weather.textContent.replace(/\\s+/g, ' ').trim() : '',
+      calls: window.__weatherCalls.slice(),
+      screen: document.getElementById('current-screen-label')?.textContent || ''
+    };
+  })()`);
+  expect(infoReady && results.headInfo.open && results.headInfo.title.length > 1,
+    '«Mer info» should open a detail view for the piece, got ' + JSON.stringify(results.headInfo));
+  expect(/03/.test(results.headInfo.screen), '«Mer info» must not navigate away from the map, got ' + results.headInfo.screen);
+  expect(results.headInfo.calls.length >= 1 && /lat=/.test(results.headInfo.calls[0]),
+    '«Mer info» should request weather for the piece coordinates, got ' + JSON.stringify(results.headInfo.calls));
+  expect(infoWeatherReady && /°C/.test(results.headInfo.weather) && /m\/s/.test(results.headInfo.weather),
+    'the detail view should show the piece weather (temp + wind), got ' + JSON.stringify(results.headInfo.weather));
+  // Reabrir la misma pieza no repite la llamada: caché en memoria por sesión.
+  await browser.evaluate(`document.getElementById('head-info-close').click(), true`);
+  await browser.evaluate(`document.querySelector('.head-popup-card [data-head-info]').click(), true`);
+  await sleep(700);
+  results.headInfoReopen = await browser.evaluate(`({ calls: window.__weatherCalls.length, open: !document.getElementById('head-info').hidden })`);
+  expect(results.headInfoReopen.open && results.headInfoReopen.calls === results.headInfo.calls.length,
+    'reopening «Mer info» must reuse the session weather cache, got ' + JSON.stringify(results.headInfoReopen));
+  await browser.evaluate(`document.getElementById('head-info-close').click(), true`);
+  await sleep(300);
+  results.headInfoClosed = await browser.evaluate(`({ hidden: document.getElementById('head-info').hidden, popup: Boolean(document.querySelector('.leaflet-popup-content')) })`);
+  expect(results.headInfoClosed.hidden && results.headInfoClosed.popup,
+    'closing «Mer info» must keep the map and ficha state, got ' + JSON.stringify(results.headInfoClosed));
+  await browser.evaluate(`window.fetch = window.__realFetch; true`);
+
 
   // 4b. «Let her» es la acción principal: centra el área de búsqueda de la pieza
   // (18-25 m del punto real) a zoom ~17 y cierra la ficha, sin salir de la app.
@@ -1403,8 +1498,8 @@ try {
   })()`);
   expect(/· \d+ m unna$/.test(results.nearestCard.zone.replace(/\\s+/g, ' ').trim()),
     'with a close fix the compact card should read «NNN m unna», got "' + results.nearestCard.zone + '"');
-  expect(results.nearestCard.primary === 'Let her' && results.nearestCard.thumb >= 60 && results.nearestCard.thumb <= 76,
-    'the compact card should keep «Let her» and its thumbnail, got ' + JSON.stringify(results.nearestCard));
+  expect(results.nearestCard.primary === 'Let her' && results.nearestCard.thumb >= 48 && results.nearestCard.thumb <= 56,
+    'the compact card should keep «Let her» and its 52 px thumbnail, got ' + JSON.stringify(results.nearestCard));
 
   // 10b. Con la geolocalización concedida el arranque se centra en el usuario a
   // zoom 13-14, sin encuadre municipal y sin saltar al zoom 16 del primer fix.
@@ -1954,8 +2049,8 @@ try {
   }))()`);
   expect(results.proximityBeforeSearch.hidden === true && results.proximityBeforeSearch.search === false,
     'the proximity panel must stay hidden until «Let her», got ' + JSON.stringify(results.proximityBeforeSearch));
-  expect(/^GPS på · nærmeste \d+ m$/.test(results.proximityBeforeSearch.pill),
-    'the GPS pill should read «GPS på · nærmeste N m», got "' + results.proximityBeforeSearch.pill + '"');
+  expect(results.proximityBeforeSearch.pill === 'GPS på',
+    'the GPS state chip should read only «GPS på» (distance lives in the sheet), got "' + results.proximityBeforeSearch.pill + '"');
   const searchAt18 = await enterSearchForNearest();
   expect(searchAt18, '«Let her» should open the search mode and retract the sheet');
   const barReady = await browser.waitFor(`(() => {
