@@ -1449,6 +1449,49 @@
       outline: 2px solid var(--accent);
       background: var(--paper);
     }
+
+    /* F1 · Cuenta y traspaso (soberbio y fiel al brandbook) */
+    .account-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .account-actions .btn { flex: 1; min-width: 120px; }
+    .account-divider { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+    .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin: 12px 0 5px;
+    }
+    .text-input {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 15px;
+      padding: 11px 12px;
+      border-radius: 10px;
+      box-sizing: border-box;
+    }
+    .text-input:focus {
+      outline: 2px solid var(--accent);
+      background: #fff;
+    }
+    .transfer-result {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-soft);
+    }
+    .transfer-code {
+      display: block;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--forest);
+      margin-top: 4px;
+    }
     .stat-box-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);

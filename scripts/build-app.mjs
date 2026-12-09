@@ -67,11 +67,15 @@ const gzipTotal = require('node:zlib').gzipSync(Buffer.from(everything)).length;
 // diccionario i18n) añade ~20 KB reales. El techo sube a 200.000 B y los topes
 // por fichero acompañan: 120 KB HTML, 44 KB CSS y 160 KB JS, sin recortar
 // funcionalidad ni cobertura de tests.
+// F1: la cuenta opcional + sincronización offline-first + traspaso web→app
+// (auth, sync, transfer y su sección en Min profil) añade ~8 KB reales. El
+// techo total sube a 210.000 B sin tocar los topes por fichero (HTML 120 KB,
+// CSS 44 KB y JS 160 KB siguen con holgura).
 const BUDGET = {
   html: 120 * 1024,
   css: 44 * 1024,
   js: 160 * 1024,
-  total: 200000
+  total: 210000
 };
 
 console.log(JSON.stringify({

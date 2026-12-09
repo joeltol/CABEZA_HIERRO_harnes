@@ -298,6 +298,15 @@
         extraKmWalked: 14.8,
         extraAscent: 640
       },
+      // F1: cuenta opcional y sincronización offline-first. Nunca guarda token:
+      // la sesión viaja en una cookie HttpOnly; aquí sólo vive el estado visible.
+      account: {
+        loggedIn: false,
+        email: '',
+        displayName: '',
+        syncStatus: 'idle', // idle | syncing | synced | error
+        lastSyncAt: null
+      },
       bucketlist: [
         { id: 'b1', trailId: 'hoyde-utsikt', title: 'Åpen hei og utsyn', meta: '3,4 km · Fjell', done: false },
         { id: 'b2', trailId: 'svaberg-fjord', title: 'Solnedgang ved svabergene', meta: '1,4 km · Ved sjøen', done: true },
@@ -469,6 +478,16 @@
         if (isBoundedNumber(value.extraAscent, 0, 1000000)) clean.extraAscent = value.extraAscent;
         return clean;
       },
+      account(value) {
+        if (!isPlainObject(value)) return null;
+        const clean = Object.assign({}, STATE_DEFAULTS.account);
+        if (typeof value.loggedIn === 'boolean') clean.loggedIn = value.loggedIn;
+        if (typeof value.email === 'string') clean.email = value.email;
+        if (typeof value.displayName === 'string') clean.displayName = value.displayName;
+        if (value.syncStatus === 'idle' || value.syncStatus === 'syncing' || value.syncStatus === 'synced' || value.syncStatus === 'error') clean.syncStatus = value.syncStatus;
+        if (value.lastSyncAt === null || typeof value.lastSyncAt === 'string') clean.lastSyncAt = value.lastSyncAt;
+        return clean;
+      },
       bucketlist(value) {
         if (!Array.isArray(value)) return null;
         return value
@@ -608,7 +627,7 @@
       },
       // Copia portátil: sobrevive a reinstalar o cambiar de teléfono sin cuenta.
       exportBackup() {
-        const omit = ['history', 'reviewModalOpen', 'gpsActive', 'gpsWatch', 'gpsAccuracy', 'screen', 'pushTriggered30m', 'unlockedAlerted'];
+        const omit = ['history', 'reviewModalOpen', 'gpsActive', 'gpsWatch', 'gpsAccuracy', 'screen', 'pushTriggered30m', 'unlockedAlerted', 'account'];
         const data = {};
         for (const key of Object.keys(state)) {
           if (omit.indexOf(key) === -1) data[key] = state[key];
@@ -647,6 +666,277 @@
       }
     };
     AppStorage.load();
+
+    // ---------- F1 · Cuenta opcional + sincronización offline-first ----------
+    // La sesión viaja en una cookie HttpOnly; aquí sólo vive el estado visible.
+    let accountForm = null;      // 'login' | 'register' | null
+    let transferNotice = null;   // { kind: 'code'|'error', ... } transitorio
+    let syncInFlight = false;
+
+    function apiBase() {
+      const cap = typeof window !== 'undefined' ? window.Capacitor : null;
+      if (cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform()) {
+        return 'https://jernhoder.no/api';
+      }
+      return '/api';
+    }
+
+    function isOnline() {
+      return typeof navigator === 'undefined' || navigator.onLine !== false;
+    }
+
+    async function apiRequest(method, path, body) {
+      const headers = { Accept: 'application/json' };
+      if (body !== undefined) headers['Content-Type'] = 'application/json';
+      const response = await fetch(apiBase() + path, {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        credentials: 'same-origin'
+      });
+      let data = null;
+      try { data = await response.json(); } catch {}
+      if (!response.ok) {
+        const error = new Error((data && data.error && data.error.message) || ('HTTP ' + response.status));
+        error.code = data && data.error ? data.error.code : 'http_' + response.status;
+        error.status = response.status;
+        throw error;
+      }
+      return data;
+    }
+
+    function mergeVisits(visits) {
+      if (!Array.isArray(visits)) return;
+      const ids = Array.isArray(state.foundHeadIds) ? state.foundHeadIds.slice() : [];
+      const dates = Object.assign({}, state.foundHeadDates || {});
+      visits.forEach(v => {
+        if (!v || !v.head_slug) return;
+        const id = String(v.head_slug);
+        if (ids.indexOf(id) === -1) ids.push(id);
+        if (v.found_at) dates[id] = v.found_at;
+      });
+      state.foundHeadIds = ids;
+      state.foundHeadDates = dates;
+      state.foundCount = Math.max(state.foundCount, ids.length);
+    }
+
+    function applySettings(settings) {
+      if (!settings || typeof settings !== 'object') return;
+      if (typeof settings.auto_hints === 'boolean') state.user.autoHints = settings.auto_hints;
+      if (typeof settings.high_contrast === 'boolean') state.user.highContrast = settings.high_contrast;
+      if (typeof settings.new_head_alerts === 'boolean') state.user.newHeadAlerts = settings.new_head_alerts;
+    }
+
+    function resetAccount() {
+      state.account.loggedIn = false;
+      state.account.email = '';
+      state.account.displayName = '';
+      state.account.syncStatus = 'idle';
+      state.account.lastSyncAt = null;
+      accountForm = null;
+      transferNotice = null;
+      AppStorage.save();
+    }
+
+    function buildPayload(transfer) {
+      const ids = Array.isArray(state.foundHeadIds) ? state.foundHeadIds : [];
+      const visits = ids.map(id => ({ head_slug: String(id), found_at: (state.foundHeadDates && state.foundHeadDates[id]) || new Date().toISOString() }));
+      if (!transfer) visits.forEach(v => { v.source = 'manual'; });
+      const bucketlist = (Array.isArray(state.bucketlist) ? state.bucketlist : []).map(item => {
+        const row = { trail_id: item.trailId || null, title: item.title, meta: item.meta || '', done: !!item.done };
+        row[transfer ? 'id' : 'client_id'] = String(item.id);
+        return row;
+      });
+      return transfer ? { visits, bucketlist } : { visits, bucketlist, user_settings: { auto_hints: !!state.user.autoHints, high_contrast: !!state.user.highContrast, new_head_alerts: !!state.user.newHeadAlerts } };
+    }
+
+    // Aplica el estado unificado del servidor sin perder progreso local.
+    function applySyncResult(data) {
+      if (!data) return;
+      mergeVisits(data.visits);
+      applySettings(data.user_settings);
+      if (Array.isArray(data.bucketlist)) {
+        state.bucketlist = data.bucketlist.map((item, i) => ({
+          id: String(item.client_id || item.id || ('b_' + Date.now() + '_' + i)),
+          trailId: item.trail_id || null,
+          title: item.title || '',
+          meta: item.meta || '',
+          done: !!item.done
+        }));
+      }
+      AppStorage.save();
+    }
+
+    // Sync silencioso: no bloquea la UI y nunca muestra muro de login.
+    async function silentSync() {
+      if (!state.account.loggedIn || !isOnline() || syncInFlight) return;
+      syncInFlight = true;
+      state.account.syncStatus = 'syncing';
+      AppStorage.save();
+      try {
+        applySyncResult(await apiRequest('POST', '/sync', buildPayload(false)));
+        state.account.syncStatus = 'synced';
+        state.account.lastSyncAt = new Date().toISOString();
+        AppStorage.save();
+      } catch (error) {
+        state.account.syncStatus = 'error';
+        if (error.code === 'unauthorized' || error.status === 401) resetAccount();
+        else AppStorage.save();
+      } finally {
+        syncInFlight = false;
+        syncAccountStatusDom();
+      }
+    }
+
+    // Rehidrata la cuenta al arrancar: la cookie es HttpOnly, así que se
+    // pregunta a /api/me; sin red se conserva el último estado conocido.
+    async function refreshAccount() {
+      if (!isOnline()) return;
+      try {
+        const me = await apiRequest('GET', '/me');
+        if (me && me.user) {
+          state.account.loggedIn = true;
+          state.account.email = me.user.email || '';
+          state.account.displayName = me.user.display_name || '';
+          applySettings(me.settings);
+          AppStorage.save();
+        }
+      } catch (error) {
+        if (error.code === 'unauthorized' || error.status === 401) resetAccount();
+      }
+    }
+
+    function accountStatusLabel() {
+      if (state.account.syncStatus === 'syncing') return 'Synkroniserer …';
+      if (state.account.syncStatus === 'synced') return 'Synkronisert';
+      if (state.account.syncStatus === 'error') return 'Synkronisering mislyktes';
+      return 'Klar for synkronisering';
+    }
+
+    function syncAccountStatusDom() {
+      const el = document.getElementById('account-sync-status');
+      if (el) el.textContent = accountStatusLabel();
+    }
+
+    function accountInitials() {
+      const name = state.account.displayName || 'Utforsker';
+      return name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'JF';
+    }
+
+    function accountSectionHtml() {
+      if (accountForm === 'login' || accountForm === 'register') {
+        const reg = accountForm === 'register';
+        return `
+          <div class="card mt-3" id="account-card">
+            <div class="row between"><b class="small">${reg ? 'Opprett konto' : 'Logg inn'}</b><span class="pill-badge">Valgfritt</span></div>
+            <p class="xs muted mt-2">${reg ? 'Synkroniser samlingen mellom enheter.' : 'Synkroniser funn og reiseliste mellom enheter.'}</p>
+            <form id="account-form" autocomplete="on" novalidate>
+              ${reg ? `<label class="field-label" for="account-name">Visningsnavn (valgfritt)</label><input class="text-input" id="account-name" type="text" autocomplete="name" maxlength="80">` : ''}
+              <label class="field-label" for="account-email">E-post</label><input class="text-input" id="account-email" type="email" autocomplete="email" required>
+              <label class="field-label" for="account-password">Passord (minst 8 tegn)</label><input class="text-input" id="account-password" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" minlength="8" required>
+              <p class="xs" id="account-form-error" role="alert" style="display:none;color:var(--accent)"></p>
+              <div class="account-actions">
+                <button class="btn btn-primary" id="account-form-submit" type="submit">${reg ? 'Opprett konto' : 'Logg inn'}</button>
+                <button class="btn btn-secondary" id="account-form-cancel" type="button">Avbryt</button>
+              </div>
+            </form>
+          </div>`;
+      }
+      if (state.account.loggedIn) {
+        return `
+          <div class="card mt-3" id="account-card">
+            <div class="row between"><b class="small">Konto og synkronisering</b><span class="pill-badge pill-forest" id="account-sync-status">${accountStatusLabel()}</span></div>
+            <div class="row mt-3" style="gap:10px">
+              <div class="avatar-circle">${accountInitials()}</div>
+              <div style="flex:1;min-width:0"><b class="small">${escapeHtml(state.account.displayName || 'Utforsker')}</b><p class="xs muted">${escapeHtml(state.account.email)}</p></div>
+            </div>
+            <div class="account-actions">
+              <button class="btn btn-secondary" id="account-sync-now">Synkroniser nå</button>
+              <button class="btn btn-secondary" id="account-logout">Logg ut</button>
+            </div>
+            <div class="account-divider">
+              <b class="xs">Dine data (GDPR)</b>
+              <p class="xs muted mt-2">Last ned dataene dine, eller slett kontoen.</p>
+              <div class="account-actions" style="margin-top:8px">
+                <button class="btn btn-secondary" id="account-export">Eksporter data</button>
+                <button class="btn btn-secondary" style="color:var(--accent)" id="account-delete">Slett konto</button>
+              </div>
+            </div>
+          </div>`;
+      }
+      const transfer = transferNotice
+        ? (transferNotice.kind === 'code'
+          ? `<div class="transfer-result mt-3" id="transfer-result"><span class="xs muted">Din overføringskode</span><b class="transfer-code tabular">${escapeHtml(transferNotice.display)}</b><p class="xs muted">Gyldig i 15 min.</p><button class="btn btn-secondary" style="margin-top:8px" id="transfer-copy">Kopier kode</button></div>`
+          : `<p class="xs mt-3" id="transfer-result" style="color:var(--accent)">${escapeHtml(transferNotice.message)}</p>`)
+        : `<div id="transfer-result"></div>`;
+      return `
+        <div class="card mt-3" id="account-card">
+          <div class="row between"><b class="small">Konto og synkronisering</b><span class="pill-badge">Valgfritt</span></div>
+          <p class="xs muted mt-2">Synkroniser mellom enheter, eller overfør fremgang til appen — uten krav om konto.</p>
+          <div class="account-actions">
+            <button class="btn btn-secondary" id="account-login-open">Logg inn</button>
+            <button class="btn btn-primary" id="account-register-open">Opprett konto</button>
+          </div>
+          <div class="account-divider">
+            <b class="xs">Overfør fremgang</b>
+            <p class="xs muted mt-2">Flytt funn og reiseliste til appen med en kode.</p>
+            <div class="account-actions" style="margin-top:8px">
+              <button class="btn btn-secondary" id="transfer-create">Lag overføringskode</button>
+              <button class="btn btn-secondary" id="transfer-claim">Skriv inn kode</button>
+            </div>
+            ${transfer}
+          </div>
+        </div>`;
+    }
+
+    // Merge del traspaso anónimo en el dispositivo destino (sin pérdida).
+    function applyTransferPayload(transfer) {
+      if (!transfer) return;
+      mergeVisits(transfer.visits);
+      if (Array.isArray(transfer.bucketlist)) {
+        const list = Array.isArray(state.bucketlist) ? state.bucketlist : [];
+        let n = 0;
+        transfer.bucketlist.forEach(item => {
+          if (!item || !item.title) return;
+          let id = String(item.id || '');
+          if (!id || list.some(b => String(b.id) === id)) id = 'b_' + Date.now() + '_' + (++n);
+          list.push({ id, trailId: item.trail_id || null, title: item.title, meta: item.meta || '', done: !!item.done });
+        });
+        state.bucketlist = list;
+      }
+      AppStorage.save();
+    }
+
+    function handleAccountSubmit() {
+      const email = (document.getElementById('account-email') || {}).value || '';
+      const password = (document.getElementById('account-password') || {}).value || '';
+      const name = (document.getElementById('account-name') || {}).value || '';
+      const errorEl = document.getElementById('account-form-error');
+      const showError = msg => { if (errorEl) { errorEl.textContent = msg; errorEl.style.display = 'block'; } };
+      const reg = accountForm === 'register';
+      if (!email.trim()) return showError('Skriv inn e-postadressen din.');
+      if (password.length < 8) return showError('Passordet må ha minst 8 tegn.');
+      (async () => {
+        try {
+          const data = await apiRequest('POST', reg ? '/auth/register' : '/auth/login',
+            reg ? { email: email.trim(), password, display_name: name.trim() || undefined } : { email: email.trim(), password });
+          if (data && data.user) {
+            state.account.loggedIn = true;
+            state.account.email = data.user.email || email.trim();
+            state.account.displayName = data.user.display_name || name.trim() || 'Utforsker';
+            state.account.syncStatus = 'idle';
+            accountForm = null;
+            transferNotice = null;
+            AppStorage.save();
+            refreshFromScreen('#account-card');
+            showToast(reg ? 'Konto opprettet' : 'Logget inn');
+            silentSync();
+          }
+        } catch (error) {
+          showError(error.message || 'Noe gikk galt. Prøv igjen.');
+        }
+      })();
+    }
 
     function readChapterProgress(chapterId) {
       if (chapterId === CHAPTER_CONFIG.id) {
@@ -1348,6 +1638,7 @@
       triggerHaptic(12);
       setIsland(`Funnet · ${state.foundCount}/${state.totalHeads}`, true);
       syncVerifiedCount();
+      silentSync();
       navigate('funnet', 'push');
     }
 
@@ -2214,6 +2505,8 @@
       syncVerifiedCount();
       const badge = document.getElementById('nav-badge');
       if (badge) badge.textContent = String(state.foundCount);
+      // F1: con sesión activa y red, el nuevo hallazgo se sincroniza en silencio.
+      silentSync();
       return true;
     }
 
@@ -3626,6 +3919,8 @@
                   <button class="btn btn-secondary" style="flex:1;min-width:150px" id="backup-import">Gjenopprett</button>
                 </div>
               </div>
+
+              ${accountSectionHtml()}
 
               <p class="xs muted mt-4 tabular" id="app-version" style="text-align:center;opacity:.6">Versjon: …</p>
             </div>`;
@@ -5299,7 +5594,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v18';
+    const APP_VERSION_FALLBACK = 'jernhoder-v19';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -5734,6 +6029,103 @@
         location.reload();
       }
 
+      // ---------- F1 · cuenta y traspaso ----------
+      if (e.target.closest('#account-login-open')) {
+        accountForm = 'login';
+        transferNotice = null;
+        refreshFromScreen('#account-card');
+        return;
+      }
+      if (e.target.closest('#account-register-open')) {
+        accountForm = 'register';
+        transferNotice = null;
+        refreshFromScreen('#account-card');
+        return;
+      }
+      if (e.target.closest('#account-form-cancel')) {
+        accountForm = null;
+        transferNotice = null;
+        refreshFromScreen('#account-card');
+        return;
+      }
+      if (e.target.closest('#account-sync-now')) {
+        silentSync();
+        showToast('Synkroniserer …');
+        return;
+      }
+      if (e.target.closest('#account-logout')) {
+        (async () => {
+          try { await apiRequest('POST', '/auth/logout'); } catch {}
+          resetAccount();
+          refreshFromScreen('#account-card');
+          showToast('Logget ut');
+        })();
+        return;
+      }
+      if (e.target.closest('#account-export')) {
+        (async () => {
+          try {
+            const response = await fetch(apiBase() + '/me/export', { credentials: 'same-origin' });
+            if (!response.ok) throw new Error('Kunne ikke eksportere');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(await response.blob());
+            a.download = 'jernhoder-data.json';
+            a.click();
+            showToast('Data eksportert');
+          } catch (error) {
+            showToast(error.message || 'Kunne ikke eksportere');
+          }
+        })();
+        return;
+      }
+      if (e.target.closest('#account-delete')) {
+        const confirmed = window.confirm('Slette kontoen din? Den lokale samlingen beholdes.');
+        if (!confirmed) return;
+        (async () => {
+          try { await apiRequest('DELETE', '/me'); } catch {}
+          resetAccount();
+          refreshFromScreen('#account-card');
+          showToast('Kontoen er slettet');
+        })();
+        return;
+      }
+      if (e.target.closest('#transfer-create')) {
+        (async () => {
+          try {
+            const data = await apiRequest('POST', '/transfer/create', buildPayload(true));
+            transferNotice = { kind: 'code', code: data.code, display: data.display };
+            refreshFromScreen('#account-card');
+            showToast('Overføringskode laget');
+          } catch (error) {
+            transferNotice = { kind: 'error', message: error.message || 'Kunne ikke lage kode' };
+            refreshFromScreen('#account-card');
+          }
+        })();
+        return;
+      }
+      if (e.target.closest('#transfer-claim')) {
+        const code = window.prompt('Overføringskode (f.eks. FH-4829):');
+        if (!code || !code.trim()) return;
+        (async () => {
+          try {
+            const data = await apiRequest('POST', '/transfer/claim', { code: code.trim() });
+            applyTransferPayload(data && data.transfer);
+            transferNotice = null;
+            showToast('Fremgangen er overført');
+            render('none');
+          } catch (error) {
+            transferNotice = { kind: 'error', message: error.message || 'Ugyldig kode' };
+            refreshFromScreen('#account-card');
+          }
+        })();
+        return;
+      }
+      if (e.target.closest('#transfer-copy')) {
+        const code = transferNotice && transferNotice.code ? transferNotice.code : '';
+        if (code) copyToClipboard(code).then(copied => showToast(copied ? 'Kode kopiert' : 'Kunne ikke kopiere'));
+        return;
+      }
+
       if (e.target.closest('#share-trail')) {
         const trail = getSelectedTrail();
         return shareAndToast({
@@ -5922,6 +6314,15 @@
       reader.readAsDataURL(file);
     });
 
+    // Envío del formulario de cuenta (botón o Enter): evita el reload del
+    // navegador y delega en handleAccountSubmit (login/registro).
+    document.addEventListener('submit', e => {
+      const form = e.target && e.target.closest ? e.target.closest('#account-form') : null;
+      if (!form) return;
+      e.preventDefault();
+      handleAccountSubmit();
+    });
+
     document.addEventListener('input', e => {
       if (e.target.id === 'distance-sim-slider') {
         if (state.gpsActive) return; // GPS overtar; simulatoren er skjult
@@ -6032,5 +6433,7 @@
       }
       loadVerifiedHeads();
       refreshWeather();
+      // F1: rehidrata la cuenta desde la cookie HttpOnly (silencioso, sin muro).
+      refreshAccount();
     };
   

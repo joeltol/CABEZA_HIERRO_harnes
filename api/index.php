@@ -2,21 +2,33 @@
 declare(strict_types=1);
 
 /**
- * F0 · Front controller de la API Jernhoder (PHP 8.1+ / MySQL-MariaDB).
+ * F1 · Front controller de la API Jernhoder (PHP 8.1+ / MySQL-MariaDB).
  *
- * Rutas implementadas en esta fase:
- *   GET /api/health      estado + versión de PHP y MySQL + nº de cabezas
- *   GET /api/heads       cabezas publicadas (paginación y ?updated_since)
- *   GET /api/heads/{slug|codigo}  una cabeza publicada
+ * Rutas:
+ *   GET  /health                  estado + versión de PHP y MySQL + nº de cabezas
+ *   GET  /heads                   cabezas publicadas (paginación y ?updated_since)
+ *   GET  /heads/{slug|codigo}     una cabeza publicada
+ *   POST /auth/register           cuenta nueva (email, password, display_name)
+ *   POST /auth/login              inicia sesión (rate limit por ip_hash + email)
+ *   POST /auth/logout             cierra la sesión
+ *   GET  /me                      perfil y preferencias del usuario autenticado
+ *   PUT  /me                      actualiza perfil y preferencias
+ *   GET  /me/export               descarga JSON GDPR (usuario, visitas, consentimientos)
+ *   DELETE /me                    soft delete + cierre de sesiones + limpieza de push
+ *   POST /sync                    merge idempotente de visits/settings/bucketlist
+ *   POST /transfer/create         guarda progreso anónimo y devuelve un código de 6
+ *   POST /transfer/claim          valida/consume un código de traspaso
  *
- * El resto del contrato (auth, sync, admin, push, reseñas…) llega en fases
- * posteriores; este archivo es el único punto de entrada y ya aplica cabeceras
- * de seguridad, CORS acotado y errores JSON uniformes.
+ * El resto del contrato (admin, push, reseñas…) llega en fases posteriores; este
+ * archivo es el único punto de entrada y ya aplica cabeceras de seguridad, CORS
+ * acotado y errores JSON uniformes.
  */
 
 require_once __DIR__ . '/lib/config.php';
 require_once __DIR__ . '/lib/json.php';
 require_once __DIR__ . '/lib/db.php';
+require_once __DIR__ . '/lib/auth.php';
+require_once __DIR__ . '/lib/account.php';
 
 send_security_headers();
 $config = app_config();
@@ -114,6 +126,257 @@ try {
             json_error(404, 'not_found', 'No existe ninguna cabeza publicada con ese identificador.');
         }
         json_response(['ok' => true, 'head' => $head]);
+    }
+
+    // =========================================================================
+    // F1 · Cuentas y autenticación
+    // =========================================================================
+
+    // ---------- POST /auth/register ----------
+    if ($method === 'POST' && $path === '/auth/register') {
+        $input = json_input();
+        $email = normalize_email($input['email'] ?? null);
+        if ($email === null) {
+            json_error(400, 'invalid_email', 'Escribe un correo electrónico válido.');
+        }
+        $password = $input['password'] ?? '';
+        if (!is_string($password) || strlen($password) < PASSWORD_MIN_LENGTH) {
+            json_error(400, 'weak_password', 'La contraseña debe tener al menos ' . PASSWORD_MIN_LENGTH . ' caracteres.');
+        }
+        $displayName = trim((string) ($input['display_name'] ?? ''));
+        $displayName = $displayName !== '' ? substr($displayName, 0, 80) : 'Utforsker';
+
+        $existing = db_one('SELECT id FROM users WHERE email = :email', ['email' => $email]);
+        if ($existing !== null) {
+            json_error(409, 'email_taken', 'Ya existe una cuenta con ese correo.');
+        }
+
+        db_exec(
+            'INSERT INTO users (email, password_hash, display_name, locale)
+             VALUES (:email, :hash, :name, :locale)',
+            ['email' => $email, 'hash' => password_hash($password, PASSWORD_DEFAULT), 'name' => $displayName, 'locale' => 'nb']
+        );
+        $userId = db_last_id();
+
+        // Consentimiento de cuenta (prueba legal de GDPR).
+        db_exec(
+            "INSERT INTO consents (user_id, purpose, version, granted, ip_hash)
+             VALUES (:uid, 'account', '1.0', 1, :ip)",
+            ['uid' => $userId, 'ip' => ip_hash()]
+        );
+
+        session_create($userId);
+        $user = db_one('SELECT * FROM users WHERE id = :id', ['id' => $userId]);
+        json_response(['ok' => true, 'user' => public_user($user)], 201);
+    }
+
+    // ---------- POST /auth/login ----------
+    if ($method === 'POST' && $path === '/auth/login') {
+        $input = json_input();
+        $email = normalize_email($input['email'] ?? null);
+        $password = is_string($input['password'] ?? null) ? $input['password'] : '';
+        if ($email === null) {
+            json_error(401, 'invalid_credentials', 'Correo o contraseña incorrectos.');
+        }
+        $ipHash = ip_hash();
+        throttle_check($email, $ipHash);
+
+        $user = db_one('SELECT * FROM users WHERE email = :email AND deleted_at IS NULL', ['email' => $email]);
+        if ($user === null || !password_verify($password, (string) $user['password_hash'])) {
+            throttle_record_failure($email, $ipHash);
+            json_error(401, 'invalid_credentials', 'Correo o contraseña incorrectos.');
+        }
+
+        throttle_clear($email, $ipHash);
+        session_create((int) $user['id']);
+        json_response(['ok' => true, 'user' => public_user($user)]);
+    }
+
+    // ---------- POST /auth/logout ----------
+    if ($method === 'POST' && $path === '/auth/logout') {
+        $user = current_user();
+        if ($user !== null) {
+            session_delete((string) $user['session_selector']);
+        }
+        session_clear_cookie();
+        json_response(['ok' => true]);
+    }
+
+    // ---------- GET /me ----------
+    if ($method === 'GET' && $path === '/me') {
+        $user = require_user();
+        json_response([
+            'ok' => true,
+            'user' => public_user($user),
+            'settings' => user_settings_get((int) $user['id']),
+            'counts' => user_counts((int) $user['id']),
+        ]);
+    }
+
+    // ---------- PUT /me ----------
+    if ($method === 'PUT' && $path === '/me') {
+        $user = require_user();
+        $input = json_input();
+
+        $updates = [];
+        $params = ['id' => (int) $user['id']];
+        if (array_key_exists('display_name', $input) && is_string($input['display_name'])) {
+            $name = trim($input['display_name']);
+            if ($name !== '') {
+                $updates[] = 'display_name = :display_name';
+                $params['display_name'] = substr($name, 0, 80);
+            }
+        }
+        if (array_key_exists('locale', $input) && is_string($input['locale'])) {
+            $locale = substr(trim($input['locale']), 0, 12);
+            if ($locale !== '') {
+                $updates[] = 'locale = :locale';
+                $params['locale'] = $locale;
+            }
+        }
+        if (array_key_exists('push_optin', $input) && is_bool($input['push_optin'])) {
+            $updates[] = 'push_optin = :push_optin';
+            $params['push_optin'] = $input['push_optin'] ? 1 : 0;
+        }
+        if (array_key_exists('analytics_optin', $input) && is_bool($input['analytics_optin'])) {
+            $updates[] = 'analytics_optin = :analytics_optin';
+            $params['analytics_optin'] = $input['analytics_optin'] ? 1 : 0;
+        }
+        if ($updates !== []) {
+            db_exec('UPDATE users SET ' . implode(', ', $updates) . ' WHERE id = :id', $params);
+        }
+
+        $settings = array_key_exists('settings', $input) && is_array($input['settings'])
+            ? user_settings_merge((int) $user['id'], $input['settings'])
+            : user_settings_get((int) $user['id']);
+
+        $fresh = db_one('SELECT * FROM users WHERE id = :id', ['id' => (int) $user['id']]);
+        json_response(['ok' => true, 'user' => public_user($fresh), 'settings' => $settings]);
+    }
+
+    // ---------- GET /me/export (GDPR) ----------
+    if ($method === 'GET' && $path === '/me/export') {
+        $user = require_user();
+        $visits = db_all(
+            'SELECT v.head_id, h.slug AS head_slug, h.serial, h.name AS head_name, v.source, v.found_at
+               FROM visits v JOIN heads h ON h.id = v.head_id
+              WHERE v.user_id = :uid ORDER BY v.found_at ASC, v.id ASC',
+            ['uid' => (int) $user['id']]
+        );
+        $consents = db_all(
+            'SELECT purpose, version, granted, recorded_at FROM consents WHERE user_id = :uid ORDER BY recorded_at ASC',
+            ['uid' => (int) $user['id']]
+        );
+        $bucketlist = db_all(
+            'SELECT title, meta, done, position, created_at FROM bucketlist WHERE user_id = :uid ORDER BY position ASC, id ASC',
+            ['uid' => (int) $user['id']]
+        );
+        $payload = [
+            'exported_at' => gmdate('c'),
+            'user' => public_user($user),
+            'visits' => $visits,
+            'consents' => $consents,
+            'bucketlist' => $bucketlist,
+            'settings' => user_settings_get((int) $user['id']),
+        ];
+        http_response_code(200);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Content-Disposition: attachment; filename="jernhoder-gdpr-' . gmdate('Ymd-His') . '.json"');
+        echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+        exit;
+    }
+
+    // ---------- DELETE /me (soft delete) ----------
+    if ($method === 'DELETE' && $path === '/me') {
+        $user = require_user();
+        db_exec('UPDATE users SET deleted_at = NOW() WHERE id = :id', ['id' => (int) $user['id']]);
+        session_delete_all_for_user((int) $user['id']);
+        db_exec('DELETE FROM push_subscriptions WHERE user_id = :id', ['id' => (int) $user['id']]);
+        session_clear_cookie();
+        json_response(['ok' => true, 'deleted' => true]);
+    }
+
+    // =========================================================================
+    // F1 · Sincronización idempotente
+    // =========================================================================
+
+    // ---------- POST /sync ----------
+    if ($method === 'POST' && $path === '/sync') {
+        $user = require_user();
+        $input = json_input();
+        $visits = sync_merge_visits((int) $user['id'], $input['visits'] ?? null);
+        $settings = user_settings_merge((int) $user['id'], $input['user_settings'] ?? null);
+        $bucketlist = sync_merge_bucketlist((int) $user['id'], $input['bucketlist'] ?? null);
+        json_response([
+            'ok' => true,
+            'visits' => $visits,
+            'user_settings' => $settings,
+            'bucketlist' => $bucketlist,
+            'counts' => user_counts((int) $user['id']),
+        ]);
+    }
+
+    // =========================================================================
+    // F1 · Traspaso anónimo web → app
+    // =========================================================================
+
+    // ---------- POST /transfer/create ----------
+    if ($method === 'POST' && $path === '/transfer/create') {
+        transfer_purge();
+        $input = json_input();
+
+        $visits = [];
+        foreach (($input['visits'] ?? []) as $visit) {
+            if (!is_array($visit)) {
+                continue;
+            }
+            $slug = strtolower(trim((string) ($visit['head_slug'] ?? $visit['head_id'] ?? '')));
+            if ($slug === '') {
+                continue;
+            }
+            $ts = strtotime((string) ($visit['found_at'] ?? ''));
+            $visits[] = [
+                'head_slug' => substr($slug, 0, 80),
+                'found_at' => $ts === false ? gmdate('c') : gmdate('c', $ts),
+            ];
+        }
+        $bucketlist = [];
+        foreach (($input['bucketlist'] ?? []) as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $title = trim((string) ($item['title'] ?? ''));
+            if ($title === '') {
+                continue;
+            }
+            $bucketlist[] = [
+                'id' => substr(trim((string) ($item['id'] ?? '')), 0, 64),
+                'trail_id' => substr(trim((string) ($item['trail_id'] ?? '')), 0, 80),
+                'title' => substr($title, 0, 160),
+                'meta' => substr(trim((string) ($item['meta'] ?? '')), 0, 160),
+                'done' => (bool) ($item['done'] ?? false),
+            ];
+        }
+
+        if ($visits === [] && $bucketlist === []) {
+            json_error(400, 'empty_transfer', 'No hay progreso que transferir.');
+        }
+        $result = transfer_code_create(['visits' => $visits, 'bucketlist' => $bucketlist], ip_hash());
+        json_response(['ok' => true] + $result, 201);
+    }
+
+    // ---------- POST /transfer/claim ----------
+    if ($method === 'POST' && $path === '/transfer/claim') {
+        $input = json_input();
+        $code = trim((string) ($input['code'] ?? ''));
+        if ($code === '') {
+            json_error(400, 'missing_code', 'Introduce el código de traspaso.');
+        }
+        $payload = transfer_code_claim($code);
+        if ($payload === null) {
+            json_error(404, 'invalid_code', 'El código no es válido, ha caducado o ya se usó.');
+        }
+        json_response(['ok' => true, 'transfer' => $payload]);
     }
 
     json_error(404, 'not_found', 'Ruta no encontrada: ' . $method . ' ' . $path);

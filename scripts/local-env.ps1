@@ -230,18 +230,26 @@ function Ensure-Database {
         "GRANT ALL PRIVILEGES ON $DB_NAME.* TO '$DB_USER'@'127.0.0.1';" +
         "GRANT ALL PRIVILEGES ON $DB_NAME.* TO '$DB_USER'@'localhost';" +
         "FLUSH PRIVILEGES;"
-    & $mysql -h 127.0.0.1 -P $MYSQL_PORT -u root --execute=$sql
+    & $mysql -h 127.0.0.1 -P $MYSQL_PORT -u root --skip-ssl --execute=$sql
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear la base de datos o el usuario (root con contrasena?)' }
     Write-Ok "Base de datos $DB_NAME y usuario $DB_USER listos"
 }
 
 function Invoke-Migration {
     $mysql = Get-MysqlExe
-    $migration = Join-Path $Root 'api/migrations/001_init.sql'
-    Write-Step 'Aplicando api/migrations/001_init.sql'
-    Get-Content -LiteralPath $migration -Raw | & $mysql -h 127.0.0.1 -P $MYSQL_PORT -u $DB_USER "--password=$DB_PASS" $DB_NAME
-    if ($LASTEXITCODE -ne 0) { throw "La migracion fallo ($LASTEXITCODE)" }
-    Write-Ok 'Esquema aplicado (20 tablas)'
+    # F1: se aplican TODAS las migraciones .sql de api/migrations en orden
+    # lexicografico (001_init.sql, 002_transfer_codes.sql, ...), de forma
+    # idempotente. Una migracion rota detiene el resto.
+    $migrations = Get-ChildItem -LiteralPath (Join-Path $Root 'api/migrations') -Filter '*.sql' |
+        Sort-Object Name
+    if (-not $migrations) { throw 'No hay migraciones .sql en api/migrations' }
+    foreach ($migration in $migrations) {
+        Write-Step ("Aplicando " + $migration.Name)
+        Get-Content -LiteralPath $migration.FullName -Raw |
+            & $mysql -h 127.0.0.1 -P $MYSQL_PORT -u $DB_USER "--password=$DB_PASS" --skip-ssl $DB_NAME
+        if ($LASTEXITCODE -ne 0) { throw ("La migracion " + $migration.Name + " fallo ($LASTEXITCODE)") }
+    }
+    Write-Ok ("Esquema aplicado (" + $migrations.Count + " migraciones)")
 }
 
 function Invoke-Seed {

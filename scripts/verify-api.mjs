@@ -1,13 +1,35 @@
-// Verificación de la API F0 contra el entorno local ya arrancado.
+// Verificación de la API (F0 + F1) contra el entorno local ya arrancado.
 // Uso: node scripts/verify-api.mjs   (requiere `scripts/local-env.ps1 start`)
 const BASE = process.env.API_BASE || 'http://127.0.0.1:8081';
 
-async function get(path) {
-  const response = await fetch(BASE + path, { headers: { Accept: 'application/json' } });
+async function request(method, path, { body, cookie, headers = {} } = {}) {
+  const opts = { method, headers: { Accept: 'application/json', ...headers } };
+  if (body !== undefined) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  if (cookie) opts.headers.Cookie = cookie;
+  const response = await fetch(BASE + path, opts);
   const text = await response.text();
   let json = null;
   try { json = JSON.parse(text); } catch {}
-  return { status: response.status, text, json, type: response.headers.get('content-type') || '' };
+  return {
+    status: response.status,
+    text,
+    json,
+    type: response.headers.get('content-type') || '',
+    setCookie: response.headers.get('set-cookie') || ''
+  };
+}
+
+const get = (path, cookie) => request('GET', path, { cookie });
+const post = (path, body, cookie) => request('POST', path, { body, cookie });
+const put = (path, body, cookie) => request('PUT', path, { body, cookie });
+const delReq = (path, cookie) => request('DELETE', path, { cookie });
+
+function sessionCookie(setCookie) {
+  const match = /(jernhoder_session=[^;]+)/.exec(setCookie || '');
+  return match ? match[1] : '';
 }
 
 let failures = 0;
@@ -20,6 +42,9 @@ function check(name, condition, detail) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// F0 · salud y catálogo
+// ---------------------------------------------------------------------------
 const health = await get('/api/health');
 check('health responde 200 JSON', health.status === 200 && health.json, { status: health.status, text: health.text.slice(0, 120) });
 check('health dice ok', health.json?.ok === true, health.json);
@@ -40,6 +65,128 @@ check('cabeza inexistente 404', missing.status === 404 && missing.json?.error?.c
 const nocors = await fetch(BASE + '/api/nope');
 check('ruta inexistente 404', nocors.status === 404);
 
+// ---------------------------------------------------------------------------
+// F1 · autenticación, sync, traspaso y GDPR
+// ---------------------------------------------------------------------------
+const runId = Date.now();
+const emailA = `f1-a-${runId}@example.com`;
+const passwordA = 'jernhoder-f1-test';
+const slugs = (heads.json?.heads || []).slice(0, 3).map(h => h.slug);
+check('hay al menos 3 cabezas para el test de sync', slugs.length === 3, slugs);
+
+// --- registro ---
+const reg = await post('/api/auth/register', { email: emailA, password: passwordA, display_name: 'F1 Tester' });
+check('register crea la cuenta (201)', reg.status === 201 && reg.json?.ok === true, { status: reg.status, json: reg.json });
+check('register devuelve el usuario', reg.json?.user?.email === emailA && reg.json?.user?.display_name === 'F1 Tester', reg.json?.user);
+check('register deja sesión (cookie HttpOnly)', /jernhoder_session=/.test(reg.setCookie) && /HttpOnly/i.test(reg.setCookie), reg.setCookie);
+const regCookie = sessionCookie(reg.setCookie);
+
+const regDup = await post('/api/auth/register', { email: emailA, password: passwordA });
+check('register duplicado 409', regDup.status === 409 && regDup.json?.error?.code === 'email_taken', regDup.status);
+
+// --- login ---
+const login = await post('/api/auth/login', { email: emailA, password: passwordA });
+check('login con credenciales correctas', login.status === 200 && login.json?.ok === true && login.json?.user?.email === emailA, login.status);
+const loginCookie = sessionCookie(login.setCookie);
+
+const badLogin = await post('/api/auth/login', { email: emailA, password: 'clave-incorrecta' });
+check('login con clave incorrecta 401', badLogin.status === 401 && badLogin.json?.error?.code === 'invalid_credentials', badLogin.status);
+
+// --- me ---
+const me = await get('/api/me', loginCookie);
+check('GET /me devuelve perfil', me.status === 200 && me.json?.user?.email === emailA, { status: me.status, json: me.json });
+check('GET /me trae contadores', typeof me.json?.counts?.found === 'number' && typeof me.json?.counts?.total === 'number', me.json?.counts);
+
+const meNoAuth = await get('/api/me');
+check('GET /me sin sesión 401', meNoAuth.status === 401, meNoAuth.status);
+
+// --- PUT /me ---
+const upd = await put('/api/me', { display_name: 'F1 Renombrado', settings: { auto_hints: true, high_contrast: false } }, loginCookie);
+check('PUT /me actualiza nombre y preferencias', upd.status === 200 && upd.json?.user?.display_name === 'F1 Renombrado' && upd.json?.settings?.auto_hints === true, upd.json);
+
+// --- sync: merge idempotente sin pérdida ---
+const sync1 = await post('/api/sync', {
+  visits: [
+    { head_slug: slugs[0], found_at: '2026-12-10T00:00:00Z', source: 'gps' },
+    { head_slug: slugs[1], found_at: '2026-12-10T00:05:00Z', source: 'manual' }
+  ],
+  user_settings: { auto_hints: true, high_contrast: false },
+  bucketlist: [{ client_id: 'b-sync-1', title: 'Test mål', meta: '3,4 km', done: false }]
+}, loginCookie);
+check('sync guarda 2 visitas', sync1.status === 200 && sync1.json?.visits?.length === 2, { status: sync1.status, json: sync1.json });
+check('sync devuelve preferencias fusionadas', sync1.json?.user_settings?.auto_hints === true, sync1.json?.user_settings);
+check('sync devuelve bucketlist', sync1.json?.bucketlist?.length === 1 && sync1.json?.bucketlist?.[0]?.title === 'Test mål', sync1.json?.bucketlist);
+
+const sync2 = await post('/api/sync', {
+  visits: [
+    { head_slug: slugs[1], found_at: '2026-12-10T00:05:00Z' },
+    { head_slug: slugs[2], found_at: '2026-12-10T00:10:00Z' }
+  ],
+  user_settings: { auto_hints: true },
+  bucketlist: [{ client_id: 'b-sync-1', title: 'Test mål', meta: '3,4 km', done: true }]
+}, loginCookie);
+check('sync mergea sin perder cabezas (3)', sync2.status === 200 && sync2.json?.visits?.length === 3, { status: sync2.status, json: sync2.json });
+const syncedSlugs = (sync2.json?.visits || []).map(v => v.head_slug).sort();
+check('sync conserva la cabeza previa del servidor', syncedSlugs.includes(slugs[0]), syncedSlugs);
+check('sync conserva la cabeza nueva local', syncedSlugs.includes(slugs[2]), syncedSlugs);
+check('sync de bucketlist es idempotente (1 item actualizado)', sync2.json?.bucketlist?.length === 1 && sync2.json?.bucketlist?.[0]?.done === true, sync2.json?.bucketlist);
+
+// --- transfer: crear + reclamar (un solo uso) ---
+const tr = await post('/api/transfer/create', {
+  visits: [{ head_slug: slugs[0], found_at: '2026-12-10T00:00:00Z' }],
+  bucketlist: [{ id: 'bx', title: 'Overført mål', meta: '', done: false }]
+});
+check('transfer/create devuelve un código', tr.status === 201 && /^[A-Z2-9]{6}$/.test(tr.json?.code || ''), tr.json);
+check('transfer/create muestra formato FH-4829', /^[A-Z2-9]{2}-[A-Z2-9]{4}$/.test(tr.json?.display || ''), tr.json?.display);
+const code = tr.json?.code;
+
+const claim = await post('/api/transfer/claim', { code });
+check('transfer/claim devuelve el progreso', claim.status === 200 && claim.json?.transfer?.visits?.length === 1 && claim.json?.transfer?.visits?.[0]?.head_slug === slugs[0], claim.json);
+check('transfer/claim trae bucketlist', claim.json?.transfer?.bucketlist?.length === 1 && claim.json?.transfer?.bucketlist?.[0]?.title === 'Overført mål', claim.json?.transfer?.bucketlist);
+
+const claimAgain = await post('/api/transfer/claim', { code });
+check('transfer/claim es de un solo uso (2º claim 404)', claimAgain.status === 404 && claimAgain.json?.error?.code === 'invalid_code', claimAgain.status);
+
+const claimBad = await post('/api/transfer/claim', { code: 'ZZ-0000' });
+check('transfer/claim rechaza código inválido', claimBad.status === 404 && claimBad.json?.error?.code === 'invalid_code', claimBad.status);
+
+// --- export GDPR ---
+const exp = await get('/api/me/export', loginCookie);
+check('export GDPR responde 200 JSON', exp.status === 200 && exp.json && /json/i.test(exp.type), { status: exp.status, type: exp.type });
+check('export GDPR incluye usuario', exp.json?.user?.email === emailA, exp.json?.user);
+check('export GDPR incluye visitas', Array.isArray(exp.json?.visits) && exp.json?.visits?.length === 3, exp.json?.visits);
+check('export GDPR incluye consentimientos', Array.isArray(exp.json?.consents) && exp.json?.consents?.length >= 1, exp.json?.consents);
+
+// --- rate limit por email ---
+const emailB = `f1-b-${runId}@example.com`;
+let sixthStatus = null;
+for (let i = 0; i < 5; i++) {
+  const attempt = await post('/api/auth/login', { email: emailB, password: 'clave-falsa' });
+  if (attempt.status !== 401) { sixthStatus = attempt.status; break; }
+}
+const blocked = await post('/api/auth/login', { email: emailB, password: 'clave-falsa' });
+check('rate limit: 6º intento por email responde 429', blocked.status === 429 && blocked.json?.error?.code === 'rate_limited', { status: blocked.status, json: blocked.json });
+
+// --- logout ---
+const logout = await post('/api/auth/logout', {}, loginCookie);
+check('logout responde ok', logout.status === 200 && logout.json?.ok === true, logout.status);
+
+const meAfterLogout = await get('/api/me', loginCookie);
+check('GET /me tras logout 401', meAfterLogout.status === 401, meAfterLogout.status);
+
+// --- borrado de cuenta (soft delete) ---
+// Login de nuevo (además limpia el rate limit de IP dejado por el test anterior).
+const loginAgain = await post('/api/auth/login', { email: emailA, password: passwordA });
+check('login de nuevo para borrar cuenta', loginAgain.status === 200, loginAgain.status);
+const delCookie = sessionCookie(loginAgain.setCookie);
+
+const delResp = await delReq('/api/me', delCookie);
+check('DELETE /me responde ok', delResp.status === 200 && delResp.json?.deleted === true, delResp.json);
+
+const meAfterDelete = await get('/api/me', delCookie);
+check('GET /me tras borrar 401', meAfterDelete.status === 401, meAfterDelete.status);
+
+// --- resumen ---
 if (failures > 0) {
   console.error('\n' + failures + ' fallo(s) de la API');
   process.exit(1);
