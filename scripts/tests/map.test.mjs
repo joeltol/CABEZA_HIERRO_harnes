@@ -176,6 +176,9 @@ const GPS_STUB = `
   window.__fix = { latitude: ${GPS_FIX.lat}, longitude: ${GPS_FIX.lng}, accuracy: ${GPS_FIX.accuracy} };
   window.__permState = 'prompt';
   window.__geoReal = false;
+  // v17c: con __gpsManual el fix no llega solo; el test lo inyecta para probar
+  // el recálculo de la protagonista en el primer fix.
+  window.__gpsManual = false;
   var realGeo = navigator.geolocation;
   Object.defineProperty(navigator, 'geolocation', {
     configurable: true,
@@ -183,6 +186,8 @@ const GPS_STUB = `
       watchPosition: function (ok, error, options) {
         if (window.__geoReal) return realGeo.watchPosition(ok, error, options);
         window.__gpsWatchCalls = (window.__gpsWatchCalls || 0) + 1;
+        window.__gpsCb = ok;
+        if (window.__gpsManual) return 43;
         setTimeout(function () { ok({ coords: window.__fix, timestamp: Date.now() }); }, 60);
         return 42;
       },
@@ -291,7 +296,7 @@ const sheetHeights = () => browser.evaluate(`(() => ({
   label: document.getElementById('sheet-toggle')?.getAttribute('aria-label') || '',
   map: Math.round(document.getElementById('app-leaflet-map')?.getBoundingClientRect().height || 0),
   sheet: Math.round(document.getElementById('draggable-sheet')?.getBoundingClientRect().height || 0),
-  legend: Math.round(document.querySelector('.map-legend')?.getBoundingClientRect().height || 0)
+  legend: Math.round(document.getElementById('sheet-legend')?.getBoundingClientRect().height || 0)
 }))()`);
 // Contenido real de la hoja: qué se ve plegada y qué sólo al desplegar.
 const sheetState = () => browser.evaluate(`(() => {
@@ -453,6 +458,23 @@ async function dragNewHeadCard(fromY, toY) {
   })()`);
 }
 
+// v17c: el panel de proximidad sólo existe dentro del modo búsqueda que abre
+// «Let her». Este helper recorre el flujo real: fila «Nærmeste» de la hoja ->
+// ficha -> Let her, y espera a que la hoja se retire.
+async function enterSearchForNearest() {
+  const nearestReady = await browser.waitFor(`/Nærmeste:/.test(document.getElementById('sheet-nearest')?.textContent || '')`, 12000);
+  if (!nearestReady) return false;
+  await browser.evaluate(`document.querySelector('[data-sheet-nearest]').click(), true`);
+  const fichaReady = await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-hike-head]')`, 12000);
+  if (!fichaReady) return false;
+  await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-hike-head]').click(), true`);
+  return browser.waitFor(`(() => {
+    const sheet = document.getElementById('draggable-sheet');
+    return Boolean(document.querySelector('.map-screen.is-search-mode'))
+      && Boolean(sheet) && getComputedStyle(sheet).display === 'none';
+  })()`, 8000);
+}
+
 try {
   browser = await openBrowser({ url: `${base}${appPath}`, port: PORT, stub: GPS_STUB });
   // Viewport de móvil real (390×844, DPR 2): la hoja plegable sólo puede dar
@@ -485,8 +507,21 @@ try {
   results.initialBlobs = await countBlobs();
   results.initialFound = await countFoundGlyphs();
   results.glyphDiameter = await glyphDiameter();
-  results.legend = await browser.evaluate(`(document.querySelector('.map-legend')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
-  results.layerLabel = await browser.evaluate(`document.getElementById('map-layer-label')?.textContent || ''`);
+  results.legend = await browser.evaluate(`(document.getElementById('sheet-legend')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
+  results.legendFloating = await browser.evaluate(`Boolean(document.querySelector('.map-legend'))`);
+  results.noTestpunkter = await browser.evaluate(`!/testpunkter/i.test(document.body.textContent || '')`);
+  results.layerButton = await browser.evaluate(`(() => {
+    const btn = document.getElementById('toggle-map-layer');
+    const rect = btn ? btn.getBoundingClientRect() : null;
+    return {
+      text: (btn?.textContent || '').trim(),
+      label: btn?.getAttribute('aria-label') || '',
+      title: btn?.getAttribute('title') || '',
+      width: rect ? Math.round(rect.width) : 0,
+      height: rect ? Math.round(rect.height) : 0,
+      svg: Boolean(btn?.querySelector('svg'))
+    };
+  })()`);
   results.initialView = await browser.evaluate(`(() => {
     const map = window.__testMap;
     const size = map.getSize();
@@ -510,16 +545,41 @@ try {
   // El contador del mapa es el de cabezas encontradas, igual que la insignia de Samling.
   expect(/^\d+\s*\/\s*107$/.test(results.appLabel.trim()), 'app map counter should read findCount / 107, got ' + results.appLabel);
   expect(results.appLabel.trim().startsWith(results.appBadge.trim()), 'app map counter should match the Samling badge (' + results.appBadge + '), got ' + results.appLabel);
-  expect(/Funnet/.test(results.legend) && /Ikke funnet/.test(results.legend), 'map legend should name both states, got ' + results.legend);
-  expect(/Hidden heads/.test(results.legend) && /testpunkter/.test(results.legend),
-    'public legend should name the Hidden heads test points, got ' + results.legend);
+  expect(/Funnet/.test(results.legend) && /Ikke funnet/.test(results.legend), 'sheet legend should name both states, got ' + results.legend);
+  expect(/Hidden heads/.test(results.legend) && !/testpunkter/i.test(results.legend),
+    'public legend should name Hidden heads as a collection, never as test points, got ' + results.legend);
+  expect(!results.legendFloating, 'the floating .map-legend bar must be gone');
+  expect(results.noTestpunkter, '«testpunkter» must not appear anywhere in the UI');
+  expect(results.layerButton.text === '' && results.layerButton.svg,
+    'the layer control should be icon-only, got ' + JSON.stringify(results.layerButton));
+  expect(results.layerButton.label === 'Bytt kartlag · Gråtone' && results.layerButton.title === results.layerButton.label,
+    'the layer control should announce its state through aria-label/title, got ' + JSON.stringify(results.layerButton));
+  expect(results.layerButton.width >= 44 && results.layerButton.height >= 44,
+    'the layer control should be at least 44×44, got ' + results.layerButton.width + '×' + results.layerButton.height);
+  // (c) GPS apagado: la píldora dice el estado, no queda vacía ni oculta.
+  results.gpsOffPill = await browser.evaluate(`(() => {
+    const pill = document.getElementById('map-gps-status');
+    return { text: (pill?.textContent || '').trim(), state: pill?.getAttribute('data-state') || '', hidden: pill?.hidden };
+  })()`);
+  expect(results.gpsOffPill.text === 'GPS av' && results.gpsOffPill.state === 'off' && results.gpsOffPill.hidden === false,
+    'without GPS the pill should read «GPS av», got ' + JSON.stringify(results.gpsOffPill));
   expect(results.initialBlobs === 0, 'below the LOD cut only glyphs are drawn, got ' + results.initialBlobs + ' blobs');
   expect(results.initialFound === 0, 'nothing should be marked found before registering');
   // Glifo de 15-18 px CSS de diámetro (radio 7,5-9 px).
   expect(results.glyphDiameter && results.glyphDiameter.w >= 15 && results.glyphDiameter.w <= 18,
     'glyph diameter should be 15-18 CSS px, got ' + JSON.stringify(results.glyphDiameter));
   // Capa base por defecto: la más neutra (topograatone -> Gråtone).
-  expect(results.layerLabel === 'Gråtone', 'default base layer should be topograatone, got label ' + results.layerLabel);
+  expect(results.layerButton.label === 'Bytt kartlag · Gråtone',
+    'default base layer should be topograatone, got label ' + results.layerButton.label);
+  // El icono sigue sin texto al cambiar de capa: el estado va en aria-label.
+  await browser.evaluate(`document.getElementById('toggle-map-layer').click(), true`);
+  results.layerToggled = await browser.evaluate(`(() => {
+    const btn = document.getElementById('toggle-map-layer');
+    return { label: btn?.getAttribute('aria-label') || '', text: (btn?.textContent || '').trim() };
+  })()`);
+  expect(results.layerToggled.label === 'Bytt kartlag · Topografisk' && results.layerToggled.text === '',
+    'toggling the layer should update aria-label without adding text, got ' + JSON.stringify(results.layerToggled));
+  await browser.evaluate(`document.getElementById('toggle-map-layer').click(), true`);
   // v13: el arranque no encuadra el municipio. Sin permiso concedido se centra
   // en Flekkefjord a zoom 13-14 (sigue por debajo del LOD: sólo glifos).
   expect(results.initialView.zoom >= INITIAL_ZOOM.min && results.initialView.zoom <= INITIAL_ZOOM.max,
@@ -635,8 +695,62 @@ try {
       markerY: markerRect ? Math.round(markerRect.top + markerRect.height / 2) : -1
     };
   })()`);
+  results.fichaChrome = await browser.evaluate(`(() => {
+    const map = document.getElementById('app-leaflet-map');
+    const popup = document.querySelector('.leaflet-popup.head-popup');
+    const card = document.querySelector('.head-popup-card');
+    const thumb = card?.querySelector('.head-popup-thumb .head-photo');
+    const name = card?.querySelector('.head-popup-name');
+    const meta = card?.querySelector('.head-popup-meta');
+    const primary = card?.querySelector('.popup-primary');
+    const actions = card?.querySelector('.head-popup-actions');
+    const legend = document.getElementById('sheet-legend');
+    const viewport = window.innerHeight;
+    const mapRect = map.getBoundingClientRect();
+    const popupRect = popup.getBoundingClientRect();
+    const overlap = Math.max(0, Math.min(mapRect.bottom, popupRect.bottom) - Math.max(mapRect.top, popupRect.top));
+    const free = Math.max(0, mapRect.height - overlap);
+    const thumbRect = thumb ? thumb.getBoundingClientRect() : null;
+    const primaryRect = primary ? primary.getBoundingClientRect() : null;
+    const actionsRect = actions ? actions.getBoundingClientRect() : null;
+    return {
+      freeRatio: Math.round((free / viewport) * 1000) / 1000,
+      sheet: getComputedStyle(document.getElementById('draggable-sheet')).display,
+      legendHeight: Math.round(legend ? legend.getBoundingClientRect().height : 0),
+      controls: getComputedStyle(document.querySelector('.map-gps-controls')).display,
+      gpsPill: getComputedStyle(document.getElementById('map-gps-status')).display,
+      bannerHidden: document.getElementById('map-near-banner').hidden,
+      popupTop: Math.round(popupRect.top),
+      mapTop: Math.round(mapRect.top),
+      thumbWidth: Math.round(thumbRect?.width || 0),
+      thumbHeight: Math.round(thumbRect?.height || 0),
+      name: (name?.textContent || '').trim(),
+      nameSize: name ? getComputedStyle(name).fontSize : '',
+      nameWeight: name ? getComputedStyle(name).fontWeight : '',
+      nameTracking: name ? getComputedStyle(name).letterSpacing : '',
+      meta: (meta?.textContent || '').replace(/\\s+/g, ' ').trim(),
+      primaryText: (primary?.textContent || '').trim(),
+      primaryRatio: actionsRect && primaryRect ? Math.round((primaryRect.width / actionsRect.width) * 100) / 100 : 0
+    };
+  })()`);
   expect(results.fichaGeometry.mode === 'compact',
     'opening a ficha must leave the sheet compact, got ' + JSON.stringify(results.fichaGeometry));
+  expect(results.fichaChrome.sheet === 'none' && results.fichaChrome.legendHeight === 0,
+    'opening a ficha must hide the sheet and its legend, got ' + JSON.stringify(results.fichaChrome));
+  expect(results.fichaChrome.controls === 'none' && results.fichaChrome.gpsPill === 'none' && results.fichaChrome.bannerHidden,
+    'opening a ficha must hide position controls, the GPS pill and the proximity banner, got ' + JSON.stringify(results.fichaChrome));
+  expect(results.fichaChrome.freeRatio >= 0.55,
+    'with the ficha open at least 55 % of the viewport must stay free map, got ' + results.fichaChrome.freeRatio);
+  expect(results.fichaChrome.popupTop >= results.fichaChrome.mapTop + 60,
+    'the ficha must not overlap the floating pills, got ' + JSON.stringify(results.fichaChrome));
+  expect(results.fichaChrome.thumbWidth >= 60 && results.fichaChrome.thumbWidth <= 76
+    && results.fichaChrome.thumbHeight >= 60 && results.fichaChrome.thumbHeight <= 76,
+    'the ficha thumbnail should be roughly 64-72 px, got ' + results.fichaChrome.thumbWidth + '×' + results.fichaChrome.thumbHeight);
+  expect(results.fichaChrome.name.length > 1 && Number(results.fichaChrome.nameWeight) >= 800
+    && parseFloat(results.fichaChrome.nameTracking) < 0,
+    'the piece name should be the display title (800+, negative tracking), got ' + JSON.stringify(results.fichaChrome));
+  expect(results.fichaChrome.primaryText === 'Let her' && results.fichaChrome.primaryRatio >= 0.45 && results.fichaChrome.primaryRatio <= 0.55,
+    'the primary action should take half the row, got ' + JSON.stringify(results.fichaChrome));
   expect(results.fichaGeometry.popupHeight > 0 && results.fichaGeometry.popupHeight <= results.fichaGeometry.viewport * 0.45,
     'the ficha should stay under 45 % of the viewport, got ' + JSON.stringify(results.fichaGeometry));
   expect(results.fichaGeometry.markerY > 0 && results.fichaGeometry.markerY <= results.fichaGeometry.viewport * 0.55,
@@ -675,7 +789,7 @@ try {
     photoSrc: document.querySelector('.leaflet-popup-content .head-photo img')?.getAttribute('src') || '',
     photoNaturalWidth: document.querySelector('.leaflet-popup-content .head-photo img')?.naturalWidth || 0,
     photoHeight: document.querySelector('.leaflet-popup-content .head-photo')?.getBoundingClientRect().height || 0,
-    coordinates: (document.querySelector('.leaflet-popup-content .tabular')?.textContent || '').trim()
+    coordinates: (document.querySelector('.leaflet-popup-content .head-popup-coords')?.textContent || '').trim()
   })`).then(JSON.parse);
   const popupHead = headById.get(results.popup.headId);
   const popupPoint = data.points.find(point => String(point.id) === results.popup.headId);
@@ -707,7 +821,8 @@ try {
     'popup should use the placeholder heads image, got "' + results.popup.photoSrc + '"');
   expect(results.popup.photoNaturalWidth > 0,
     'popup placeholder image should load, got naturalWidth ' + results.popup.photoNaturalWidth);
-  expect(results.popup.photoHeight >= 80, 'popup should show the photo block, got ' + results.popup.photoHeight + 'px');
+  expect(results.popup.photoHeight >= 60 && results.popup.photoHeight <= 76,
+    'popup should show the ~64-72 px thumbnail, got ' + results.popup.photoHeight + 'px');
   // v16: las coordenadas exactas son material de campo: la ficha pública no las enseña.
   expect(results.popup.coordinates === '',
     'public ficha must not show coordinates, got "' + results.popup.coordinates + '"');
@@ -801,17 +916,18 @@ try {
   })()`);
   await browser.waitFor(`!!document.querySelector('.leaflet-popup-content')`, 5000);
   results.foundPopup = await browser.evaluate(`(document.querySelector('.leaflet-popup-content')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
-  expect(/Funnet/.test(results.foundPopup), 'found glyph popup should say Funnet, got ' + results.foundPopup);
+  expect(results.foundPopup.includes('Del oppdagelsen'),
+    'found glyph popup should offer «Del oppdagelsen», got ' + results.foundPopup);
 
-  // 5b. v17b: la ficha de una pieza encontrada ofrece «Del postkort» y reutiliza
+  // 5b. v17c: la ficha de una pieza encontrada ofrece «Del oppdagelsen» y reutiliza
   // la postal existente (canvas 1080×1920, foto oficial y «Bruk eget bilde»),
   // con el mismo camino de compartir/descarga.
   results.foundFichaShare = await browser.evaluate(`(() => {
     const button = document.querySelector('.leaflet-popup-content [data-share-head]');
     return { present: Boolean(button), text: (button?.textContent || '').trim() };
   })()`);
-  expect(results.foundFichaShare.present && results.foundFichaShare.text === 'Del postkort',
-    'the found ficha should offer «Del postkort», got ' + JSON.stringify(results.foundFichaShare));
+  expect(results.foundFichaShare.present && results.foundFichaShare.text === 'Del oppdagelsen',
+    'the found ficha should offer «Del oppdagelsen», got ' + JSON.stringify(results.foundFichaShare));
   await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-share-head]').click(), true`);
   const fichaShareReady = await browser.waitFor(`document.getElementById('share-card-canvas')?.dataset.photo === 'ready'`, 12000);
   results.fichaShareCard = await browser.evaluate(`(() => {
@@ -826,7 +942,7 @@ try {
     };
   })()`);
   expect(fichaShareReady && results.fichaShareCard.open,
-    '«Del postkort» should open the existing share sheet, got ' + JSON.stringify(results.fichaShareCard));
+    '«Del oppdagelsen» should open the existing share sheet, got ' + JSON.stringify(results.fichaShareCard));
   expect(results.fichaShareCard.width === 1080 && results.fichaShareCard.height === 1920,
     'the ficha postcard should reuse the 1080×1920 canvas, got ' + JSON.stringify(results.fichaShareCard));
   expect(results.fichaShareCard.fileInput && results.fichaShareCard.controls.indexOf('Bruk eget bilde') !== -1,
@@ -1023,7 +1139,7 @@ try {
   results.previewGlyphs = await countGlyphs();
   results.previewHidden = await countHiddenGlyphs();
   results.previewLabel = await countLabel();
-  results.previewLegend = await browser.evaluate(`(document.querySelector('.map-legend')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
+  results.previewLegend = await browser.evaluate(`(document.getElementById('sheet-legend')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
   expect(previewReady, 'preview should draw ' + previewCount + ' Hidden head ring glyphs, got ' + results.previewHidden);
   expect(results.previewGlyphs === allHeads, 'preview glyphs should be ' + allHeads + ', got ' + results.previewGlyphs);
   expect(/\/\s*107$/.test(results.previewLabel.trim()), 'preview must not change the Jernhoder counter, got ' + results.previewLabel);
@@ -1064,7 +1180,7 @@ try {
   results.offGlyphs = await countGlyphs();
   results.offHidden = await countHiddenGlyphs();
   results.offLabel = await countLabel();
-  results.offLegend = await browser.evaluate(`(document.querySelector('.map-legend')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
+  results.offLegend = await browser.evaluate(`(document.getElementById('sheet-legend')?.textContent || '').replace(/\\s+/g, ' ').trim()`);
   expect(offReady && results.offGlyphs === totalHeads, '?preview=0 should draw exactly ' + totalHeads + ' glyphs, got ' + results.offGlyphs);
   expect(results.offHidden === 0, '?preview=0 should draw no Hidden heads, got ' + results.offHidden);
   expect(/\/\s*107$/.test(results.offLabel.trim()), '?preview=0 counter should stay findCount / 107, got ' + results.offLabel);
@@ -1110,8 +1226,8 @@ try {
     'a piece without photo should use the placeholder image, got "' + results.offCatalog.photo + '"');
   expect(/^(Funnet|Ikke funnet)$/.test(results.offCatalog.state),
     'each card should show its found state, got "' + results.offCatalog.state + '"');
-  expect(/^\d+ m$|^\d+\.\d km$/.test(results.offCatalog.distance),
-    'each card should show a distance in m or km, got "' + results.offCatalog.distance + '"');
+  expect(/^\d+ m unna$|^\d+,\d km unna$/.test(results.offCatalog.distance),
+    'each card should show a distance with the shared helper, got "' + results.offCatalog.distance + '"');
   expect(await openMapScreen(), '?preview=0 map should stay mounted after visiting Utforsk');
 
   // 9. Hoja en dos estados: v16 abre PLEGADA (selector + «Nærmeste») para que
@@ -1150,7 +1266,8 @@ try {
     'expanding should grow the sheet (' + sheetCollapsedSizes.sheet + ' -> ' + results.sheetExpandedSizes.sheet + ')');
   expect(results.sheetExpandedSizes.map < sheetCollapsedSizes.map,
     'expanding should give part of the height back (' + sheetCollapsedSizes.map + ' -> ' + results.sheetExpandedSizes.map + ')');
-  expect(results.sheetExpandedSizes.legend > 0, 'the legend must stay visible with the sheet expanded');
+  expect(results.sheetExpandedSizes.legend > 0 && results.sheetExpandedSizes.legend <= 20,
+    'the legend must stay a single visible line inside the sheet (' + results.sheetExpandedSizes.legend + 'px)');
   expect(results.sheetExpandedHaptics.filter(pattern => pattern === 12).length === 1,
     'snapping the sheet should fire one 12 ms pulse, got ' + JSON.stringify(results.sheetExpandedHaptics));
 
@@ -1275,6 +1392,19 @@ try {
     'the opened ficha should name the nearest head, got "' + results.nearestOpened.popup + '"');
   expect(results.nearestOpened.openCalls === 0, 'the nearest row must not call window.open, got ' + results.nearestOpened.openCalls);
   expect(results.nearestOpened.sameHref, 'the nearest row must not navigate away from the app');
+  // (d) La ficha con fix enseña la distancia con el helper compartido (<1000 m).
+  results.nearestCard = await browser.evaluate(`(() => {
+    const card = document.querySelector('.head-popup-card');
+    return {
+      zone: card?.querySelector('.head-popup-meta')?.textContent || '',
+      primary: (card?.querySelector('.popup-primary')?.textContent || '').trim(),
+      thumb: Math.round(card?.querySelector('.head-popup-thumb .head-photo')?.getBoundingClientRect().height || 0)
+    };
+  })()`);
+  expect(/· \d+ m unna$/.test(results.nearestCard.zone.replace(/\\s+/g, ' ').trim()),
+    'with a close fix the compact card should read «NNN m unna», got "' + results.nearestCard.zone + '"');
+  expect(results.nearestCard.primary === 'Let her' && results.nearestCard.thumb >= 60 && results.nearestCard.thumb <= 76,
+    'the compact card should keep «Let her» and its thumbnail, got ' + JSON.stringify(results.nearestCard));
 
   // 10b. Con la geolocalización concedida el arranque se centra en el usuario a
   // zoom 13-14, sin encuadre municipal y sin saltar al zoom 16 del primer fix.
@@ -1427,8 +1557,8 @@ try {
     'head card label should name the piece and its zone, got "' + results.utforskCatalog.label + '"');
   expect(/^(Funnet|Ikke funnet)$/.test(results.utforskCatalog.state),
     'head card should show its found state, got "' + results.utforskCatalog.state + '"');
-  expect(/^\d+ m$|^\d+\.\d km$/.test(results.utforskCatalog.distance),
-    'head card should show a distance in m or km, got "' + results.utforskCatalog.distance + '"');
+  expect(/^\d+ m unna$|^\d+,\d km unna$/.test(results.utforskCatalog.distance),
+    'head card should show a distance with the shared helper, got "' + results.utforskCatalog.distance + '"');
   expect(results.utforskCatalog.placeholder && /placeholder-heads\.webp$/.test(results.utforskCatalog.photo)
     && results.utforskCatalog.lazy === 'lazy' && results.utforskCatalog.naturalWidth > 0,
     'a piece without photo should show the lazy placeholder, got ' + JSON.stringify(results.utforskCatalog));
@@ -1748,6 +1878,58 @@ try {
   expect(results.spotlightNav.openCalls === 0 && results.spotlightNav.sameHref,
     '«Finn denne nå» must stay inside the app, got ' + JSON.stringify(results.spotlightNav));
 
+  // 15b. (h) v17c: si Utforsk se pintó sin fix, la protagonista determinista se
+  // recalcula al llegar el primer fix (sin recargar): pasa a la pieza no
+  // encontrada más cercana y su distancia se vuelve legible.
+  results.foundBeforeSpotlight = await browser.evaluate(`JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}').foundHeadIds || []`);
+  const foundBeforeSet = new Set(results.foundBeforeSpotlight.map(String));
+  const nearestUnfoundToFix = data.points
+    .filter(point => !foundBeforeSet.has(String(point.id)))
+    .map(point => ({ point, meters: haversine(GPS_FIX.lat, GPS_FIX.lng, Number(point.latitude), Number(point.longitude)) }))
+    .sort((a, b) => a.meters - b.meters)[0];
+  await browser.evaluate(`window.__gpsManual = true; true`);
+  await browser.evaluate(`document.querySelector('[data-jump="underveis"]').click(), true`);
+  await browser.waitFor(`!!document.getElementById('gps-toggle')`, 6000);
+  const gpsToggleLabel = await browser.evaluate(`(document.getElementById('gps-toggle')?.textContent || '').trim()`);
+  if (gpsToggleLabel === 'Bruk GPS') await browser.evaluate(`document.getElementById('gps-toggle').click(), true`);
+  const watchArmed = await browser.waitFor(`(window.__gpsWatchCalls || 0) > 0`, 6000);
+  expect(watchArmed, 'the manual GPS stub should arm watchPosition before the fix');
+  await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
+  const spotlightNoFixReady = await browser.waitFor(`!!document.getElementById('spotlight-slot')`, 6000);
+  results.spotlightBeforeFix = await browser.evaluate(`(() => {
+    const slot = document.getElementById('spotlight-slot');
+    return {
+      fix: slot?.dataset.spotlightFix || '',
+      id: slot?.querySelector('[data-spotlight-head]')?.dataset.spotlightHead || '',
+      name: (slot?.querySelector('.spotlight-name')?.textContent || '').trim()
+    };
+  })()`);
+  expect(spotlightNoFixReady && nearestUnfoundToFix && results.spotlightBeforeFix.fix === '0',
+    'without a fix the protagonist should start deterministic, got ' + JSON.stringify(results.spotlightBeforeFix));
+  await browser.evaluate(`window.__gpsCb({ coords: { latitude: ${GPS_FIX.lat}, longitude: ${GPS_FIX.lng}, accuracy: ${GPS_FIX.accuracy} }, timestamp: Date.now() })`);
+  const spotlightRecalculated = await browser.waitFor(`(() => {
+    const slot = document.getElementById('spotlight-slot');
+    return slot?.dataset.spotlightFix === '1'
+      && slot.querySelector('[data-spotlight-head]')?.dataset.spotlightHead === ${JSON.stringify(String(nearestUnfoundToFix.point.id))};
+  })()`, 8000);
+  results.spotlightAfterFix = await browser.evaluate(`(() => {
+    const slot = document.getElementById('spotlight-slot');
+    return {
+      fix: slot?.dataset.spotlightFix || '',
+      id: slot?.querySelector('[data-spotlight-head]')?.dataset.spotlightHead || '',
+      name: (slot?.querySelector('.spotlight-name')?.textContent || '').trim(),
+      kicker: (slot?.querySelector('.spotlight-kicker')?.textContent || '').trim(),
+      meta: (slot?.querySelector('.spotlight-meta')?.textContent || '').trim()
+    };
+  })()`);
+  expect(spotlightRecalculated && results.spotlightAfterFix.id === String(nearestUnfoundToFix.point.id),
+    'the first fix should recalculate the protagonist to the nearest unfound piece ('
+    + String(nearestUnfoundToFix.point.id) + '), got ' + JSON.stringify(results.spotlightAfterFix));
+  expect(results.spotlightAfterFix.kicker === 'Nærmeste jernhode',
+    'the recalculated protagonist should say it is the nearest piece, got "' + results.spotlightAfterFix.kicker + '"');
+  expect(/· \d+ m unna$|· \d+,\d km unna$/.test(results.spotlightAfterFix.meta),
+    'the protagonist should show zone + readable distance, got "' + results.spotlightAfterFix.meta + '"');
+
   // 16. Barra de proximidad + revelación + postal, con geolocalización real por
   // CDP. La pieza #024 («Nonknuten») está a más de 400 m de cualquier otra, así
   // que a 18/20/30 m el objetivo es determinista.
@@ -1761,6 +1943,21 @@ try {
   await browser.evaluate(`window.__permState = 'granted'; window.__geoReal = true; true`);
   expect(await patchLeaflet(), 'proximity page should expose Leaflet before mounting the map');
   expect(await openMapScreen(), 'proximity map screen should mount Leaflet');
+  // (c)/(f) v17c: la píldora habla claro y el panel NO aparece solo; sólo tras
+  // pulsar «Let her» en la ficha de la pieza más cercana.
+  await sleep(1200);
+  results.proximityBeforeSearch = await browser.evaluate(`(() => ({
+    hidden: document.getElementById('map-near-banner')?.hidden,
+    search: Boolean(document.querySelector('.map-screen.is-search-mode')),
+    sheet: getComputedStyle(document.getElementById('draggable-sheet')).display,
+    pill: (document.getElementById('map-gps-status')?.textContent || '').trim()
+  }))()`);
+  expect(results.proximityBeforeSearch.hidden === true && results.proximityBeforeSearch.search === false,
+    'the proximity panel must stay hidden until «Let her», got ' + JSON.stringify(results.proximityBeforeSearch));
+  expect(/^GPS på · nærmeste \d+ m$/.test(results.proximityBeforeSearch.pill),
+    'the GPS pill should read «GPS på · nærmeste N m», got "' + results.proximityBeforeSearch.pill + '"');
+  const searchAt18 = await enterSearchForNearest();
+  expect(searchAt18, '«Let her» should open the search mode and retract the sheet');
   const barReady = await browser.waitFor(`(() => {
     const banner = document.getElementById('map-near-banner');
     const text = document.getElementById('map-near-text')?.textContent || '';
@@ -1787,6 +1984,8 @@ try {
   await browser.evaluate(`window.__permState = 'granted'; window.__geoReal = true; true`);
   expect(await patchLeaflet(), 'validation page should expose Leaflet before mounting the map');
   expect(await openMapScreen(), 'validation map screen should mount Leaflet');
+  const searchAt20 = await enterSearchForNearest();
+  expect(searchAt20, 'the second scenario should also enter search through «Let her»');
   const barStill = await browser.waitFor(`(() => {
     const banner = document.getElementById('map-near-banner');
     return Boolean(banner && !banner.hidden) && /Jeg fant hodet!/.test(document.getElementById('map-near-open')?.textContent || '');
@@ -2097,6 +2296,7 @@ try {
   await browser.evaluate(`window.__permState = 'granted'; window.__geoReal = true; true`);
   expect(await patchLeaflet(), 'field page should expose Leaflet before mounting the map');
   expect(await openMapScreen(), 'field map screen should mount Leaflet');
+  expect(await enterSearchForNearest(), '?field=1 search should also start from «Let her»');
   const fieldBar = await browser.waitFor(`(() => {
     const banner = document.getElementById('map-near-banner');
     return Boolean(banner && !banner.hidden) && /Jeg fant hodet!/.test(document.getElementById('map-near-open')?.textContent || '');
@@ -2134,14 +2334,18 @@ try {
   // 16f. v17b: con ?field=1 la ficha de la pieza encontrada también comparte su
   // postal reutilizando el canvas 1080×1920, con su foto oficial y el /110.
   await browser.waitFor(`!!document.querySelector('.search-zone-glyph.is-found')`, 6000);
+  // La pieza de la postal (?field=1, foto propia) se busca por nombre: en este
+  // punto hay varios hallazgos y el primero del DOM no es necesariamente ella.
   await browser.evaluate(`(() => {
-    const found = document.querySelector('.search-zone-glyph.is-found');
+    const found = Array.from(document.querySelectorAll('.search-zone-glyph.is-found'))
+      .find(node => (node.getAttribute('aria-label') || '').includes(${JSON.stringify(ISOLATED_TARGET.name)}))
+      || document.querySelector('.search-zone-glyph.is-found');
     found.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
   })()`);
   await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-share-head]')`, 5000);
   results.fieldFichaShareBtn = await browser.evaluate(`(document.querySelector('.leaflet-popup-content [data-share-head]')?.textContent || '').trim()`);
-  expect(results.fieldFichaShareBtn === 'Del postkort',
-    '?field=1 found ficha should offer «Del postkort», got "' + results.fieldFichaShareBtn + '"');
+  expect(results.fieldFichaShareBtn === 'Del oppdagelsen',
+    '?field=1 found ficha should offer «Del oppdagelsen», got "' + results.fieldFichaShareBtn + '"');
   await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-share-head]').click(), true`);
   const fieldFichaReady = await browser.waitFor(`document.getElementById('share-card-canvas')?.dataset.photo === 'ready'`, 12000);
   results.fieldFichaCard = await browser.evaluate(`(() => {

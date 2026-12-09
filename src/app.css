@@ -26,9 +26,10 @@
 
       --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 
-      /* Apple HIG / Emil Kowalski Motion Curves */
-      --ease-ios: cubic-bezier(0.25, 1, 0.35, 1);
-      --ease-spring: cubic-bezier(0.22, 1.35, 0.36, 1);
+      /* Apple HIG (WWDC fluid interfaces), capa Jernhoder: las curvas son
+         tokens de proyecto, no valores sueltos por componente. */
+      --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
       --ease-bounce: cubic-bezier(0.34, 1.65, 0.54, 1);
       --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
       --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
@@ -556,35 +557,44 @@
       align-items: center;
       pointer-events: none;
     }
-    .map-legend {
-      position: absolute;
-      top: 64px;
-      left: 12px;
-      z-index: 640;
+    /* v17c · Leyenda en la hoja: una línea, sin caja, en --muted. La forma
+       distingue la colección hermana (anillo) del estado (punto relleno). */
+    .sheet-legend {
       display: flex;
-      gap: 10px;
       align-items: center;
-      padding: 7px 11px;
-      border-radius: 999px;
-      background: var(--surface-glass);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.65);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--ink);
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 2px 0 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--muted);
+      font-size: 10.5px;
+      font-weight: 500;
+      line-height: 1.3;
+      letter-spacing: 0.01em;
       pointer-events: none;
     }
-    .map-legend i {
-      width: 9px;
-      height: 9px;
+    .sheet-legend span { display: inline-flex; align-items: center; gap: 4px; }
+    .sheet-legend .legend-dot {
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       display: inline-block;
-      margin-right: 4px;
-      border: 1.5px solid var(--paper);
-      vertical-align: -1px;
+      flex: 0 0 auto;
     }
+    .sheet-legend .legend-dot.is-found { background: var(--accent-found); }
+    .sheet-legend .legend-dot.is-missing { background: var(--accent-jernhoder); }
+    .sheet-legend .legend-ring {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      flex: 0 0 auto;
+      background: transparent;
+      border: 1.5px solid var(--accent-hidden);
+    }
+    .sheet-legend .legend-sep { color: var(--muted); opacity: 0.6; }
     .zone-chips {
       display: flex;
       gap: 6px;
@@ -665,6 +675,7 @@
     }
     .map-gps-status[hidden] { display: none; }
     .map-gps-status[data-state="searching"] { color: var(--muted); }
+    .map-gps-status[data-state="off"] { color: var(--muted); font-weight: 600; }
     .map-gps-status[data-state="denied"] {
       background: var(--accent);
       border-color: var(--accent);
@@ -937,11 +948,23 @@
       pointer-events: none;
     }
 
-    /* Leyenda: el anillo de Hidden heads se dibuja hueco (forma, no sólo color). */
-    .map-legend i.legend-ring {
-      background: transparent;
-      border: 2px solid var(--accent-hidden);
+    /* v17c · Capas sólo icono: caja táctil de 44×44, material translúcido y el
+       estado en aria-label/title (nunca un texto visible que baile). */
+    .map-pill.map-layer-btn {
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      padding: 0;
+      justify-content: center;
+      border: 1px solid rgba(32, 44, 40, 0.08);
+      border-radius: 16px;
+      background: var(--paper-glass);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      cursor: pointer;
     }
+    .map-layer-btn .icon { width: 20px; height: 20px; color: var(--forest); }
+    .map-layer-btn:active { transform: scale(0.96); }
 
     /* WCAG 2.1 · dianas táctiles: los controles que se pulsan con el pulgar
        llegan a 44×44 px. Los iconos redondos conservan su círculo de 36 px y
@@ -982,12 +1005,12 @@
     .map-pill {
       pointer-events: auto;
       background: var(--surface-glass);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.65);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      border: 1px solid rgba(32, 44, 40, 0.08);
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
       padding: 8px 13px;
-      border-radius: 12px;
+      border-radius: 16px;
       font-size: 12.5px;
       font-weight: 700;
       display: inline-flex;
@@ -1709,30 +1732,140 @@
     .head-catalog .head-card-zone,
     .head-catalog .head-card-meta span { font-size: 10px; }
 
-    /* Ficha del mapa: «Let her» es la acción principal, una sola. */
-    .popup-primary-row { margin-top: 8px; }
-    .popup-primary {
-      width: 100%;
-      justify-content: center;
-      min-height: 44px;
-      padding: 0 16px;
-      font-size: 12.5px;
+    /* v17c · Ficha compacta anclada al pin (capa Apple Jernhoder).
+       Una unidad: miniatura ~1/4, título protagonista con tracking negativo,
+       zona + distancia subordinadas y acciones alineadas. El popup nace del
+       marcador (transform-origin abajo) y el chrome translúcido no se apila:
+       con la ficha abierta la hoja y los controles se retiran. */
+    .head-popup .leaflet-popup-content-wrapper {
+      background: var(--paper);
+      border: 1px solid rgba(32, 44, 40, 0.08);
+      border-radius: 20px;
+      box-shadow: 0 18px 44px rgba(20, 33, 27, 0.2);
+      padding: 0;
+      overflow: hidden;
     }
-
-    /* La hoja de Leaflet pinta los enlaces en azul con `.leaflet-container a`
-       (0,1,1): la ficha necesita más especificidad para usar la paleta. */
-    .leaflet-popup-content .popup-link { color: var(--ink); }
-
-    /* v17b: la ficha del mapa ocupa como mucho ~42 % del viewport (38-45 %);
-       si el contenido no cabe, se desplaza dentro del popup. El autoPan y la
-       hoja compacta dejan el pin y el mapa libres en la mitad superior. */
     .head-popup .leaflet-popup-content {
+      margin: 0;
       max-height: 42vh;
       max-height: 42dvh;
       overflow-y: auto;
       overscroll-behavior: contain;
       -webkit-overflow-scrolling: touch;
+      font-family: var(--font);
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--ink);
     }
+    .head-popup .leaflet-popup-tip {
+      background: var(--paper);
+      border: 1px solid rgba(32, 44, 40, 0.08);
+      box-shadow: none;
+    }
+    .head-popup .leaflet-popup-close-button { display: none; }
+    .head-popup-card {
+      display: grid;
+      grid-template-columns: 68px minmax(0, 1fr);
+      column-gap: 12px;
+      row-gap: 10px;
+      padding: 12px;
+      /* Ancho fijo de tarjeta, no shrink-to-fit: Leaflet mide scrollWidth y el
+         grid de dos columnas colapsaría la de texto si el contenido mandara. */
+      width: 272px;
+      max-width: calc(100vw - 48px);
+      transform-origin: 50% 100%;
+      animation: fichaIn 240ms var(--ease-ios) both;
+    }
+    @keyframes fichaIn {
+      from { opacity: 0; transform: translateY(6px) scale(0.98); }
+      to { opacity: 1; transform: none; }
+    }
+    .head-popup-thumb { grid-column: 1; grid-row: 1; }
+    .head-popup-thumb .head-photo { height: 68px !important; border-radius: 12px; }
+    .head-popup-body {
+      grid-column: 2;
+      grid-row: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .head-popup-kicker {
+      display: block;
+      margin-bottom: 2px;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      line-height: 1.2;
+      text-transform: uppercase;
+      color: var(--accent-hidden);
+    }
+    .head-popup-name {
+      display: block;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.18;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .head-popup-meta {
+      margin: 3px 0 0;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.35;
+      letter-spacing: 0;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .head-popup-coords { margin: 2px 0 0; font-size: 10.5px; color: var(--muted); }
+    .head-popup-note { margin: 4px 0 0; font-size: 10.5px; line-height: 1.3; color: var(--muted); }
+    .head-popup-actions {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .popup-primary {
+      width: 50%;
+      flex: 0 0 50%;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+    .head-popup-actions .popup-directions {
+      margin-left: auto;
+      min-height: 44px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0;
+      color: var(--ink);
+      opacity: 0.72;
+    }
+    .head-popup-actions .popup-directions:hover,
+    .head-popup-actions .popup-directions:focus-visible { color: var(--accent); opacity: 1; }
+
+    /* Mientras la ficha está abierta el mapa se queda solo: fuera banner,
+       hoja, píldora y controles de posición. En modo búsqueda la hoja también
+       se retira (su leyenda y sus chips se van con ella). */
+    .map-screen.is-ficha-open #draggable-sheet,
+    .map-screen.is-ficha-open .map-gps-controls,
+    .map-screen.is-ficha-open .map-near-banner,
+    .map-screen.is-ficha-open #map-gps-status,
+    .map-screen.is-search-mode #draggable-sheet { display: none; }
+
+    /* La hoja de Leaflet pinta los enlaces en azul con `.leaflet-container a`
+       (0,1,1): la ficha necesita más especificidad para usar la paleta. */
+    .leaflet-popup-content .popup-link { color: var(--ink); }
 
     /* v17b: la revelación es el momento de celebración. Fondo oscuro cálido de la
        bienvenida (--night) con foto y rebote elástico; textos en papel. Contraste
@@ -1919,6 +2052,36 @@
       cursor: pointer;
     }
     .share-photo-btn { display: inline-flex; align-items: center; justify-content: center; }
+
+    /* Feedback en pointerdown (clase is-pressed del runtime), no al soltar:
+       scale 0.96 con el token de muelle. Un solo valor para botones, chips,
+       tarjetas y píldoras; la jerarquía la da el peso, no el rebote. */
+    .btn.is-pressed,
+    .chip.is-pressed,
+    .map-pill.is-pressed,
+    .tab-item.is-pressed,
+    .trail-card.is-pressed,
+    .card-interactive.is-pressed,
+    .icon-btn.is-pressed,
+    .sheet-toggle.is-pressed,
+    .map-near-open.is-pressed {
+      transform: scale(0.96);
+      transition: transform var(--t-tap) var(--ease-spring);
+    }
+
+    /* Sin transparencia: el chrome se vuelve papel sólido, sin blur. */
+    @media (prefers-reduced-transparency: reduce) {
+      .map-pill,
+      .map-layer-btn,
+      .bottom-sheet,
+      .nav-top,
+      .map-near-banner,
+      .head-popup .leaflet-popup-content-wrapper {
+        background: var(--paper);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+    }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {

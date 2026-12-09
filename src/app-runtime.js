@@ -186,7 +186,7 @@
         locale: 'nb-NO',
         letHer: 'Let her',
         directions: 'Veibeskrivelse',
-        shareFromHead: 'Del postkort',
+        shareFromHead: 'Del oppdagelsen',
         nearBarTitle: 'Du er i nærheten. Se deg rundt i steinen.',
         nearBarFound: 'Du er ved et funnet jernhode ({name}) — allerede i samlingen din.',
         foundCta: 'Jeg fant hodet!',
@@ -1219,6 +1219,13 @@
       if (state.screen !== targetId && direction === 'push') {
         state.history.push(state.screen);
       }
+      // Salir de Kart cierra el modo búsqueda: el panel de proximidad sólo vive
+      // allí donde el usuario lo abrió.
+      if (targetId !== 'kart' && mapSearchActive) {
+        mapSearchActive = false;
+        setSearchChrome(false);
+        hideMapNearBanner();
+      }
       // GPS er globalt: sporingen fortsetter på tvers av skjermer, så en aktiv
       // økt overlever navigering mellom Utforsk, Kart, Detaljer, Underveis og
       // Min samling. Den stopper bare når brukeren slår den av selv.
@@ -1488,6 +1495,7 @@
 
     function onGpsFix(position) {
       if (!state.gpsActive) return; // fiks som kommer etter at GPS ble slått av
+      const hadFix = Boolean(mapGpsLastFix);
       const trail = getSelectedTrail();
       const target = state.selectedHead || (trail && trail.lat != null ? trail : { lat: 58.302, lng: 6.652 });
       const meters = haversineMeters(
@@ -1507,6 +1515,7 @@
       updateProximity(Math.max(0, Math.round(smoothGpsDistance(meters))));
       syncProximityUI();
       syncGpsButton();
+      onFirstSpotlightFix(hadFix);
     }
 
     let gpsStarting = false;
@@ -1580,35 +1589,48 @@
     let mapGpsUnlockArmed = true;
     let mapFoundArmed = true;
     let mapHintRequested = false;
+    // v17c: el panel de proximidad sólo existe en modo búsqueda activa, es decir,
+    // después de «Let her». Sin búsqueda, el mapa no invita a validar nada.
+    let mapSearchActive = false;
 
-    function setMapGpsStatus(text, kind) {
+    function setMapGpsStatus(text, kind, detail) {
       const pill = document.getElementById('map-gps-status');
       if (!pill) return;
       pill.hidden = false;
       pill.textContent = text;
       pill.setAttribute('data-state', kind || 'active');
+      // La precisión ± vive en title/aria-label: la píldora sólo enseña lo que
+      // cambia la decisión del usuario (GPS encendido y distancia más cercana).
+      const label = detail ? `${text} · ${detail}` : text;
+      pill.title = label;
+      pill.setAttribute('aria-label', label);
       const btn = document.getElementById('map-gps-btn');
       if (btn) btn.setAttribute('aria-pressed', String(mapGpsActive));
       const off = document.getElementById('map-gps-off');
-      if (off) off.hidden = false;
+      if (off) off.hidden = kind === 'off';
     }
 
+    // GPS av no es un hueco: la píldora dice el estado con la misma calma.
     function hideMapGpsStatus() {
-      const pill = document.getElementById('map-gps-status');
-      if (pill) {
-        pill.hidden = true;
-        pill.textContent = '';
-      }
-      const off = document.getElementById('map-gps-off');
-      if (off) off.hidden = true;
+      setMapGpsStatus('GPS av', 'off', 'GPS er slått av');
+      const btn = document.getElementById('map-gps-btn');
+      if (btn) btn.setAttribute('aria-pressed', 'false');
+    }
+
+    // Distancia de la píldora: metros redondeados en corto y kilómetros con coma
+    // a partir de 1 km (la misma regla que la ficha y el catálogo).
+    function mapGpsNearestSuffix(meters) {
+      if (meters == null || !isFinite(meters)) return '';
+      if (Math.round(meters) < 1000) return ' · nærmeste ' + roundedMapDistance(meters) + ' m';
+      return ' · nærmeste ' + (meters / 1000).toFixed(1).replace('.', ',') + ' km';
     }
 
     function nearestVerifiedHead(lat, lng, list) {
       const pool = Array.isArray(list) ? list : verifiedHeads;
       if (!Array.isArray(pool) || !pool.length) return null;
       let best = null;
-      // El radar y el aviso de proximidad son sólo de Jernhoder: los testpunkts
-      // de Hidden heads no abren registro ni tocan los contadores.
+      // El radar y el aviso de proximidad son sólo de Jernhoder: las piezas
+      // Hidden heads no abren registro ni tocan los contadores.
       pool.filter(head => headCollection(head) !== 'hidden_head').forEach((head) => {
         if (typeof head.latitude !== 'number' || typeof head.longitude !== 'number') return;
         const meters = haversineMeters(lat, lng, head.latitude, head.longitude);
@@ -1708,6 +1730,7 @@
 
     // Una barra, un botón. Nada de alert(): el hallazgo se confirma en el mapa.
     function showProximityBar(kind, meters, head) {
+      if (!mapSearchActive) return;
       const banner = document.getElementById('map-near-banner');
       const text = document.getElementById('map-near-text');
       const open = document.getElementById('map-near-open');
@@ -1763,6 +1786,12 @@
     }
 
     function updateMapGpsProximity(meters, head, alreadyFound) {
+      // Sin búsqueda activa no hay panel, ni aviso, ni pulso: la proximidad es
+      // una respuesta al gesto «Let her», no una alarma permanente del mapa.
+      if (!mapSearchActive) {
+        hideMapNearBanner();
+        return;
+      }
       if (alreadyFound) {
         // Una pieza que ya está en la colección no dispara «nuevo hallazgo»: la
         // barra sólo sirve para enseñarla a alguien.
@@ -1793,8 +1822,21 @@
       }
     }
 
+    // v17c: al entrar en búsqueda con un fix ya disponible, el panel se pinta de
+    // inmediato; después manda el watch, que lo actualiza con la media móvil.
+    function showSearchProximity() {
+      if (!mapSearchActive || !mapGpsLastFix) return;
+      const near = nearestHeadsByState(mapGpsLastFix.lat, mapGpsLastFix.lng);
+      const target = near.unfound || near.found || null;
+      if (!target) return;
+      mapGpsNearest = target;
+      const smoothed = smoothMapDistance(target.meters, target.head.id);
+      updateMapGpsProximity(roundedMapDistance(smoothed), target.head, isHeadFound(target.head));
+    }
+
     function onMapGpsFix(position) {
       if (!mapGpsActive) return;
+      const hadFix = Boolean(mapGpsLastFix);
       const lat = position.coords.latitude;
       const lng = position.coords.longitude;
       const accuracy = Math.round(position.coords.accuracy || 0);
@@ -1814,8 +1856,9 @@
         target = near.found;
       }
       mapGpsNearest = target || nearestVerifiedHead(lat, lng);
-      const nearest = mapGpsNearest ? ' · nærmeste ' + roundedMapDistance(mapGpsNearest.meters) + ' m' : '';
-      setMapGpsStatus('GPS aktiv · ±' + accuracy + ' m' + nearest, 'active');
+      const nearest = mapGpsNearest ? mapGpsNearestSuffix(mapGpsNearest.meters) : '';
+      setMapGpsStatus('GPS på' + nearest, 'active', 'Nøyaktighet ±' + accuracy + ' m');
+      onFirstSpotlightFix(hadFix);
       syncSheetNearest();
       if (target) {
         // Distancia suavizada y redondeada: la barra no parpadea en metros.
@@ -1851,6 +1894,8 @@
       mapGpsNearArmed = true;
       mapGpsUnlockArmed = true;
       mapFoundArmed = true;
+      mapSearchActive = false;
+      setSearchChrome(false);
       hideMapNearBanner();
       hideMapGpsStatus();
       syncSheetNearest();
@@ -1943,8 +1988,8 @@
       if (!mapGpsActive || !mapGpsLastFix) return;
       const nearest = mapGpsNearest || nearestVerifiedHead(mapGpsLastFix.lat, mapGpsLastFix.lng);
       mapGpsNearest = nearest;
-      const suffix = nearest ? ' · nærmeste ' + Math.round(nearest.meters) + ' m' : '';
-      setMapGpsStatus('GPS aktiv · ±' + (mapGpsLastFix.accuracy || 0) + ' m' + suffix, 'active');
+      const suffix = nearest ? mapGpsNearestSuffix(nearest.meters) : '';
+      setMapGpsStatus('GPS på' + suffix, 'active', 'Nøyaktighet ±' + (mapGpsLastFix.accuracy || 0) + ' m');
     }
 
     // GPS er globalt: når fanen blir synlig igjen (eller appen får fokus etter å
@@ -2047,6 +2092,10 @@
         return;
       }
       hideMapNearBanner();
+      // Hallazgo confirmado: la búsqueda termina y la hoja vuelve al mapa
+      // cuando se cierre la revelación.
+      mapSearchActive = false;
+      setSearchChrome(false);
       const isNew = registerFoundHead(head);
       openReveal(head, isNew);
     }
@@ -2685,7 +2734,7 @@
                 <p class="xs muted mt-2">Personlig fremdrift · ingen poengtavle</p>
               </div>
 
-              ${spotlightCardHtml(spotlight)}
+              <div id="spotlight-slot" data-spotlight-fix="${hasSpotlightFix() ? '1' : '0'}">${spotlightCardHtml(spotlight)}</div>
 
               <div class="row between mt-4">
                 <h2 class="section-label tabular" id="head-count" style="margin:0">Hidden Heads som passer (${heads.length})</h2>
@@ -2719,13 +2768,13 @@
               <div class="map-floating-top">
                 <span class="map-pill" id="verified-count">${icons.jernhoder}<span class="tabular" id="verified-count-value">${state.foundCount} / ${state.totalHeads}</span></span>
                 <span class="map-pill weather-pill" id="weather-kart" hidden></span>
-                <button class="map-pill" id="toggle-map-layer" style="border:0;cursor:pointer">
-                  ${icons.layers} <span id="map-layer-label">${mapStyleLabel()}</span>
+                <button class="map-pill map-layer-btn" id="toggle-map-layer" type="button" aria-label="Bytt kartlag · ${mapStyleLabel()}" title="Bytt kartlag · ${mapStyleLabel()}">
+                  ${icons.layers}
                 </button>
               </div>
               <div class="map-stage">
                 <div id="app-leaflet-map" class="map-canvas"></div>
-                <span class="map-pill map-gps-status" id="map-gps-status" role="status" aria-live="polite" data-state="searching" hidden></span>
+                <span class="map-pill map-gps-status" id="map-gps-status" role="status" aria-live="polite" data-state="off" title="GPS er slått av" aria-label="GPS av">GPS av</span>
                 <div class="map-near-banner" id="map-near-banner" role="status" aria-live="polite" hidden>
                   <p id="map-near-text">${t('nearBarTitle')}</p>
                   <button class="map-near-open" type="button" id="map-near-open">${t('foundCta')}</button>
@@ -2733,11 +2782,6 @@
                 <div class="map-gps-controls">
                   <button class="map-pill map-gps-btn" type="button" id="map-gps-btn" aria-pressed="false">${icons.pin} Min posisjon</button>
                   <button class="map-pill map-gps-off" type="button" id="map-gps-off" hidden>Slå av</button>
-                </div>
-                <div class="map-legend" aria-label="Tegnforklaring">
-                  <span><i style="background:var(--accent-found)"></i>Funnet</span>
-                  <span><i style="background:var(--accent-jernhoder)"></i>Ikke funnet</span>
-                  ${previewModeEnabled() ? '<span><i class="legend-ring"></i>Hidden heads · testpunkter</span>' : ''}
                 </div>
               </div>
               <div class="bottom-sheet ${sheetModeClass(state.sheetMode)}" id="draggable-sheet" data-sheet-mode="${state.sheetMode}">
@@ -2755,6 +2799,7 @@
                   </button>
                 </div>
                 <div class="sheet-nearest" id="sheet-nearest">${sheetNearestHtml()}</div>
+                ${sheetLegendHtml()}
                 <div class="sheet-body" id="sheet-body">
                   <p class="weather-alert" id="weather-alert-kart" hidden></p>
                   <div class="zone-chips" role="group" aria-label="Filtrer etter område">
@@ -3407,7 +3452,7 @@
 
     // ---------- Preview de Hidden heads ----------
     // v17b: los 7 Hidden heads vuelven a viajar en la app pública como preview
-    // (glifos de anillo, leyenda «testpunkter» y catálogo), sin contar en el
+    // (glifos de anillo, leyenda de la hoja y catálogo), sin contar en el
     // progreso: son testpoints, no parte de la colección Jernhoder. Se apagan
     // con ?preview=0 y siguen encendidos con ?field=1 (trabajo de campo, con
     // coordenadas y validación directa).
@@ -3530,10 +3575,15 @@
       return haversineMeters(ref.lat, ref.lng, head.latitude, head.longitude);
     }
 
-    // Metros hasta 999; a partir de ahí kilómetros con un decimal.
-    function formatHeadDistance(meters) {
+    // v17c: un único helper para toda distancia de pieza. Bajo 1000 m, metros
+    // enteros; a partir de ahí, kilómetros con un decimal y coma noruega. La
+    // unidad «unna» va incluida: la ficha, el catálogo y el protagonista hablan
+    // igual (nunca «15.1 km» con punto).
+    function formatDistanceMeters(meters) {
       if (meters == null || !isFinite(meters)) return '';
-      return Math.round(meters) <= 999 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
+      const rounded = Math.round(meters);
+      if (rounded < 1000) return `${rounded} m unna`;
+      return `${(meters / 1000).toFixed(1).replace('.', ',')} km unna`;
     }
 
     // Sin GPS el orden es estable por zona y nombre; con fix manda la cercanía.
@@ -3564,8 +3614,8 @@
 
     function headCardHtml(head, hidden) {
       const found = isHeadFound(head);
-      const distance = formatHeadDistance(headDistanceMeters(head));
-      const label = `Vis ${head.name} i ${head.zone}${distance ? ', ' + distance + ' unna' : ''}`;
+      const distance = formatDistanceMeters(headDistanceMeters(head));
+      const label = `Vis ${head.name} i ${head.zone}${distance ? ', ' + distance : ''}`;
       return `<article class="trail-card head-card" data-head="${escapeHtml(head.id)}" role="button" tabindex="0" aria-label="${escapeHtml(label)}"${hidden ? ' hidden' : ''}>
         <div class="head-card-photo">${headPhotoHtml(head, 120)}</div>
         <div class="trail-card-body head-card-body">
@@ -3615,7 +3665,7 @@
 
     function spotlightCardHtml(head) {
       if (!head) return '';
-      const distance = formatHeadDistance(headDistanceMeters(head));
+      const distance = formatDistanceMeters(headDistanceMeters(head));
       const nearFix = Boolean(mapGpsLastFix) && (mapGpsActive || state.gpsActive);
       return `<article class="spotlight-card" id="spotlight-head">
         <div class="spotlight-photo">${headPhotoHtml(head, 200)}</div>
@@ -3626,6 +3676,34 @@
           <button class="btn btn-primary spotlight-cta" type="button" data-spotlight-head="${escapeHtml(head.id)}">${icons.pin}${t('spotlightCta')}</button>
         </div>
       </article>`;
+    }
+
+    // v17c: ¿hay un fix utilizable para ordenar la protagonista? Sin fix, la
+    // pieza es determinista y la tarjeta debe recalcularse en cuanto llegue uno.
+    function hasSpotlightFix() {
+      const last = mapGpsLastFix;
+      return Boolean(last) && isFiniteNumber(last.lat) && isFiniteNumber(last.lng)
+        && (mapGpsActive || state.gpsActive);
+    }
+
+    // Re-render de la tarjeta protagonista sin recargar la pantalla: el slot
+    // conserva su sitio y el CTA se sustituye con el nuevo id.
+    function refreshSpotlightCard() {
+      if (state.screen !== 'utforsk') return false;
+      const slot = document.getElementById('spotlight-slot');
+      if (!slot) return false;
+      const head = spotlightHead();
+      if (!head) return false;
+      slot.innerHTML = spotlightCardHtml(head);
+      slot.dataset.spotlightFix = '1';
+      return true;
+    }
+
+    // Sólo en el primer fix: pasar de «pieza determinista» a «la más cercana a ti»
+    // es la corrección que evita que el mapa vuele a un punto arbitrario.
+    function onFirstSpotlightFix(hadFix) {
+      if (hadFix) return;
+      requestAnimationFrame(refreshSpotlightCard);
     }
 
     function syncCollectionChips() {
@@ -3664,7 +3742,7 @@
           card.hidden = !ids.has(id);
           const distance = card.querySelector('.head-card-distance');
           const head = headsById.get(id);
-          if (distance && head) distance.textContent = formatHeadDistance(headDistanceMeters(head));
+          if (distance && head) distance.textContent = formatDistanceMeters(headDistanceMeters(head));
         });
       }
       if (count) count.textContent = `Hidden Heads som passer (${list.length})`;
@@ -3760,36 +3838,33 @@
       const meters = last && (mapGpsActive || state.gpsActive)
         ? haversineMeters(last.lat, last.lng, head.latitude, head.longitude)
         : null;
-      const nearLine = meters != null
-        ? `<p class="xs muted" style="margin:6px 0 0">${Math.round(meters)} m unna</p>`
-        : '';
       const hidden = headCollection(head) === 'hidden_head';
+      const found = isHeadFound(head);
       const coords = headCoordinates(head);
-      // v16: la acción principal de la ficha es «Let her»: lleva al área de
-      // búsqueda de ESTA pieza (zoom de detalle) y cierra la ficha. Google Maps
-      // queda como salida secundaria y explícita, con color de la paleta.
-      const directions = `<a class="popup-link" href="${directionsUrl(head.latitude, head.longitude)}" target="_blank" rel="noopener noreferrer">${t('directions')}</a>`;
-      // v17b: una pieza ya encontrada comparte su postal desde la propia ficha,
-      // reutilizando el canvas 1080×1920 de la revelación (nunca se duplica).
-      const shareAction = isHeadFound(head)
-        ? `<span class="popup-sep" aria-hidden="true">·</span><button class="popup-link popup-share" type="button" data-share-head="${escapeHtml(head.id)}">${t('shareFromHead')}</button>`
-        : '';
+      // v17c: tarjeta compacta anclada al pin. Miniatura ~1/4 a la izquierda,
+      // nombre como título, zona + distancia como dato subordinado y una sola
+      // salida secundaria. El botón principal ocupa media fila: «Let her» lleva
+      // a la búsqueda; «Del oppdagelsen» abre la postal de la pieza encontrada.
+      const distance = formatDistanceMeters(meters);
+      const meta = [escapeHtml(head.zone), distance].filter(Boolean).join(' · ');
+      const directions = `<a class="popup-link popup-directions" href="${directionsUrl(head.latitude, head.longitude)}" target="_blank" rel="noopener noreferrer">${t('directions')}</a>`;
       const primary = hidden
         ? ''
-        : `<button class="btn btn-primary popup-primary" type="button" data-hike-head="${escapeHtml(head.id)}">${t('letHer')}</button>`;
-      return `<div style="min-width:184px" data-head-id="${escapeHtml(head.id)}" data-collection="${hidden ? 'hidden_head' : 'jernhode'}">
-        ${headPhotoHtml(head, 104)}
-        <div style="margin-top:8px">
-          ${hidden ? '<span class="xs" style="display:inline-block;margin-bottom:3px;font-weight:700;letter-spacing:.06em;text-transform:uppercase">Hidden head</span>' : ''}
-          <b style="font-size:13px">${escapeHtml(head.name)}</b>
-          <p class="xs muted" style="margin:2px 0 0">${escapeHtml(head.zone)}</p>
-          ${coords ? `<p class="xs muted tabular" style="margin:2px 0 0">${coords}</p>` : ''}
-          ${isHeadFound(head) ? '<p class="xs" style="margin:6px 0 0;display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;background:var(--accent-found-soft);border:1px solid rgba(92, 122, 103, 0.35);color:var(--forest);font-weight:700">✓ Funnet</p>' : ''}
-          ${hidden
-            ? '<p class="xs muted" style="margin:8px 0 0;font-weight:600">Testpunkt · ikke en del av Jernhoder-samlingen</p>'
-            : `<div class="popup-primary-row">${primary}</div>`}
-          ${nearLine}
-          <div class="popup-actions">${directions}${shareAction}</div>
+        : found
+          ? `<button class="btn btn-primary popup-primary" type="button" data-share-head="${escapeHtml(head.id)}">${t('shareFromHead')}</button>`
+          : `<button class="btn btn-primary popup-primary" type="button" data-hike-head="${escapeHtml(head.id)}">${t('letHer')}</button>`;
+      return `<div class="head-popup-card" data-head-id="${escapeHtml(head.id)}" data-collection="${hidden ? 'hidden_head' : 'jernhode'}">
+        <div class="head-popup-thumb">${headPhotoHtml(head, 68)}</div>
+        <div class="head-popup-body">
+          ${hidden ? '<span class="head-popup-kicker">Hidden head</span>' : ''}
+          <b class="head-popup-name">${escapeHtml(head.name)}</b>
+          <p class="head-popup-meta tabular">${meta}</p>
+          ${coords ? `<p class="head-popup-coords xs muted tabular">${coords}</p>` : ''}
+          ${hidden ? '<p class="head-popup-note xs muted">Ikke en del av Jernhoder-samlingen</p>' : ''}
+        </div>
+        <div class="head-popup-actions">
+          ${primary}
+          ${directions}
         </div>
       </div>`;
     }
@@ -3988,13 +4063,13 @@
         if (newlyAddedHeadIds.has(id)) {
           marker.options.className = `${marker.options.className || ''} is-newly-added`.trim();
         }
-        // v17b: la ficha nunca tapa el pin. El popup se limita a ~42 % del
-        // viewport con scroll interno y el autoPan deja el marcador en la mitad
-        // superior, por encima de la hoja compacta.
+        // v17c: tarjeta compacta anclada al pin. El autoPan deja hueco para el
+        // chrome superior (píldoras) y la ficha mide menos que el 45 % del
+        // viewport; con la hoja retirada el mapa libre supera el 55 %.
         marker.bindPopup(headPopupHtml(head), {
-          autoPanPaddingTopLeft: [16, 84],
-          autoPanPaddingBottomRight: [16, 240],
-          maxWidth: 280,
+          autoPanPaddingTopLeft: [16, 72],
+          autoPanPaddingBottomRight: [16, 24],
+          maxWidth: 300,
           className: 'head-popup'
         }).addTo(headLayer);
         bindHeadAccessibility(marker, head);
@@ -4377,14 +4452,22 @@
         lat: head.latitude,
         lng: head.longitude
       };
+      // v17c: «Let her» es lo que abre el modo búsqueda. Sólo entonces el mapa
+      // puede invitar a validar el hallazgo con el panel de proximidad.
+      mapSearchActive = true;
       hideMapNearBanner();
       if (leafletMap) {
         try { leafletMap.closePopup(); } catch {}
+        setSearchChrome(true);
         const center = headSearchCenter(head);
         const target = [center.lat, center.lng];
         if (prefersReducedMotion()) leafletMap.setView(target, 17, { animate: false });
         else leafletMap.flyTo(target, 17, { duration: 0.9 });
       }
+      // Si ya hay un fix, el panel aparece sin esperar al siguiente watch: el
+      // gesto acaba de crear la búsqueda. Con GPS apagado, la píldora y «Min
+      // posisjon» vuelven a estar disponibles.
+      requestAnimationFrame(showSearchProximity);
       AppStorage.save();
       return true;
     }
@@ -4544,7 +4627,7 @@
       mapGpsHalo = null;
       const gpsPill = document.getElementById('map-gps-status');
       const gpsBtn = document.getElementById('map-gps-btn');
-      if (gpsPill) { gpsPill.hidden = true; gpsPill.textContent = ''; }
+      if (gpsPill) hideMapGpsStatus();
       if (gpsBtn) gpsBtn.disabled = false;
       L.tileLayer(
         `https://cache.kartverket.no/v1/wmts/1.0.0/${state.mapStyle}/default/webmercator/{z}/{y}/{x}.png`,
@@ -4553,13 +4636,25 @@
       leafletMap.on('zoomend', () => {
         if (state.screen === 'kart') drawVerifiedHeads(false);
       });
-      // v17b: abrir cualquier ficha (también con un clic directo en el pin)
-      // pliega la hoja antes de que Leaflet ajuste el encuadre, y refresca el
-      // tamaño del mapa para que el autoPan use la altura real.
+      // v17c: abrir una ficha retira la hoja, la píldora, el banner y los
+      // controles de posición, y deja la tarjeta sola sobre el pin. El tamaño
+      // del mapa cambia: se re-mide y se recoloca antes de pintar.
       leafletMap.on('popupopen', () => {
-        if (state.sheetMode === 'compact') return;
-        applySheetMode('compact', { immediate: true });
-        try { leafletMap.invalidateSize({ animate: false, pan: false }); } catch {}
+        setFichaChrome(true);
+        hideMapNearBanner();
+        if (state.sheetMode !== 'compact') applySheetMode('compact', { immediate: true });
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (!leafletMap) return;
+          fitFichaViewport();
+        }));
+      });
+      leafletMap.on('popupclose', () => {
+        setFichaChrome(false);
+        if (!mapSearchActive) hideMapNearBanner();
+        requestAnimationFrame(() => {
+          if (!leafletMap) return;
+          try { leafletMap.invalidateSize({ animate: false, pan: false }); } catch {}
+        });
       });
       drawVerifiedHeads(false);
       centerInitialMapView();
@@ -4607,7 +4702,7 @@
       if (!mapGpsActive || !last) return null;
       const heads = visibleHeads();
       if (state.mapCollection === 'hidden_head') {
-        // Testpunkter: sólo se abre su ficha en el mapa, nunca el radar.
+        // Hidden heads: sólo se abre su ficha en el mapa, nunca el radar.
         let best = null;
         heads.forEach(head => {
           if (typeof head.latitude !== 'number' || typeof head.longitude !== 'number') return;
@@ -4633,6 +4728,71 @@
     function syncSheetNearest() {
       const box = document.getElementById('sheet-nearest');
       if (box) box.innerHTML = sheetNearestHtml();
+    }
+
+    // v17c: la leyenda deja de flotar sobre el mapa y vive en la hoja, en una
+    // sola línea de 10-11 px sin caja. Se va con la hoja al abrir una ficha o
+    // entrar en modo búsqueda. «Hidden heads» es una colección, nunca un test.
+    function sheetLegendHtml() {
+      return `<p class="sheet-legend" id="sheet-legend" aria-label="Tegnforklaring">
+        <span><i class="legend-dot is-found" aria-hidden="true"></i>Funnet</span>
+        <span class="legend-sep" aria-hidden="true">·</span>
+        <span><i class="legend-dot is-missing" aria-hidden="true"></i>Ikke funnet</span>
+        ${previewModeEnabled() ? '<span class="legend-sep" aria-hidden="true">·</span><span><i class="legend-ring" aria-hidden="true"></i>Hidden heads</span>' : ''}
+      </p>`;
+    }
+
+    // v17c: con una ficha abierta, la tarjeta manda y el resto del chrome se
+    // retira (hoja, banner de proximidad, píldora y controles de posición). Así
+    // no se apila una superficie clara sobre otra y el pin respira.
+    function setFichaChrome(open) {
+      const screen = document.querySelector('.map-screen');
+      if (screen) screen.classList.toggle('is-ficha-open', open);
+      if (open) hideMapNearBanner();
+    }
+
+    // En modo búsqueda la hoja (y con ella su leyenda y sus chips) también se
+    // retira: el mapa y el panel de proximidad son toda la interfaz.
+    function setSearchChrome(active) {
+      const screen = document.querySelector('.map-screen');
+      if (screen) screen.classList.toggle('is-search-mode', active);
+    }
+
+    function refreshOpenHeadPopup() {
+      if (!leafletMap) return;
+      try {
+        if (leafletMap._popup && typeof leafletMap._popup.update === 'function') leafletMap._popup.update();
+      } catch {}
+    }
+
+    // El autoPan de Leaflet no conoce el chrome que se acaba de ocultar. Se mide
+    // con getBoundingClientRect y, si el popup se acerca a las píldoras de arriba
+    // o el mapa libre baja del 55 %, se recoloca el pin dentro del padding.
+    function fitFichaViewport() {
+      if (!leafletMap) return;
+      const mapBox = document.getElementById('app-leaflet-map');
+      const popup = document.querySelector('.leaflet-popup.head-popup') || document.querySelector('.leaflet-popup');
+      if (!mapBox || !popup) return;
+      try { leafletMap.invalidateSize({ animate: false, pan: false }); } catch {}
+      refreshOpenHeadPopup();
+      const viewport = window.innerHeight || 844;
+      const mapRect = mapBox.getBoundingClientRect();
+      const popupRect = popup.getBoundingClientRect();
+      const overlap = Math.max(0, Math.min(mapRect.bottom, popupRect.bottom) - Math.max(mapRect.top, popupRect.top));
+      const free = Math.max(0, mapRect.height - overlap);
+      const topLimit = 64; // altura de las píldoras flotantes + margen
+      if (free < viewport * 0.55 || popupRect.top < mapRect.top + topLimit) {
+        const source = leafletMap._popup && leafletMap._popup._source;
+        const latlng = source && typeof source.getLatLng === 'function' ? source.getLatLng() : null;
+        if (latlng) {
+          const topPad = Math.round(Math.min(viewport * 0.42, popupRect.height + topLimit + 12));
+          leafletMap.panInside(latlng, {
+            paddingTopLeft: [16, topPad],
+            paddingBottomRight: [16, 24],
+            animate: false
+          });
+        }
+      }
     }
 
     function resizeLeafletSoon() {
@@ -4843,7 +5003,7 @@
     }
 
     /* Immediate press feedback on pointerdown (no hover state) */
-    const PRESSABLE = '.btn, .chip, .tab-item, .trail-card, .card-interactive, .icon-btn, .map-pill, .seg-btn, .insp-btn';
+    const PRESSABLE = '.btn, .chip, .tab-item, .trail-card, .card-interactive, .icon-btn, .map-pill, .seg-btn, .insp-btn, .sheet-toggle, .map-near-open';
     let pressedEl = null;
     let pressOrigin = null;
 
@@ -5071,8 +5231,14 @@
 
       if (e.target.closest('#toggle-map-layer')) {
         state.mapStyle = state.mapStyle === 'topo' ? 'topograatone' : 'topo';
-        const label = document.getElementById('map-layer-label');
-        if (label) label.textContent = mapStyleLabel();
+        // v17c: sólo icono. El estado del mapa va en aria-label/title, que es
+        // también lo que anuncia el lector de pantalla.
+        const btn = document.getElementById('toggle-map-layer');
+        if (btn) {
+          const label = 'Bytt kartlag · ' + mapStyleLabel();
+          btn.setAttribute('aria-label', label);
+          btn.setAttribute('title', label);
+        }
         if (leafletMap) {
           leafletMap.eachLayer(layer => {
             if (layer instanceof L.TileLayer) {
@@ -5166,7 +5332,7 @@
         return;
       }
 
-      // v17b: «Del postkort» desde la ficha de una pieza ya encontrada. Reutiliza
+      // v17b: «Del oppdagelsen» desde la ficha de una pieza ya encontrada. Reutiliza
       // la hoja de postal existente (canvas 1080×1920 + foto propia), sin
       // duplicar el generador. También vale con ?field=1.
       const shareHeadButton = e.target.closest('[data-share-head]');
