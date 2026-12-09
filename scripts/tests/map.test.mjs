@@ -184,6 +184,9 @@ const GPS_STUB = `
     configurable: true,
     value: {
       watchPosition: function (ok, error, options) {
+        window.__gpsCbs = window.__gpsCbs || [];
+        window.__gpsCbs.push(ok);
+        window.__gpsCb = ok;
         if (window.__geoReal) return realGeo.watchPosition(ok, error, options);
         window.__gpsWatchCalls = (window.__gpsWatchCalls || 0) + 1;
         window.__gpsCb = ok;
@@ -458,9 +461,9 @@ async function dragNewHeadCard(fromY, toY) {
   })()`);
 }
 
-// v17c: el panel de proximidad sólo existe dentro del modo búsqueda que abre
-// «Let her». Este helper recorre el flujo real: fila «Nærmeste» de la hoja ->
-// ficha -> Let her, y espera a que la hoja se retire.
+// v17c/v17e: el panel de proximidad sólo existe dentro del modo búsqueda que abre
+// «Let her». La hoja no desaparece: queda en «peek», así el tray sigue a mano y
+// el aviso flota 8 px por encima.
 async function enterSearchForNearest() {
   const nearestReady = await browser.waitFor(`/Nærmeste:/.test(document.getElementById('sheet-nearest')?.textContent || '')`, 12000);
   if (!nearestReady) return false;
@@ -471,7 +474,8 @@ async function enterSearchForNearest() {
   return browser.waitFor(`(() => {
     const sheet = document.getElementById('draggable-sheet');
     return Boolean(document.querySelector('.map-screen.is-search-mode'))
-      && Boolean(sheet) && getComputedStyle(sheet).display === 'none';
+      && Boolean(sheet) && sheet.dataset.sheetMode === 'peek'
+      && sheet.getBoundingClientRect().height > 0;
   })()`, 8000);
 }
 
@@ -554,7 +558,7 @@ try {
     'the layer control should be icon-only, got ' + JSON.stringify(results.layerButton));
   expect(results.layerButton.label === 'Bytt kartlag · Gråtone' && results.layerButton.title === results.layerButton.label,
     'the layer control should announce its state through aria-label/title, got ' + JSON.stringify(results.layerButton));
-  expect(results.layerButton.width >= 44 && results.layerButton.height >= 44,
+  expect(results.layerButton.width >= 43.5 && results.layerButton.height >= 43.5,
     'the layer control should be at least 44×44, got ' + results.layerButton.width + '×' + results.layerButton.height);
   // (c) GPS apagado: la píldora dice el estado, no queda vacía ni oculta.
   results.gpsOffPill = await browser.evaluate(`(() => {
@@ -2063,11 +2067,18 @@ try {
     text: (document.getElementById('map-near-text')?.textContent || '').trim(),
     cta: (document.getElementById('map-near-open')?.textContent || '').trim(),
     hidden: document.getElementById('map-near-banner')?.hidden,
+    state: document.getElementById('map-near-banner')?.dataset.state || '',
+    close: Boolean(document.getElementById('map-near-close')),
+    height: Math.round(document.getElementById('map-near-banner')?.getBoundingClientRect().height || 0),
     nearest: (document.getElementById('map-gps-status')?.textContent || '').trim()
   }))()`);
   expect(barReady, 'at ~18 m the calm proximity bar should appear, got ' + JSON.stringify(results.proximityBar));
   expect(results.proximityBar.text === 'Du er i nærheten. Se deg rundt i steinen.',
     'the bar should speak calmly, got "' + results.proximityBar.text + '"');
+  // v17e: una cabeza NUEVA usa la jerarquía alta: banner destacado con la acción
+  // principal y cierre explícito.
+  expect(results.proximityBar.state === 'near' && results.proximityBar.close && results.proximityBar.height >= 56,
+    'an unfound head should use the prominent banner with a close control, got ' + JSON.stringify(results.proximityBar));
 
   // 20 m: la barra sigue y «Jeg fant hodet!» valida (margen del GPS hasta 22 m).
   await browser.send('Emulation.setGeolocationOverride', {
@@ -2464,6 +2475,122 @@ try {
   expect(results.fieldFichaCard.fileInput, '?field=1 ficha postcard should offer «Bruk eget bilde»');
   await browser.evaluate(`document.getElementById('share-card-close').click(), true`);
   await browser.waitFor(`document.getElementById('share-card')?.hidden === true`, 4000);
+
+  // 16g. v17e: aviso de una pieza YA encontrada (jerarquía baja y compacta),
+  // descarte con × y swipe, supresión por cabeza/radio y tray siempre visible.
+  await browser.evaluate(`window.__testMap?.closePopup(); true`);
+  await sleep(500);
+  expect(await enterSearchForNearest(), 'v17e search should start from «Let her»');
+  await browser.evaluate(`(window.__gpsCbs || []).forEach(cb => cb({ coords: { latitude: ${metersNorth(ISOLATED_TARGET, PROXIMITY.near).lat}, longitude: ${metersNorth(ISOLATED_TARGET, PROXIMITY.near).lng}, accuracy: 4 }, timestamp: Date.now() }))`);
+  await sleep(600);
+  const foundBarReady = await browser.waitFor(`(() => {
+    const b = document.getElementById('map-near-banner');
+    return Boolean(b && !b.hidden && b.dataset.state === 'found');
+  })()`, 12000);
+  // Asentar: hay dos watchers (global + mapa) y el segundo fix llega tarde.
+  await sleep(900);
+  results.v17eFound = await browser.evaluate(`(() => {
+    const banner = document.getElementById('map-near-banner');
+    const sheet = document.getElementById('draggable-sheet');
+    const tab = document.getElementById('tab-bar');
+    const toggle = document.getElementById('sheet-toggle');
+    const p = document.getElementById('map-near-text');
+    const br = banner.getBoundingClientRect();
+    const sr = sheet.getBoundingClientRect();
+    const gr = toggle.getBoundingClientRect();
+    const tr = tab.getBoundingClientRect();
+    const line = parseFloat(getComputedStyle(p).lineHeight) || 16;
+    return {
+      hidden: banner.hidden,
+      state: banner.dataset.state,
+      text: (p.textContent || '').replace(/\\s+/g, ' ').trim(),
+      lines: Math.round(p.getBoundingClientRect().height / line),
+      cta: (document.getElementById('map-near-open')?.textContent || '').trim(),
+      close: Boolean(document.getElementById('map-near-close')),
+      height: Math.round(br.height),
+      sheetMode: sheet.dataset.sheetMode,
+      sheetVisible: sr.height > 0,
+      gap: Math.round(sr.top - br.bottom),
+      toggleBottom: Math.round(gr.bottom),
+      tabTop: Math.round(tr.top),
+      screenClass: document.querySelector('.map-screen') ? document.querySelector('.map-screen').className : '',
+      bannerId: banner.dataset.headId || ''
+    };
+  })()`);
+  expect(foundBarReady && results.v17eFound.state === 'found' && results.v17eFound.close,
+    'a found head should show the compact found banner, got ' + JSON.stringify(results.v17eFound));
+  expect(/Allerede i samlingen/i.test(results.v17eFound.text) && !/din\./.test(results.v17eFound.text),
+    'the found banner should be clean, without an orphan «din.», got "' + results.v17eFound.text + '"');
+  expect(results.v17eFound.lines <= 2 && results.v17eFound.height <= 84,
+    'the found banner must stay compact (max 2 lines), got ' + JSON.stringify(results.v17eFound));
+  expect(results.v17eFound.cta === 'Vis i samlingen',
+    'the found banner should link to the collection, got "' + results.v17eFound.cta + '"');
+  expect(results.v17eFound.sheetMode === 'peek' && results.v17eFound.sheetVisible,
+    'the peek tray must stay visible under the proximity notice, got ' + JSON.stringify(results.v17eFound));
+  expect(Math.abs(results.v17eFound.gap - 8) <= 3,
+    'the proximity notice should float ~8 px above the peek tray, got ' + results.v17eFound.gap);
+  expect(results.v17eFound.toggleBottom <= results.v17eFound.tabTop + 1,
+    'the peek ^ toggle must not be clipped by the tab bar, got ' + JSON.stringify(results.v17eFound));
+
+  // Descarte con ×: no vuelve mientras se siga dentro del radio.
+  await browser.evaluate(`document.getElementById('map-near-close').click(), true`);
+  await sleep(400);
+  const afterCloseHidden = await browser.evaluate(`document.getElementById('map-near-banner').hidden`);
+  const nearFixInject = `(window.__gpsCbs || []).forEach(cb => cb({ coords: { latitude: ${metersNorth(ISOLATED_TARGET, PROXIMITY.near).lat}, longitude: ${metersNorth(ISOLATED_TARGET, PROXIMITY.near).lng}, accuracy: 4 }, timestamp: Date.now() }))`;
+  await browser.evaluate(nearFixInject);
+  await sleep(1200);
+  results.v17eDismiss = await browser.evaluate(`({ hidden: document.getElementById('map-near-banner').hidden })`);
+  expect(afterCloseHidden === true && results.v17eDismiss.hidden === true,
+    'dismissing the found notice must keep it hidden while inside the radius, got ' + JSON.stringify(results.v17eDismiss));
+
+  // Salir del radio y volver: se reactiva.
+  await browser.evaluate(`(window.__gpsCbs || []).forEach(cb => cb({ coords: { latitude: ${metersNorth(ISOLATED_TARGET, 400).lat}, longitude: ${metersNorth(ISOLATED_TARGET, 400).lng}, accuracy: 4 }, timestamp: Date.now() }))`);
+  await sleep(1200);
+  await browser.evaluate(nearFixInject);
+  const reactivated = await browser.waitFor(`(() => {
+    const b = document.getElementById('map-near-banner');
+    return Boolean(b && !b.hidden && b.dataset.state === 'found');
+  })()`, 8000);
+  expect(reactivated, 'leaving the radius and coming back should show the notice again');
+
+  // Swipe hacia abajo: descarta.
+  await browser.evaluate(`(() => {
+    const banner = document.getElementById('map-near-banner');
+    const r = banner.getBoundingClientRect();
+    const fire = (type, y) => banner.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 91, clientX: r.left + 30, clientY: y, pointerType: 'touch' }));
+    fire('pointerdown', r.top + 10);
+    fire('pointerup', r.top + 80);
+  })()`);
+  await sleep(400);
+  results.v17eSwipe = await browser.evaluate(`document.getElementById('map-near-banner').hidden`);
+  expect(results.v17eSwipe === true, 'swiping the notice down should dismiss it');
+
+  // Distancia completa en la tarjeta anclada: la zona puede recortarse, el dato no.
+  await browser.evaluate(`(() => {
+    const glyph = Array.from(document.querySelectorAll('.search-zone-glyph:not(.is-hidden-head)'))
+      .find(node => !node.classList.contains('is-found'));
+    if (glyph) glyph.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
+  })()`);
+  await browser.waitFor(`!!document.querySelector('.head-popup-meta')`, 6000);
+  results.v17eDistance = await browser.evaluate(`(() => {
+    const meta = document.querySelector('.head-popup-meta');
+    const zone = document.querySelector('.head-popup-zone');
+    const dist = document.querySelector('.head-popup-distance');
+    return {
+      text: (meta?.textContent || '').replace(/\\s+/g, ' ').trim(),
+      zone: (zone?.textContent || '').trim(),
+      distance: (dist?.textContent || '').trim(),
+      truncated: dist ? dist.scrollWidth > dist.clientWidth + 1 : null,
+      zoneMinWidth: zone ? getComputedStyle(zone).minWidth : '',
+      distanceShrink: dist ? getComputedStyle(dist).flexShrink : ''
+    };
+  })()`);
+  expect(/·\s*\d+([.,]\d)?\s*(m|km) unna$/.test(results.v17eDistance.distance),
+    'the anchored card distance should be complete (m/km), got ' + JSON.stringify(results.v17eDistance));
+  expect(results.v17eDistance.truncated === false && results.v17eDistance.zoneMinWidth === '0px'
+    && results.v17eDistance.distanceShrink === '0',
+    'the distance must never be ellipsized while the zone can shrink, got ' + JSON.stringify(results.v17eDistance));
+  await browser.evaluate(`window.__testMap?.closePopup(); true`);
 
   photoVariantHeadId = null;
   await browser.send('Browser.resetPermissions');

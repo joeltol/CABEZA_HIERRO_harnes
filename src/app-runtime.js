@@ -193,7 +193,9 @@
   infoWeatherOff: 'Vær ikke tilgjengelig uten nett',
   infoClose: 'Lukk',
         nearBarTitle: 'Du er i nærheten. Se deg rundt i steinen.',
-        nearBarFound: 'Du er ved et funnet jernhode ({name}) — allerede i samlingen din.',
+        nearBarFound: 'Du er ved et funnet jernhode',
+        nearBarFoundTag: 'Allerede i samlingen',
+        nearBarClose: 'Lukk varsel',
         foundCta: 'Jeg fant hodet!',
         foundCtaFound: 'Vis i samlingen',
         foundTooFar: 'Gå nærmere: du er {meters} m unna. Du må være innenfor {limit} m for å registrere funnet.',
@@ -1667,6 +1669,11 @@
     // v17c: el panel de proximidad sólo existe en modo búsqueda activa, es decir,
     // después de «Let her». Sin búsqueda, el mapa no invita a validar nada.
     let mapSearchActive = false;
+    // v17e: si el usuario descarta el aviso de una cabeza, no vuelve a aparecer
+    // mientras siga dentro de su radio; se reactiva al salir y volver a entrar.
+    const nearDismissed = new Map();
+    // Con una ficha abierta el aviso de baja jerarquía no debe reaparecer.
+    let mapFichaOpen = false;
 
     function setMapGpsStatus(text, kind, detail) {
       const pill = document.getElementById('map-gps-status');
@@ -1800,16 +1807,47 @@
       if (banner) banner.hidden = true;
     }
 
-    // Una barra, un botón. Nada de alert(): el hallazgo se confirma en el mapa.
+    // Descarte manual (× o swipe): se recuerda por cabeza hasta salir del radio.
+    function dismissNearBanner() {
+      const banner = document.getElementById('map-near-banner');
+      if (!banner || banner.hidden) return;
+      const id = banner.dataset.headId || '';
+      if (id) nearDismissed.set(id, true);
+      hideMapNearBanner();
+      triggerHaptic(8);
+    }
+
+    // Al alejarse de verdad de una cabeza descartada se rearma su aviso: si el
+    // usuario vuelve a entrar en el radio, volverá a verlo.
+    function releaseNearDismissals(lat, lng) {
+      if (!nearDismissed.size || !Array.isArray(verifiedHeads)) return;
+      nearDismissed.forEach((_, id) => {
+        const head = verifiedHeads.find(item => String(item.id) === id);
+        if (!head) { nearDismissed.delete(id); return; }
+        const meters = haversineMeters(lat, lng, head.latitude, head.longitude);
+        if (meters > MAP_NEAR_KEEP + 20) nearDismissed.delete(id);
+      });
+    }
+
+    // v17e: dos jerarquías en el mismo componente.
+    //   - Cabeza NUEVA: banner destacado con la acción principal («Jeg fant hodet!»).
+    //   - Cabeza YA encontrada: aviso compacto de baja jerarquía (etiqueta + nombre
+    //     en dos líneas limpias y enlace «Vis i samlingen»), sin robar protagonismo.
     function showProximityBar(kind, meters, head) {
-      if (!mapSearchActive) return;
+      if (!mapSearchActive || mapFichaOpen) return;
       const banner = document.getElementById('map-near-banner');
       const text = document.getElementById('map-near-text');
       const open = document.getElementById('map-near-open');
       if (!banner || !text) return;
+      const headId = head ? String(head.id) : '';
+      if (headId && nearDismissed.has(headId)) {
+        hideMapNearBanner();
+        return;
+      }
       if (meters != null) mapGpsNearest = head ? { head, meters } : mapGpsNearest;
+      banner.dataset.headId = headId;
       if (kind === 'found') {
-        text.textContent = t('nearBarFound', { name: head ? head.name : '' });
+        text.innerHTML = `<span class="near-found-tag">${escapeHtml(t('nearBarFoundTag'))}</span><b class="near-found-name">${escapeHtml(head ? head.name : '')}</b>`;
         if (open) {
           open.hidden = false;
           open.textContent = t('foundCtaFound');
@@ -1826,6 +1864,33 @@
       banner.dataset.state = kind;
       banner.hidden = false;
       clearTimeout(banner._timer);
+    }
+
+    // Gesto de descarte: deslizar hacia abajo o hacia un lado. No interfiere con
+    // los botones (× y acción principal).
+    function attachNearBannerGesture() {
+      const banner = document.getElementById('map-near-banner');
+      if (!banner || banner._swipeBound) return;
+      banner._swipeBound = true;
+      let startX = 0;
+      let startY = 0;
+      let tracking = false;
+      banner.addEventListener('pointerdown', e => {
+        if (e.target.closest('button')) return;
+        tracking = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        try { banner.setPointerCapture(e.pointerId); } catch {}
+      });
+      const end = e => {
+        if (!tracking) return;
+        tracking = false;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (dy > 36 || Math.abs(dx) > 48) dismissNearBanner();
+      };
+      banner.addEventListener('pointerup', end);
+      banner.addEventListener('pointercancel', () => { tracking = false; });
     }
 
     function mapVibrate() {
@@ -1864,6 +1929,11 @@
         hideMapNearBanner();
         return;
       }
+      // Fuera del radio (con margen) se reactiva el aviso descartado de esa cabeza.
+      if (head) {
+        const headId = String(head.id);
+        if (nearDismissed.has(headId) && meters > MAP_NEAR_KEEP + 20) nearDismissed.delete(headId);
+      }
       if (alreadyFound) {
         // Una pieza que ya está en la colección no dispara «nuevo hallazgo»: la
         // barra sólo sirve para enseñarla a alguien.
@@ -1894,12 +1964,25 @@
       }
     }
 
+    // v17e: una sola fuente de verdad para la cabeza de proximidad. Prioriza la
+    // NUEVA más cercana y, si una YA encontrada está dentro del radio y es la más
+    // próxima, manda la encontrada (aviso de baja jerarquía). La usan el watch
+    // del mapa y el pintado inmediato al entrar en búsqueda, así no se contradicen.
+    function mapProximityTarget(lat, lng) {
+      const near = nearestHeadsByState(lat, lng);
+      let target = near.unfound || near.found || null;
+      if (near.found && near.found.meters <= MAP_NEAR_SHOW
+        && (!near.unfound || near.unfound.meters > near.found.meters)) {
+        target = near.found;
+      }
+      return target;
+    }
+
     // v17c: al entrar en búsqueda con un fix ya disponible, el panel se pinta de
     // inmediato; después manda el watch, que lo actualiza con la media móvil.
     function showSearchProximity() {
       if (!mapSearchActive || !mapGpsLastFix) return;
-      const near = nearestHeadsByState(mapGpsLastFix.lat, mapGpsLastFix.lng);
-      const target = near.unfound || near.found || null;
+      const target = mapProximityTarget(mapGpsLastFix.lat, mapGpsLastFix.lng);
       if (!target) return;
       mapGpsNearest = target;
       const smoothed = smoothMapDistance(target.meters, target.head.id);
@@ -1921,13 +2004,9 @@
       mapSilentStart = false;
       // Prioridad: una cabeza NUEVA más cercana; si no hay, una ya encontrada.
       // Si la ya encontrada está más cerca que la nueva, manda la barra «Funnet».
-      const near = nearestHeadsByState(lat, lng);
-      let target = near.unfound || near.found || null;
-      if (near.found && near.found.meters <= MAP_NEAR_SHOW
-        && (!near.unfound || near.unfound.meters > near.found.meters)) {
-        target = near.found;
-      }
+      const target = mapProximityTarget(lat, lng);
       mapGpsNearest = target || nearestVerifiedHead(lat, lng);
+      releaseNearDismissals(lat, lng);
       setMapGpsStatus('GPS på', 'active', 'Nøyaktighet ±' + accuracy + ' m');
       onFirstSpotlightFix(hadFix);
       refreshWeatherSoon();
@@ -2942,6 +3021,7 @@
                 <div class="map-near-banner" id="map-near-banner" role="status" aria-live="polite" hidden>
                   <p id="map-near-text">${t('nearBarTitle')}</p>
                   <button class="map-near-open" type="button" id="map-near-open">${t('foundCta')}</button>
+                  <button class="map-near-close" type="button" id="map-near-close" aria-label="${t('nearBarClose')}" title="${t('nearBarClose')}">×</button>
                 </div>
                 <div class="map-gps-controls">
                   <span class="map-gps-state" id="map-gps-status" role="status" aria-live="polite" data-state="off" title="GPS er slått av" aria-label="GPS av">GPS av</span>
@@ -4010,7 +4090,8 @@
       // columnas (miniatura 52 px + título/meta), control «Mer info» arriba a la
       // derecha y una fila de dos acciones iguales al pie.
       const distance = formatDistanceMeters(meters);
-      const meta = [escapeHtml(head.zone), distance].filter(Boolean).join(' · ');
+      const zoneText = escapeHtml(head.zone);
+      const meta = `${zoneText}${distance ? `<span class="head-popup-distance tabular"> · ${escapeHtml(distance)}</span>` : ''}`;
       const directions = `<a class="btn btn-secondary popup-directions" href="${directionsUrl(head.latitude, head.longitude)}" target="_blank" rel="noopener noreferrer">${t('directions')}</a>`;
       const primary = hidden
         ? ''
@@ -4023,7 +4104,7 @@
           <div class="head-popup-body">
             ${hidden ? '<span class="head-popup-kicker">Hidden head</span>' : ''}
             <b class="head-popup-name">${escapeHtml(head.name)}</b>
-            <p class="head-popup-meta tabular">${meta}</p>
+            <p class="head-popup-meta tabular"><span class="head-popup-zone">${zoneText}</span>${distance ? `<span class="head-popup-distance tabular"> · ${escapeHtml(distance)}</span>` : ''}</p>
             ${coords ? `<p class="head-popup-coords tabular">${coords}</p>` : ''}
           </div>
           <button class="head-popup-info" type="button" data-head-info="${escapeHtml(head.id)}" aria-label="${t('infoTitle')}" title="${t('infoTitle')}">${icons.info}</button>
@@ -4821,6 +4902,7 @@
           try { leafletMap.invalidateSize({ animate: false, pan: false }); } catch {}
         });
       });
+      attachNearBannerGesture();
       drawVerifiedHeads(false);
       centerInitialMapView();
       // Sólo el movimiento del usuario cancela el re-centrado diferido; los
@@ -4917,6 +4999,7 @@
     function setFichaChrome(open) {
       const screen = document.querySelector('.map-screen');
       if (screen) screen.classList.toggle('is-ficha-open', open);
+      mapFichaOpen = Boolean(open);
       if (open) {
         hideMapNearBanner();
         if (state.sheetMode !== 'peek') applySheetMode('peek', { immediate: true });
@@ -4925,11 +5008,16 @@
       }
     }
 
-    // En modo búsqueda la hoja (y con ella su leyenda y sus chips) también se
-    // retira: el mapa y el panel de proximidad son toda la interfaz.
+    // v17e: en modo búsqueda la hoja NO desaparece: queda en «peek» para que el
+    // tray siga accesible y el aviso de proximidad flote 8 px por encima.
     function setSearchChrome(active) {
       const screen = document.querySelector('.map-screen');
       if (screen) screen.classList.toggle('is-search-mode', active);
+      if (active) {
+        if (state.sheetMode !== 'peek') applySheetMode('peek', { immediate: true });
+      } else if (state.sheetMode === 'peek' && !mapFichaOpen) {
+        applySheetMode('compact', { immediate: true });
+      }
     }
 
     function refreshOpenHeadPopup() {
@@ -5575,6 +5663,11 @@
       const nearOpen = e.target.closest('#map-near-open');
       if (nearOpen) {
         return nearOpen.dataset.action === 'collection' ? showNearestHeadInCollection() : openNearestHeadFromMap();
+      }
+      // v17e: cierre explícito del aviso de proximidad (también hay swipe).
+      if (e.target.closest('#map-near-close')) {
+        dismissNearBanner();
+        return;
       }
 
       // v16: revelación del hallazgo y tarjeta compartible (100 % local).
