@@ -118,7 +118,7 @@ den gjennomføres, slik at tilbudet alltid er sporbart.
 
 | Dato | Tema | Beslutning | Konsekvens for tilbud |
 |---|---|---|---|
-| 2026-12-10 | Arkivstruktur | Flekkefjord lukkes som arkiv (107 verk, 4 uten koordinater); nye verk havner i åpne kolleksjoner | Innenfor M10/14; ingen ny kostnad |
+| 2026-12-10 | Arkivstruktur | Flekkefjord lukkes som arkiv (107 verk, 4 uten koordinater); nye verk havner i åpne kolleksjoner | Innenfor punkt 14/M10; ingen ny kostnad |
 | 2026-12-10 | Personvern | Alle nye verk starter som kladd; offline kø i IndexedDB; soft delete | Innenfor punkt 11/14 |
 | 2026-12-10 | Roller | `helper` kan bare foreslå; `artist`/`admin` godkjenner | Utvider M7 (moderering) |
 | 2026-12-10 | Sprog | «hodejakt/verk/funn/samling» erstatter tur-vokabular | Innenfor punkt 3/4 |
