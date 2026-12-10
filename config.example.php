@@ -25,11 +25,21 @@ return [
         'charset' => 'utf8mb4',
     ],
 
-    // Web Push (se rellena en la fase F3; vacío = push desactivado).
+    // Web Push (F3). Las claves se generan en local con
+    //   php bin/gen-vapid-keys.php --write
+    // (nunca se versiona la clave privada; en Domeneshop va en config.php fuera
+    // del webroot). Vacío = push desactivado.
     'vapid' => [
         'subject' => 'mailto:hei@jernhoder.no',
         'public_key' => '',
         'private_key' => '',
+    ],
+
+    // Transporte Web Push. `mock` = true simula el envío (tests/local); en
+    // producción, false para usar cURL + VAPID + aes128gcm reales.
+    'push' => [
+        'mock' => false,
+        'ttl' => 2419200,
     ],
 
     // Orígenes permitidos para CORS (en producción, el propio dominio).

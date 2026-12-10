@@ -1,7 +1,7 @@
 // Service worker mínimo de Jernhoder.
 // Navegación, código y datos: red primero (la app nunca se queda vieja) y caché como
 // respaldo sin conexión. Las imágenes siguen saliendo del caché para ahorrar datos.
-const CACHE = 'jernhoder-v22';
+const CACHE = 'jernhoder-v23';
 // Una red lenta no debe dejar la app en blanco ni congelar la carga: pasado este
 // tiempo se responde con la copia guardada.
 const NETWORK_TIMEOUT = 4500;
@@ -130,3 +130,37 @@ self.addEventListener('fetch', event => {
     }
   })());
 });
+
+// ---------- F3 · Web Push ----------
+self.addEventListener('push', event => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (error) { data = {}; }
+  const title = data.title || 'Jernhoder';
+  const options = {
+    body: data.body || 'Nytt fra hodejakten.',
+    icon: './assets/icon-192.png',
+    badge: './assets/icon-192.png',
+    tag: data.tag || 'jernhoder',
+    lang: 'nb',
+    data: { url: data.url || './app.html' }
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const target = new URL(
+    (event.notification.data && event.notification.data.url) || './app.html',
+    self.registration.scope
+  ).href;
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of all) {
+      if (client.url === target || client.url.startsWith(target)) {
+        if ('focus' in client) return client.focus();
+      }
+    }
+    if (self.clients.openWindow) return self.clients.openWindow(target);
+  })());
+});
+

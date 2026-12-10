@@ -88,10 +88,11 @@ try {
 
         $exists = db_one('SELECT id FROM heads WHERE slug = :slug', ['slug' => $slug]);
         db_exec(
-            'INSERT INTO heads (region_id, serial, slug, name, zone, latitude, longitude, published, updated_at)
-             VALUES (:region_id, :serial, :slug, :name, :zone, :latitude, :longitude, 1, NOW())
+            'INSERT INTO heads (region_id, serial, slug, name, zone, latitude, longitude, published, notified_at, updated_at)
+             VALUES (:region_id, :serial, :slug, :name, :zone, :latitude, :longitude, 1, UTC_TIMESTAMP(), NOW())
              ON DUPLICATE KEY UPDATE name = VALUES(name), zone = VALUES(zone),
-               latitude = VALUES(latitude), longitude = VALUES(longitude), published = 1, updated_at = NOW()',
+               latitude = VALUES(latitude), longitude = VALUES(longitude), published = 1,
+               notified_at = COALESCE(notified_at, UTC_TIMESTAMP()), updated_at = NOW()',
             [
                 'region_id' => $regionId,
                 'serial' => $serial,

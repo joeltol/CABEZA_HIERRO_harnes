@@ -1323,9 +1323,8 @@
       el._timer = setTimeout(() => el.classList.remove('show'), 2300);
     }
 
-    // Simpel varsel-tillatelse: ett trykk, kan slås av når som helst.
-    // På web brukes Notification API; i den native appen kobles samme bryter
-    // til @capacitor/push-notifications (se docs/native-app-plan.md).
+    // F3 · Varsler reales con Web Push (VAPID). Si el navegador no soporta Push,
+    // se degrada limpio: el interruptor vuelve a off y se avisa, sin romper nada.
     function setAlertsPreference(enabled) {
       state.user.newHeadAlerts = enabled;
       AppStorage.save();
@@ -1337,24 +1336,75 @@
       showToast(enabled ? 'Varsler om nye jernhoder er på' : 'Varsler er av');
     }
 
-    function requestAlertPermission() {
-      if (!('Notification' in window)) {
+    function pushSupported() {
+      return typeof navigator !== 'undefined'
+        && 'serviceWorker' in navigator
+        && 'PushManager' in window
+        && 'Notification' in window;
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+      const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const raw = atob(base64);
+      const output = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i += 1) output[i] = raw.charCodeAt(i);
+      return output;
+    }
+
+    async function enableAlerts() {
+      if (!pushSupported()) {
+        setAlertsPreference(false);
+        showToast('Este navegador no admite notificaciones push.');
+        return;
+      }
+      try {
+        const permission = Notification.permission === 'granted'
+          ? 'granted'
+          : await Notification.requestPermission();
+        if (permission !== 'granted') {
+          showToast('Varsler er avslått');
+          return;
+        }
+        const keyResponse = await apiRequest('GET', '/push/vapid-public-key');
+        const publicKey = keyResponse && keyResponse.publicKey ? String(keyResponse.publicKey) : '';
+        if (!publicKey) {
+          showToast('Push no está configurado en el servidor.');
+          return;
+        }
+        const registration = await navigator.serviceWorker.ready;
+        let subscription = await registration.pushManager.getSubscription();
+        if (!subscription) {
+          subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(publicKey)
+          });
+        }
+        const json = subscription.toJSON ? subscription.toJSON() : {};
+        const keys = json.keys || {};
+        await apiRequest('POST', '/push/subscribe', {
+          endpoint: subscription.endpoint,
+          keys: { p256dh: keys.p256dh || '', auth: keys.auth || '' }
+        });
         setAlertsPreference(true);
-        showToast('Varsler er på (nettleseren støtter ikke systemvarsel)');
-        return;
+      } catch (error) {
+        setAlertsPreference(false);
+        showToast('No se pudo activar las notificaciones push.');
       }
-      if (Notification.permission === 'granted') {
-        setAlertsPreference(true);
-        return;
-      }
-      if (Notification.permission === 'denied') {
-        showToast('Varsler er blokkert i nettleserinnstillingene');
-        return;
-      }
-      Notification.requestPermission().then((permission) => {
-        if (permission === 'granted') setAlertsPreference(true);
-        else showToast('Varsler er avslått');
-      });
+    }
+
+    async function disableAlerts() {
+      try {
+        if (pushSupported()) {
+          const registration = await navigator.serviceWorker.getRegistration();
+          const subscription = registration ? await registration.pushManager.getSubscription() : null;
+          if (subscription) {
+            try { await apiRequest('DELETE', '/push/subscribe', { endpoint: subscription.endpoint }); } catch {}
+            try { await subscription.unsubscribe(); } catch {}
+          }
+        }
+      } catch {}
+      setAlertsPreference(false);
     }
 
     function triggerPushWarning(dist) {
@@ -5677,7 +5727,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v22';
+    const APP_VERSION_FALLBACK = 'jernhoder-v23';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -6312,9 +6362,9 @@
 
       if (e.target.closest('#toggle-alerts')) {
         if (state.user.newHeadAlerts) {
-          setAlertsPreference(false);
+          disableAlerts();
         } else {
-          requestAlertPermission();
+          enableAlerts();
         }
       }
 

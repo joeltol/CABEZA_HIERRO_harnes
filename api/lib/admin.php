@@ -156,6 +156,7 @@ function admin_head_to_json(array $row): array
         'image_path' => $row['image_path'] ?? ($row['latest_photo'] ?? null),
         'published' => (bool) $row['published'],
         'publish_at' => $row['publish_at'],
+        'notified_at' => $row['notified_at'] ?? null,
         'deleted_at' => $row['deleted_at'] ?? null,
         'created_at' => (string) $row['created_at'],
         'updated_at' => (string) $row['updated_at'],
@@ -172,7 +173,7 @@ function admin_head_to_json(array $row): array
 function admin_head_sql(): string
 {
     return 'SELECT h.id, h.serial, h.slug, h.name, h.zone, h.latitude, h.longitude, h.hint,'
-        . ' h.description, h.image_path, h.published, h.publish_at, h.created_at, h.updated_at,'
+        . ' h.description, h.image_path, h.published, h.publish_at, h.notified_at, h.created_at, h.updated_at,'
         . ' h.deleted_at, r.slug AS region, r.name AS region_name, r.status AS region_status,'
         . ' m.views, m.found_count, m.shares, m.reviews_count,'
         . ' (SELECT p.path FROM head_photos p WHERE p.head_id = h.id AND p.status = \'approved\''

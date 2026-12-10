@@ -426,6 +426,7 @@
       <button class="btn btn-quiet btn-sm" type="button" id="open-proposals" hidden>Forslag <span class="count" id="proposals-count">0</span></button>
       <button class="btn btn-quiet btn-sm admin-only" type="button" id="export-csv">CSV</button>
       <button class="btn btn-quiet btn-sm admin-only" type="button" id="export-geojson">GeoJSON</button>
+      <button class="btn btn-quiet btn-sm admin-only" type="button" id="push-test">Send testvarsel</button>
       <span class="queue-pill" id="queue-pill" hidden>Offline <b id="queue-count">0</b></span>
       <button class="btn btn-secondary btn-sm" type="button" id="sync-btn" hidden>Synkroniser</button>
       <a class="topbar-link admin-only" href="web.html">Oversikt</a>
@@ -1465,7 +1466,21 @@
           toast(wasEditing ? 'Jernhodet er oppdatert' : 'Jernhodet er lagret');
 
           if (values.published && values.send_push && !wasPublished) {
-            toast('Publisert. Web Push aktiveres i F3.');
+            try {
+              var notified = await apiRequest('POST', '/admin/heads/' + head.id + '/publish', {
+                published: true,
+                publish_at: values.publish_at,
+                notify: true
+              });
+              var info = notified && notified.notification;
+              if (info && info.subscribers > 0) {
+                toast('Publisert · ' + info.sent + ' push' + (info.mock ? ' (test)' : ''));
+              } else {
+                toast('Publisert. Ingen push-abonnenter ennå.');
+              }
+            } catch (notifyError) {
+              toast('Publisert, men pushvarsel feilet.');
+            }
           }
         } catch (error) {
           // Fallo de red (no error HTTP de validación): a la cola, no a la basura.
@@ -1742,6 +1757,25 @@
 
       byId('export-csv').addEventListener('click', function () { downloadExport('csv'); });
       byId('export-geojson').addEventListener('click', function () { downloadExport('geojson'); });
+
+      byId('push-test').addEventListener('click', async function () {
+        var btn = byId('push-test');
+        btn.disabled = true;
+        try {
+          var data = await apiRequest('POST', '/admin/push/test', {});
+          var subs = Number(data && data.subscribers) || 0;
+          var sent = Number(data && data.sent) || 0;
+          if (subs === 0) {
+            toast('Ingen push-abonnenter ennå. Slå på varsler i appen først.');
+          } else {
+            toast('Testvarsel: ' + sent + ' av ' + subs + ' sendt' + (data && data.mock ? ' (test)' : ''));
+          }
+        } catch (error) {
+          toast(error.message || 'Kunne ikke sende testvarsel');
+        } finally {
+          btn.disabled = false;
+        }
+      });
 
       byId('open-grunnlag').addEventListener('click', function () { byId('grunnlag-dialog').showModal(); });
       byId('grunnlag-close').addEventListener('click', function () { byId('grunnlag-dialog').close(); });

@@ -32,6 +32,8 @@ require_once __DIR__ . '/lib/account.php';
 require_once __DIR__ . '/lib/admin.php';
 require_once __DIR__ . '/lib/proposals.php';
 require_once __DIR__ . '/lib/export.php';
+require_once __DIR__ . '/lib/webpush.php';
+require_once __DIR__ . '/lib/push.php';
 
 send_security_headers();
 $config = app_config();
@@ -392,6 +394,41 @@ try {
     }
 
     // =========================================================================
+    // F3 · Web Push (VAPID, suscripciones y test)
+    // =========================================================================
+    if ($method === 'GET' && $path === '/push/vapid-public-key') {
+        json_response([
+            'ok' => true,
+            'publicKey' => wp_public_key(),
+            'configured' => wp_configured(),
+            'mock' => wp_mock_enabled(),
+        ]);
+    }
+
+    if ($method === 'POST' && $path === '/push/subscribe') {
+        $user = current_user();
+        $subscription = push_subscribe(json_input(), $user === null ? null : (int) $user['id']);
+        json_response(['ok' => true, 'subscription' => $subscription], 201);
+    }
+
+    if ($method === 'DELETE' && $path === '/push/subscribe') {
+        $user = current_user();
+        $input = json_input();
+        $endpoint = trim((string) ($input['endpoint'] ?? ($_GET['endpoint'] ?? '')));
+        if ($endpoint === '') {
+            json_error(400, 'missing_endpoint', 'Falta el endpoint a eliminar.');
+        }
+        push_unsubscribe($endpoint, $user === null ? null : (int) $user['id']);
+        json_response(['ok' => true, 'unsubscribed' => true]);
+    }
+
+    if ($method === 'POST' && $path === '/admin/push/test') {
+        $pushAdmin = require_role(['artist', 'admin']);
+        $result = push_send_test((int) $pushAdmin['id']);
+        json_response(['ok' => true] + $result);
+    }
+
+    // =========================================================================
     // F2.5 · Colecciones (regiones) bajo Hiddenheads
     // =========================================================================
     if (count($segments) >= 2 && $segments[0] === 'admin' && $segments[1] === 'regions') {
@@ -678,7 +715,20 @@ try {
                     ['published' => $published ? 1 : 0, 'publish_at' => $publishAt, 'id' => $headId]
                 );
                 audit($editorId, 'head.publish', 'head', $headId);
-                json_response(['ok' => true, 'head' => admin_head_to_json(admin_head_fetch($headId))]);
+
+                // «Varsle brukere»: push inmediato si la obra ya es pública y está vencida.
+                $notify = array_key_exists('notify', $input)
+                    ? (bool) filter_var($input['notify'], FILTER_VALIDATE_BOOLEAN)
+                    : (array_key_exists('send_push', $input) && (bool) filter_var($input['send_push'], FILTER_VALIDATE_BOOLEAN));
+                $notification = null;
+                if ($notify && $published) {
+                    $fresh = push_public_head_fetch($headId);
+                    if ($fresh !== null) {
+                        $notification = push_notify_head($fresh);
+                        audit($editorId, 'head.notify', 'head', $headId);
+                    }
+                }
+                json_response(['ok' => true, 'head' => admin_head_to_json(admin_head_fetch($headId)), 'notification' => $notification]);
             }
 
             // ---------- POST /admin/heads/{id}/photos (subir foto real) ----------

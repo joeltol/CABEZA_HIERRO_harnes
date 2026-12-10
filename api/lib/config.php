@@ -67,10 +67,16 @@ function app_config(): array
 
     $origins = $loaded['allowed_origins'] ?? ['http://127.0.0.1:8081', 'http://localhost:8081'];
 
+    $push = array_merge([
+        'mock' => false,
+        'ttl' => 2419200,
+    ], isset($loaded['push']) && is_array($loaded['push']) ? $loaded['push'] : []);
+
     $config = [
         'env' => (string) ($loaded['env'] ?? $env('APP_ENV', 'local')),
         'db' => $db,
         'vapid' => $vapid,
+        'push' => $push,
         'allowed_origins' => array_values(array_filter(array_map('strval', (array) $origins))),
     ];
 

@@ -1,5 +1,8 @@
-// Verificación de la API (F0 + F1) contra el entorno local ya arrancado.
+// Verificación de la API (F0 + F1 + F2 + F2.5 + F3 + F4) contra el entorno local ya arrancado.
 // Uso: node scripts/verify-api.mjs   (requiere `scripts/local-env.ps1 start`)
+import { spawnSync } from 'node:child_process';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
+
 const BASE = process.env.API_BASE || 'http://127.0.0.1:8081';
 
 async function request(method, path, { body, cookie, headers = {} } = {}) {
@@ -27,6 +30,7 @@ const get = (path, cookie) => request('GET', path, { cookie });
 const post = (path, body, cookie) => request('POST', path, { body, cookie });
 const put = (path, body, cookie) => request('PUT', path, { body, cookie });
 const delReq = (path, cookie) => request('DELETE', path, { cookie });
+const delBody = (path, body, cookie) => request('DELETE', path, { body, cookie });
 
 function sessionCookie(setCookie) {
   const match = /(jernhoder_session=[^;]+)/.exec(setCookie || '');
@@ -400,6 +404,70 @@ for (const id of [pendingId, helperHead?.id, exportPendingId].filter(Boolean)) {
 
 // limpieza del visitor de este test
 await delReq('/api/me', visitorCookie);
+
+// ---------------------------------------------------------------------------
+// F3 · Web Push (VAPID, suscripciones, dedup, cron y limpieza 404/410)
+// ---------------------------------------------------------------------------
+function pushKeys() {
+  const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const der = publicKey.export({ type: 'spki', format: 'der' });
+  return { p256dh: der.subarray(der.length - 65).toString('base64url'), auth: randomBytes(16).toString('base64url') };
+}
+
+const vapid = await get('/api/push/vapid-public-key');
+const vapidBytes = (() => { try { return Buffer.from(vapid.json.publicKey || '', 'base64url').length; } catch { return 0; } })();
+check('VAPID público accesible', vapid.status === 200 && typeof vapid.json?.publicKey === 'string' && vapid.json.publicKey.length > 40, vapid.status);
+check('VAPID público es un punto P-256 (65 B)', vapidBytes === 65, vapidBytes);
+
+const f3Visitor = await post('/api/auth/register', { email: `f3-visitor-${runId}@example.com`, password: 'visitor-pass-1' });
+const f3VisitorCookie = sessionCookie(f3Visitor.setCookie);
+const pushVisitor = await post('/api/admin/push/test', {}, f3VisitorCookie);
+check('push test exige artist/admin (403 visitor)', pushVisitor.status === 403, pushVisitor.status);
+const pushNoAuth = await post('/api/admin/push/test', {});
+check('push test sin sesión 401', pushNoAuth.status === 401, pushNoAuth.status);
+
+const endpoint = `https://push.example.invalid/${runId}`;
+const sub = await post('/api/push/subscribe', { endpoint, keys: pushKeys() }, adminCookie);
+check('subscribe guarda la suscripción (201)', sub.status === 201 && Boolean(sub.json?.subscription?.id), { status: sub.status, json: sub.json });
+const subBad = await post('/api/push/subscribe', { endpoint: 'https://x.invalid/a', keys: { p256dh: 'x', auth: 'y' } });
+check('subscribe valida claves (422)', subBad.status === 422, subBad.status);
+
+const testPush = await post('/api/admin/push/test', {}, adminCookie);
+check('POST /admin/push/test envía en mock', testPush.status === 200 && testPush.json?.subscribers >= 1 && testPush.json?.sent >= 1 && testPush.json?.mock === true, testPush.json);
+
+// publicar con aviso → push; repetir → dedup (0 enviados)
+const pushHead = await post('/api/admin/heads', { name: `F3 push ${runId}`, region: 'knaben', latitude: 58.41, longitude: 6.91, published: false }, adminCookie);
+const pushHeadId = pushHead.json?.head?.id;
+const publishNotify = await post(`/api/admin/heads/${pushHeadId}/publish`, { published: true, publish_at: null, notify: true }, adminCookie);
+check('publish con notify envía push', publishNotify.status === 200 && publishNotify.json?.notification && publishNotify.json.notification.sent >= 1, publishNotify.json?.notification);
+
+const publishAgain = await post(`/api/admin/heads/${pushHeadId}/publish`, { published: true, publish_at: null, notify: true }, adminCookie);
+check('publish repetido no duplica (dedup push_log)', publishAgain.status === 200 && publishAgain.json?.notification && publishAgain.json.notification.sent === 0, publishAgain.json?.notification);
+
+// cron: cabeza publicada sin aviso queda pendiente; el cron la notifica en mock
+const cronHead = await post('/api/admin/heads', { name: `F3 cron ${runId}`, region: 'aseral', latitude: 58.5, longitude: 7.1, published: false }, adminCookie);
+const cronHeadId = cronHead.json?.head?.id;
+await post(`/api/admin/heads/${cronHeadId}/publish`, { published: true, publish_at: null, notify: false }, adminCookie);
+const phpBin = process.env.PHP_BIN || 'tools\\php\\php.exe';
+const cron = spawnSync(phpBin, ['-c', 'tools\\php\\php.ini', 'bin/push-cron.php', '--mock'], { encoding: 'utf8' });
+let cronJson = null; try { cronJson = JSON.parse((cron.stdout || '').trim()); } catch {}
+check('push-cron --mock procesa la cabeza vencida', cron.status === 0 && cronJson && cronJson.due >= 1 && cronJson.report.some(r => r.id === cronHeadId), { status: cron.status, stdout: (cron.stdout || '').slice(0, 200) });
+
+// limpieza 410: la suscripción caída se elimina al enviar
+const goneEndpoint = `https://gone.invalid/${runId}`;
+await post('/api/push/subscribe', { endpoint: goneEndpoint, keys: pushKeys() }, adminCookie);
+const testGone = await post('/api/admin/push/test', {}, adminCookie);
+check('push limpia suscripciones 404/410', testGone.status === 200 && testGone.json?.removed >= 1, testGone.json);
+
+// baja de suscripción
+const unsub = await delBody('/api/push/subscribe', { endpoint }, adminCookie);
+check('unsubscribe elimina la suscripción', unsub.status === 200 && unsub.json?.unsubscribed === true, unsub.status);
+
+// limpieza del test F3
+for (const id of [pushHeadId, cronHeadId].filter(Boolean)) {
+  await delReq(`/api/admin/heads/${id}`, adminCookie);
+}
+await delReq('/api/me', f3VisitorCookie);
 
 // --- resumen ---
 if (failures > 0) {
