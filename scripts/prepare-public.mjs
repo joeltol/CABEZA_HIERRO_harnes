@@ -115,8 +115,14 @@ fs.writeFileSync(
   'utf8'
 );
 
-// Apache shared hosting: MIME correcto, compresiÃ³n, cachÃ© y revalidaciÃ³n del service worker.
-fs.writeFileSync(path.join(out, '.htaccess'), HTACCESS, 'utf8');
+// Apache shared hosting: `deploy/.htaccess` es la fuente versionada (HTTPS,
+// enrutado /api, seguridad y caché); si falta, se usa el inline de respaldo.
+const deployHtaccess = path.join(root, 'deploy', '.htaccess');
+fs.writeFileSync(
+  path.join(out, '.htaccess'),
+  fs.existsSync(deployHtaccess) ? fs.readFileSync(deployHtaccess, 'utf8') : HTACCESS,
+  'utf8'
+);
 
 const size = (dir) =>
   fs.readdirSync(dir, { withFileTypes: true }).reduce((acc, entry) => {

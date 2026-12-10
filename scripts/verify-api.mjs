@@ -22,7 +22,8 @@ async function request(method, path, { body, cookie, headers = {} } = {}) {
     json,
     type: response.headers.get('content-type') || '',
     setCookie: response.headers.get('set-cookie') || '',
-    disposition: response.headers.get('content-disposition') || ''
+    disposition: response.headers.get('content-disposition') || '',
+    robots: response.headers.get('x-robots-tag') || ''
   };
 }
 
@@ -721,6 +722,70 @@ check('preferences vuelve a no', noPref.status === 200 && noPref.json?.preferred
 await delReq(`/api/admin/heads/${i18nHeadId}`, adminCookie);
 await delReq(`/api/admin/heads/${plainId}`, adminCookie);
 await delReq('/api/me', f7Cookie);
+
+// ---------------------------------------------------------------------------
+// F8 · Ajustes de módulos + puerta de piloto + backup portable
+// ---------------------------------------------------------------------------
+const settingsNoAuth = await get('/api/admin/settings');
+check('admin settings sin sesión 401', settingsNoAuth.status === 401, settingsNoAuth.status);
+const settingsArtist = await get('/api/admin/settings', artistCookie);
+check('admin settings con artist 403', settingsArtist.status === 403, settingsArtist.status);
+const settingsHelper = await get('/api/admin/settings', helperCookie);
+check('admin settings con helper 403', settingsHelper.status === 403, settingsHelper.status);
+const settingsAdmin = await get('/api/admin/settings', adminCookie);
+check('admin settings con admin 200', settingsAdmin.status === 200 && Boolean(settingsAdmin.json?.settings?.features), settingsAdmin.status);
+const putSettingsArtist = await put('/api/admin/settings', { features: { reviews: false } }, artistCookie);
+check('PUT settings con artist 403', putSettingsArtist.status === 403, putSettingsArtist.status);
+
+const putSettings = await put('/api/admin/settings', {
+  pilot_code: 'F8CODE',
+  features: { reviews: false, achievements: true, push: true, stats: true, i18n: true }
+}, adminCookie);
+check('PUT settings admin 200', putSettings.status === 200 && putSettings.json?.settings?.features?.reviews === false, putSettings.json?.settings?.features);
+const configAfter = await get('/api/config');
+check('GET /api/config refleja features', configAfter.status === 200 && configAfter.json?.features?.reviews === false, configAfter.json);
+check('GET /api/config no expone pilot_code', !/pilot_code/.test(configAfter.text || ''), (configAfter.text || '').slice(0, 80));
+
+// Activar la puerta de piloto.
+const gateOn = await put('/api/admin/settings', { pilot_gate_enabled: true }, adminCookie);
+check('activar puerta de piloto', gateOn.status === 200 && gateOn.json?.settings?.pilot_gate_enabled === true, gateOn.json?.settings?.pilot_gate_enabled);
+const gatedHeads = await get('/api/heads');
+check('GET /api/heads bloqueado con piloto cerrado', gatedHeads.status === 403 && gatedHeads.json?.error?.code === 'pilot_locked', { status: gatedHeads.status, json: gatedHeads.json });
+check('piloto cerrado añade X-Robots-Tag', /noindex/.test(gatedHeads.robots || ''), gatedHeads.robots);
+const gatedAchievements = await get('/api/achievements');
+check('GET /api/achievements bloqueado con piloto cerrado', gatedAchievements.status === 403, gatedAchievements.status);
+const gatedEvents = await post('/api/events', { events: [{ event: 'view_head' }] });
+check('POST /api/events bloqueado con piloto cerrado', gatedEvents.status === 403, gatedEvents.status);
+const gatedHealth = await get('/api/health');
+check('GET /api/health sigue accesible', gatedHealth.status === 200 && gatedHealth.json?.ok === true, gatedHealth.status);
+
+// Desbloqueo real con cookie hh_pilot.
+const wrongUnlock = await post('/api/pilot/unlock', { code: 'NOPE' });
+check('unlock con código incorrecto 403', wrongUnlock.status === 403, wrongUnlock.status);
+const pilotSession = await post('/api/pilot/unlock', { code: 'F8CODE' });
+const pilotMatch = /(hh_pilot=[^;]+)/.exec(pilotSession.setCookie || '');
+const pilotCookie = pilotMatch ? pilotMatch[1] : '';
+check('unlock con código correcto 200 + cookie', pilotSession.status === 200 && pilotSession.json?.unlocked === true && Boolean(pilotCookie), { status: pilotSession.status, setCookie: (pilotSession.setCookie || '').slice(0, 60) });
+const headsWithPilot = await request('GET', '/api/heads', { cookie: pilotCookie });
+check('GET /api/heads desbloqueado con cookie hh_pilot', headsWithPilot.status === 200, headsWithPilot.status);
+
+// Restaurar el estado abierto.
+const restoreSettings = await put('/api/admin/settings', {
+  pilot_gate_enabled: false,
+  pilot_code: 'FLEKKEFJORD2026',
+  features: { reviews: true, achievements: true, push: true, stats: true, i18n: true }
+}, adminCookie);
+check('restaurar estado abierto', restoreSettings.status === 200 && restoreSettings.json?.settings?.pilot_gate_enabled === false, restoreSettings.json?.settings?.pilot_gate_enabled);
+const openAgain = await get('/api/heads');
+check('GET /api/heads abierto tras restaurar', openAgain.status === 200, openAgain.status);
+const configOpen = await get('/api/config');
+check('config vuelve a abierto y con módulos', configOpen.json?.pilot_gate_enabled === false && configOpen.json?.features?.reviews === true, configOpen.json);
+
+// Backup portable (sin mysqldump) en modo --dry-run.
+const backup = spawnSync(phpBin, ['-c', 'tools\\php\\php.ini', 'bin/backup-cron.php', '--dry-run'], { encoding: 'utf8' });
+let backupJson = null;
+try { backupJson = JSON.parse((backup.stdout || '').trim()); } catch {}
+check('backup-cron --dry-run funciona', backup.status === 0 && backupJson?.ok === true && backupJson.dry_run === true && backupJson.tables >= 10, { status: backup.status, stdout: (backup.stdout || '').slice(0, 200) });
 
 // --- resumen ---
 if (failures > 0) {

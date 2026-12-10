@@ -38,6 +38,7 @@ require_once __DIR__ . '/lib/reviews.php';
 require_once __DIR__ . '/lib/achievements.php';
 require_once __DIR__ . '/lib/analytics.php';
 require_once __DIR__ . '/lib/i18n.php';
+require_once __DIR__ . '/lib/settings.php';
 
 send_security_headers();
 $config = app_config();
@@ -66,7 +67,45 @@ if ($path === '/index.php' || $path === '') {
 
 $segments = $path === '/' ? [] : array_values(array_filter(explode('/', $path), static fn ($part) => $part !== ''));
 
+// F8 · Puerta de piloto: noindex en todas las respuestas y bloqueo del
+// contenido público salvo cookie `hh_pilot` válida o sesión admin/artist.
+$pilotGate = pilot_gate_enabled();
+if ($pilotGate) {
+    header('X-Robots-Tag: noindex, nofollow');
+    $pilotGated = $path === '/heads' || str_starts_with($path, '/heads/')
+        || $path === '/reviews'
+        || $path === '/achievements'
+        || $path === '/events'
+        || str_starts_with($path, '/push/');
+    if ($pilotGated && !pilot_unlocked()) {
+        json_error(403, 'pilot_locked', 'Piloto cerrado: introduce el código de acceso.');
+    }
+}
+
 try {
+    // ---------- GET /config (público: módulos + estado de la puerta) ----------
+    if ($method === 'GET' && $path === '/config') {
+        $settings = settings_all();
+        json_response([
+            'ok' => true,
+            'pilot_gate_enabled' => (bool) $settings['pilot_gate_enabled'],
+            'pilot_unlocked' => pilot_unlocked(),
+            'features' => $settings['features'],
+        ]);
+    }
+
+    // ---------- POST /pilot/unlock (código de acceso del piloto) ----------
+    if ($method === 'POST' && $path === '/pilot/unlock') {
+        $input = json_input();
+        $code = trim((string) ($input['code'] ?? ''));
+        $expected = (string) settings_all()['pilot_code'];
+        if ($expected === '' || $code === '' || !hash_equals($expected, $code)) {
+            json_error(403, 'invalid_code', 'Código de acceso incorrecto.');
+        }
+        pilot_set_cookie();
+        json_response(['ok' => true, 'unlocked' => true]);
+    }
+
     // ---------- GET /health ----------
     if ($method === 'GET' && ($path === '/health' || $path === '/api/health')) {
         $payload = [
@@ -681,6 +720,64 @@ try {
     if ($method === 'GET' && $path === '/admin/stats') {
         require_role(['artist', 'admin']);
         json_response(['ok' => true] + analytics_summary());
+    }
+
+    // ---------- GET /admin/settings (exclusivo admin) ----------
+    if ($method === 'GET' && $path === '/admin/settings') {
+        require_role(['admin']);
+        json_response(['ok' => true, 'settings' => settings_all()]);
+    }
+
+    // ---------- PUT /admin/settings (exclusivo admin) ----------
+    if ($method === 'PUT' && $path === '/admin/settings') {
+        $settingsAdmin = require_role(['admin']);
+        $input = json_input();
+        $errors = [];
+        $gate = null;
+        $pilotCode = null;
+        $features = null;
+        if (array_key_exists('pilot_gate_enabled', $input)) {
+            if (is_bool($input['pilot_gate_enabled'])) {
+                $gate = $input['pilot_gate_enabled'];
+            } else {
+                $errors[] = ['field' => 'pilot_gate_enabled', 'message' => 'Debe ser booleano.'];
+            }
+        }
+        if (array_key_exists('pilot_code', $input)) {
+            $code = trim((string) $input['pilot_code']);
+            if ($code === '' || strlen($code) > PILOT_CODE_MAX) {
+                $errors[] = ['field' => 'pilot_code', 'message' => 'El código no puede estar vacío ni superar 64 caracteres.'];
+            } else {
+                $pilotCode = $code;
+            }
+        }
+        if (array_key_exists('features', $input)) {
+            if (!is_array($input['features'])) {
+                $errors[] = ['field' => 'features', 'message' => 'features debe ser un objeto.'];
+            } else {
+                $features = settings_all()['features'];
+                foreach (SETTINGS_FEATURE_KEYS as $featureKey) {
+                    if (array_key_exists($featureKey, $input['features'])) {
+                        $features[$featureKey] = (bool) $input['features'][$featureKey];
+                    }
+                }
+            }
+        }
+        if ($errors !== []) {
+            json_validation_error($errors);
+        }
+        $adminId = (int) $settingsAdmin['id'];
+        if ($gate !== null) {
+            settings_set('pilot_gate_enabled', $gate, $adminId);
+        }
+        if ($pilotCode !== null) {
+            settings_set('pilot_code', $pilotCode, $adminId);
+        }
+        if ($features !== null) {
+            settings_set('features', $features, $adminId);
+        }
+        audit($adminId, 'settings.update', 'app_settings', null);
+        json_response(['ok' => true, 'settings' => settings_all(true)]);
     }
 
     if (count($segments) >= 2 && $segments[0] === 'admin' && $segments[1] === 'heads') {

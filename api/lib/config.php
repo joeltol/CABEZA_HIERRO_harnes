@@ -5,9 +5,10 @@ declare(strict_types=1);
  * Configuración de la API Jernhoder.
  *
  * Orden de búsqueda (el primero que exista gana):
- *   1. config.local.php junto al proyecto (desarrollo; ignorado por git)
- *   2. api/config.local.php (desarrollo alternativo)
- *   3. ../config.php fuera del webroot (Domeneshop: public_html/api -> config en el home)
+ *   1. ../hiddenheads-config.php fuera del webroot (Domeneshop: www/ -> home)
+ *   2. config.local.php junto al proyecto (desarrollo; ignorado por git)
+ *   3. api/config.local.php (desarrollo alternativo)
+ *   4. ../config.php fuera del webroot (compatibilidad)
  *
  * Si no hay fichero, se usan valores de entorno (APP_DB_*) y, por último, los
  * valores por defecto locales. Nunca hay secretos versionados en el repo.
@@ -22,9 +23,11 @@ function app_config(): array
     $apiDir = dirname(__DIR__);
     $projectDir = dirname($apiDir);
     $candidates = [
+        $projectDir . '/../hiddenheads-config.php',
         $projectDir . '/config.local.php',
         $apiDir . '/config.local.php',
         $projectDir . '/../config.php',
+        $apiDir . '/hiddenheads-config.php',
     ];
 
     $loaded = [];

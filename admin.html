@@ -313,6 +313,15 @@
     .stats-table .num { text-align: right; font-variant-numeric: tabular-nums; }
     .stats-note { font-size: 12px; color: var(--muted); margin-top: 10px; }
 
+    /* F8 · Moduler & Pilot */
+    .settings-grid { display: grid; gap: 8px; margin-top: 12px; }
+    .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 12px; background: #fff; }
+    .settings-row b { font-size: 13px; display: block; }
+    .settings-row small { font-size: 11.5px; color: var(--muted); display: block; margin-top: 2px; }
+    .settings-row input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+    .settings-row input[type="text"] { width: 190px; font: inherit; font-size: 13px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px; }
+    .settings-label { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-top: 18px; font-weight: 700; }
+
     /* ---------- Toast ---------- */
     .toast {
       position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 16px);
@@ -426,6 +435,7 @@
       <button class="btn btn-quiet btn-sm admin-only" type="button" id="open-stats">Statistikk</button>
       <button class="btn btn-quiet btn-sm" type="button" id="open-proposals" hidden>Forslag <span class="count" id="proposals-count">0</span></button>
       <button class="btn btn-quiet btn-sm admin-only" type="button" id="open-reviews" hidden>Vurderinger <span class="count" id="reviews-count">0</span></button>
+      <button class="btn btn-quiet btn-sm" type="button" id="open-modules" hidden>Moduler &amp; Pilot</button>
       <button class="btn btn-quiet btn-sm admin-only" type="button" id="export-csv">CSV</button>
       <button class="btn btn-quiet btn-sm admin-only" type="button" id="export-geojson">GeoJSON</button>
       <button class="btn btn-quiet btn-sm admin-only" type="button" id="push-test">Send testvarsel</button>
@@ -771,6 +781,42 @@
     </div>
   </dialog>
 
+  <dialog class="confirm wide" id="modules-dialog" aria-labelledby="modules-title">
+    <div class="confirm-body">
+      <h2 id="modules-title">Moduler &amp; Pilot</h2>
+      <p id="modules-status"></p>
+      <div class="settings-grid">
+        <label class="settings-row">
+          <span><b>Lukket pilot</b><small>Krev tilgangskode for å se innholdet</small></span>
+          <input type="checkbox" id="module-gate">
+        </label>
+        <div class="settings-row">
+          <span><b>Tilgangskode</b><small>Brukes ved POST /api/pilot/unlock</small></span>
+          <input type="text" id="module-code" maxlength="64" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+      <p class="settings-label">Moduler</p>
+      <div class="settings-grid">
+        <label class="settings-row"><span><b>Vurderinger</b><small>Stjerner/sliders på Mer info</small></span><input type="checkbox" id="module-reviews"></label>
+        <label class="settings-row"><span><b>Milepæler</b><small>Hitos y progreso por área</small></span><input type="checkbox" id="module-achievements"></label>
+        <label class="settings-row"><span><b>Web Push</b><small>Varsler om nye jernhoder</small></span><input type="checkbox" id="module-push"></label>
+        <label class="settings-row"><span><b>Statistikk</b><small>Eventos anónimos y panel</small></span><input type="checkbox" id="module-stats"></label>
+        <label class="settings-row"><span><b>Flerspråklig NO/EN</b><small>Selector de idioma y textos EN</small></span><input type="checkbox" id="module-i18n"></label>
+      </div>
+      <p class="settings-label">Forhåndsinnstilte trinn</p>
+      <div class="row wrap">
+        <button class="btn btn-secondary btn-sm" type="button" data-preset="base">Trinn 1 · Base</button>
+        <button class="btn btn-secondary btn-sm" type="button" data-preset="engagement">Trinn 2 · Engasjement</button>
+        <button class="btn btn-secondary btn-sm" type="button" data-preset="data">Trinn 3 · Data &amp; Språk</button>
+        <button class="btn btn-primary btn-sm" type="button" data-preset="all">Alt aktivt</button>
+      </div>
+    </div>
+    <div class="confirm-actions">
+      <button class="btn btn-secondary" type="button" id="modules-close">Lukk</button>
+      <button class="btn btn-primary" type="button" id="modules-save">Lagre</button>
+    </div>
+  </dialog>
+
   <div class="toast" role="status" aria-live="polite" id="toast"></div>
 
   <script src="./vendor/leaflet.js"></script>
@@ -786,6 +832,8 @@
         regions: [],
         proposals: [],
         reviews: [],
+        settings: null,
+        features: null,
         editingId: null,
         region: 'Alle',
         query: '',
@@ -1698,6 +1746,99 @@
         if (tab === 'kart' && state.map) setTimeout(function () { state.map.invalidateSize(); }, 60);
       }
 
+      /* ---------- F8 · Módulos & Pilot ---------- */
+      function applyFeatureVisibility() {
+        if (!state.user || state.user.role === 'admin') return;
+        var features = state.features || {};
+        if (state.user.role === 'helper') return;
+        if (features.reviews === false) byId('open-reviews').hidden = true;
+        if (features.stats === false) byId('open-stats').hidden = true;
+        if (features.push === false) byId('push-test').hidden = true;
+        var enBlock = document.querySelector('#head-form details');
+        if (enBlock) enBlock.hidden = features.i18n === false;
+      }
+      async function loadConfig() {
+        try {
+          var data = await apiRequest('GET', '/config');
+          if (data && data.features) {
+            state.features = data.features;
+            applyFeatureVisibility();
+          }
+        } catch (error) { /* sin módulos: el panel sigue funcionando */ }
+      }
+      async function loadModules() {
+        if (!state.user || state.user.role !== 'admin') return;
+        byId('open-modules').hidden = false;
+        try {
+          var data = await apiRequest('GET', '/admin/settings');
+          state.settings = (data && data.settings) || null;
+          if (state.settings && state.settings.features) state.features = state.settings.features;
+        } catch (error) {
+          toast(error.message || 'Kunne ikke hente moduler');
+        }
+      }
+      function renderModules() {
+        var settings = state.settings || { pilot_gate_enabled: false, pilot_code: '', features: {} };
+        var features = settings.features || {};
+        byId('modules-status').textContent = settings.pilot_gate_enabled
+          ? 'Status: Lukket pilot — innholdet krever tilgangskode.'
+          : 'Status: Åpen for alle.';
+        byId('module-gate').checked = Boolean(settings.pilot_gate_enabled);
+        byId('module-code').value = settings.pilot_code || '';
+        byId('module-reviews').checked = features.reviews !== false;
+        byId('module-achievements').checked = features.achievements !== false;
+        byId('module-push').checked = features.push !== false;
+        byId('module-stats').checked = features.stats !== false;
+        byId('module-i18n').checked = features.i18n !== false;
+        var dialog = byId('modules-dialog');
+        if (!dialog.open) dialog.showModal();
+      }
+      function moduleFeaturesFromForm() {
+        return {
+          reviews: byId('module-reviews').checked,
+          achievements: byId('module-achievements').checked,
+          push: byId('module-push').checked,
+          stats: byId('module-stats').checked,
+          i18n: byId('module-i18n').checked
+        };
+      }
+      function applyPreset(preset) {
+        var presets = {
+          base: { reviews: false, achievements: false, push: false, stats: false, i18n: false },
+          engagement: { reviews: true, achievements: true, push: true, stats: false, i18n: false },
+          data: { reviews: true, achievements: true, push: true, stats: true, i18n: true },
+          all: { reviews: true, achievements: true, push: true, stats: true, i18n: true }
+        };
+        var features = presets[preset];
+        if (!features) return;
+        byId('module-reviews').checked = features.reviews;
+        byId('module-achievements').checked = features.achievements;
+        byId('module-push').checked = features.push;
+        byId('module-stats').checked = features.stats;
+        byId('module-i18n').checked = features.i18n;
+      }
+      async function saveModules() {
+        var payload = {
+          pilot_gate_enabled: byId('module-gate').checked,
+          pilot_code: byId('module-code').value.trim(),
+          features: moduleFeaturesFromForm()
+        };
+        if (payload.pilot_code === '') {
+          toast('Tilgangskoden kan ikke være tom.');
+          return;
+        }
+        try {
+          var data = await apiRequest('PUT', '/admin/settings', payload);
+          state.settings = (data && data.settings) || null;
+          if (state.settings && state.settings.features) state.features = state.settings.features;
+          applyFeatureVisibility();
+          toast('Moduler og pilot lagret.');
+          renderModules();
+        } catch (error) {
+          toast(error.message || 'Kunne ikke lagre moduler');
+        }
+      }
+
       /* ---------- Boot ---------- */
       async function enterStudio() {
         byId('auth-screen').hidden = true;
@@ -1721,6 +1862,10 @@
           await loadReviews();
         } else {
           await listHeads();
+        }
+        await loadConfig();
+        if (state.user && state.user.role === 'admin') {
+          await loadModules();
         }
         renderList();
         if (isAdminRole()) {
@@ -1780,6 +1925,13 @@
       byId('confirm-delete').addEventListener('click', confirmDelete);
 
       byId('open-stats').addEventListener('click', renderStats);
+      byId('open-modules').addEventListener('click', function () { renderModules(); });
+      byId('modules-close').addEventListener('click', function () { byId('modules-dialog').close(); });
+      byId('modules-save').addEventListener('click', saveModules);
+      byId('modules-dialog').addEventListener('click', function (e) {
+        var preset = e.target.closest('[data-preset]');
+        if (preset) applyPreset(preset.getAttribute('data-preset'));
+      });
       byId('stats-close').addEventListener('click', function () { byId('stats-dialog').close(); });
       byId('stats-export').addEventListener('click', function () {
         if (!lastStats) return;

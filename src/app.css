@@ -2118,6 +2118,16 @@
     .lang-switch { display: inline-flex; gap: 4px; padding: 3px; border-radius: 999px; background: var(--line-soft); }
     .lang-btn { border: 0; background: none; font: inherit; font-size: 12px; font-weight: 700; color: var(--muted); padding: 5px 12px; border-radius: 999px; cursor: pointer; }
     .lang-btn.active { background: var(--accent); color: #fff; }
+
+    /* F8 · Puerta de piloto (pantalla limpia y neutra) */
+    .pilot-lock { min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: var(--paper); }
+    .pilot-lock-card { width: 100%; max-width: 360px; background: #fff; border: 1px solid var(--line-soft); border-radius: 20px; padding: 26px 22px; box-shadow: 0 18px 40px rgba(36, 61, 49, 0.08); }
+    .pilot-lock-kicker { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+    .pilot-lock-title { font-size: 22px; font-weight: 800; margin-top: 6px; color: var(--ink); }
+    .pilot-lock-text { font-size: 13px; color: var(--muted); margin-top: 8px; }
+    .pilot-lock-card .field-label { display: block; margin-top: 16px; }
+    .pilot-lock-card .text-input { margin-top: 6px; }
+    body.pilot-locked .tab-bar { display: none; }
     body.head-info-open { overflow: hidden; }
 
     /* La hoja de Leaflet pinta los enlaces en azul con `.leaflet-container a`

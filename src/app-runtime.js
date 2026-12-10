@@ -315,6 +315,11 @@
         'account.delete': 'Slett konto',
         'welcome.start': 'Begynn å utforske →',
         'welcome.guest': 'Utforsk uten innlogging',
+        'pilot.title': 'Lukket pilot',
+        'pilot.text': 'Skriv inn tilgangskoden for å åpne Jernhoder.',
+        'pilot.code': 'Tilgangskode',
+        'pilot.unlock': 'Åpne',
+        'pilot.invalid': 'Feil tilgangskode. Prøv igjen.',
         'status.found': 'Funnet',
         'codes.transferPrompt': 'Overføringskode (f.eks. FH-4829):'
       },
@@ -410,6 +415,11 @@
         'account.delete': 'Delete account',
         'welcome.start': 'Start exploring →',
         'welcome.guest': 'Explore without signing in',
+        'pilot.title': 'Closed pilot',
+        'pilot.text': 'Enter the access code to open Jernhoder.',
+        'pilot.code': 'Access code',
+        'pilot.unlock': 'Open',
+        'pilot.invalid': 'Wrong access code. Try again.',
         'status.found': 'Found',
         'codes.transferPrompt': 'Transfer code (e.g. FH-4829):'
       }
@@ -481,9 +491,85 @@
       } catch { /* file:// o sin recurso: el inline es suficiente */ }
     }
 
+    // ---------- F8 · Configuración de módulos + puerta de piloto ----------
+    const CONFIG_KEY = 'jernhoder_config_v1';
+    function defaultConfig() {
+      return {
+        pilot_gate_enabled: false,
+        pilot_unlocked: true,
+        features: { reviews: true, achievements: true, push: true, stats: true, i18n: true }
+      };
+    }
+    function featureEnabled(key) {
+      return !(state.config && state.config.features && state.config.features[key] === false);
+    }
+    function readCachedConfig() {
+      try {
+        const raw = localStorage.getItem(CONFIG_KEY);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        return data && typeof data === 'object' ? data : null;
+      } catch { return null; }
+    }
+    function mergeConfig(data) {
+      const base = defaultConfig();
+      return {
+        pilot_gate_enabled: Boolean(data && data.pilot_gate_enabled),
+        pilot_unlocked: data && data.pilot_unlocked !== undefined ? Boolean(data.pilot_unlocked) : true,
+        features: Object.assign(base.features, (data && data.features) || {})
+      };
+    }
+    function loadConfig() {
+      const cached = readCachedConfig();
+      if (cached) state.config = mergeConfig(cached);
+      if (!featureEnabled('i18n')) {
+        ACTIVE_LANG = 'no';
+        state.lang = 'no';
+        applyLangToDom();
+      }
+      try { render('fade'); } catch (error) { console.warn('Jernhoder: render inicial falló', error); }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      fetch(apiBase() + '/config', { cache: 'no-store' })
+        .then(response => (response.ok ? response.json() : null))
+        .then(data => {
+          if (!data || typeof data !== 'object') return;
+          state.config = mergeConfig(data);
+          try { localStorage.setItem(CONFIG_KEY, JSON.stringify(state.config)); } catch {}
+          if (!featureEnabled('i18n')) {
+            ACTIVE_LANG = 'no';
+            state.lang = 'no';
+            applyLangToDom();
+          }
+          try { render(); } catch {}
+        })
+        .catch(() => {});
+    }
+    async function unlockPilot() {
+      const input = document.getElementById('pilot-code');
+      const code = input ? input.value.trim() : '';
+      const errorEl = document.getElementById('pilot-error');
+      const btn = document.getElementById('pilot-unlock');
+      if (btn) btn.disabled = true;
+      try {
+        const data = await apiRequest('POST', '/pilot/unlock', { code });
+        if (data && data.unlocked) {
+          state.config.pilot_unlocked = true;
+          try { localStorage.setItem(CONFIG_KEY, JSON.stringify(state.config)); } catch {}
+          render();
+        } else if (errorEl) {
+          errorEl.hidden = false;
+        }
+      } catch {
+        if (errorEl) errorEl.hidden = false;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
     const state = {
       screen: 'velkommen',
       lang: ACTIVE_LANG,
+      config: defaultConfig(),
       history: [],
       trails: JSON.parse(JSON.stringify(initialTrails)),
       foundCount: 24,
@@ -1165,6 +1251,7 @@
     }
 
     function achievementsCardHtml() {
+      if (!featureEnabled('achievements')) return '';
       const view = achievementView();
       return `<div class="card mt-3">
         <div class="row between">
@@ -1189,6 +1276,7 @@
     }
 
     function regionProgressCardHtml() {
+      if (!featureEnabled('achievements')) return '';
       const view = achievementView();
       return `<div class="card mt-3">
         <div class="row between">
@@ -1210,6 +1298,7 @@
     const EVENT_QUEUE = [];
     let eventFlushTimer = null;
     function trackEvent(event, head) {
+      if (!featureEnabled('stats')) return;
       try {
         EVENT_QUEUE.push({ event, head_slug: head ? String(head.id) : null });
         if (EVENT_QUEUE.length >= 5) flushEvents();
@@ -3715,12 +3804,14 @@
       headReviewRatings = { area: 3, difficulty: 3, accessibility: 3, distance: 3 };
       updateHeadReviewSliders();
       const reviewsBox = overlay.querySelector('#head-info-reviews');
-      if (reviewsBox) reviewsBox.hidden = false;
-      renderHeadReviews({ loading: true }, head);
-      fetchHeadReviews(head.id).then(result => {
-        if (!headInfoHead || headInfoHead.id !== head.id) return;
-        renderHeadReviews(result, head);
-      });
+      if (reviewsBox) reviewsBox.hidden = !featureEnabled('reviews');
+      if (featureEnabled('reviews')) {
+        renderHeadReviews({ loading: true }, head);
+        fetchHeadReviews(head.id).then(result => {
+          if (!headInfoHead || headInfoHead.id !== head.id) return;
+          renderHeadReviews(result, head);
+        });
+      }
       overlay.hidden = false;
       document.body.classList.add('head-info-open');
       document.addEventListener('keydown', onHeadInfoKeydown);
@@ -4473,7 +4564,7 @@
                 </div>
               </div>
 
-              <div class="card mt-3">
+              ${featureEnabled('i18n') ? `<div class="card mt-3">
                 <div class="row between">
                   <b class="small">${t('profile.language')}</b>
                   <div class="lang-switch" role="group" aria-label="${t('profile.language')}">
@@ -4481,7 +4572,7 @@
                     <button type="button" class="lang-btn${ACTIVE_LANG === 'en' ? ' active' : ''}" data-set-lang="en">EN</button>
                   </div>
                 </div>
-              </div>
+              </div>` : ''}
 
               ${achievementsCardHtml()}
 
@@ -4553,13 +4644,13 @@
                   </div>
                   <button class="ios-switch ${state.user.highContrast ? 'on' : ''}" id="toggle-contrast" role="switch" aria-checked="${state.user.highContrast}"></button>
                 </div>
-                <div class="row between mt-3" style="padding-top:12px;border-top:1px solid var(--line-soft)">
+                ${featureEnabled('push') ? `<div class="row between mt-3" style="padding-top:12px;border-top:1px solid var(--line-soft)">
                   <div>
                     <b class="small">Varsler om nye jernhoder</b>
                     <p class="xs muted">Én enkel tillatelse — kan slås av når som helst</p>
                   </div>
                   <button class="ios-switch ${state.user.newHeadAlerts ? 'on' : ''}" id="toggle-alerts" role="switch" aria-checked="${state.user.newHeadAlerts}"></button>
-                </div>
+                </div>` : ''}
                 <div class="row between mt-3" style="padding-top:12px;border-top:1px solid var(--line-soft)">
                   <div>
                     <b class="small">Lokal lagring · Klar uten dekning</b>
@@ -6342,7 +6433,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v29';
+    const APP_VERSION_FALLBACK = 'jernhoder-v30';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -6362,7 +6453,37 @@
       } catch {}
     }
 
+    function renderPilotState() {
+      if (!(state.config.pilot_gate_enabled && !state.config.pilot_unlocked)) {
+        return true;
+      }
+      const viewport = document.getElementById('app-viewport');
+      const tabBar = document.getElementById('tab-bar');
+      if (tabBar) tabBar.classList.add('hidden-bar');
+      if (viewport) {
+        viewport.innerHTML = `<section class="screen-view anim-fade">
+          <div class="pilot-lock">
+            <div class="pilot-lock-card">
+              <p class="pilot-lock-kicker">Jernhoder</p>
+              <h1 class="pilot-lock-title">${t('pilot.title')}</h1>
+              <p class="pilot-lock-text">${t('pilot.text')}</p>
+              <label class="field-label" for="pilot-code">${t('pilot.code')}</label>
+              <input class="text-input" id="pilot-code" type="text" autocomplete="off" spellcheck="false" maxlength="64">
+              <p class="xs" id="pilot-error" role="alert" style="color:var(--accent)" hidden>${t('pilot.invalid')}</p>
+              <button class="btn btn-primary mt-3" id="pilot-unlock" type="button">${t('pilot.unlock')}</button>
+            </div>
+          </div>
+        </section>`;
+      }
+      const badge = document.getElementById('nav-badge');
+      if (badge) badge.textContent = '';
+      const label = document.getElementById('current-screen-label');
+      if (label) label.textContent = 'Jernhoder';
+      return false;
+    }
+
     function render(direction = 'fade') {
+      if (!renderPilotState()) return;
       const meta = screenMeta.find(s => s.id === state.screen) || screenMeta[0];
       const viewport = document.getElementById('app-viewport');
       const tabBar = document.getElementById('tab-bar');
@@ -6496,6 +6617,11 @@
         state.history = [];
         setIsland('Flekkefjord · 107', false);
         return navigate(tabBtn.dataset.route, 'push');
+      }
+
+      if (e.target.closest('#pilot-unlock')) {
+        unlockPilot();
+        return;
       }
 
       const langBtn = e.target.closest('[data-set-lang]');
@@ -7183,13 +7309,9 @@
     }
 
     window.onload = function () {
-      // Un fallo al pintar la primera pantalla no debe impedir los datos del mapa
-      // (puntos verificados) ni el tiempo: la app sigue viva y avisa por consola.
-      try {
-        render('fade');
-      } catch (error) {
-        console.warn('Jernhoder: el primer render falló', error);
-      }
+      // F8: configuración (módulos + puerta de piloto) con caché offline; pinta
+      // la app o la pantalla de desbloqueo antes de cargar datos del mapa.
+      loadConfig();
       loadVerifiedHeads().then(() => refreshHeadsFromApi()).catch(() => {});
       refreshWeather();
       // F1: rehidrata la cuenta desde la cookie HttpOnly (silencioso, sin muro).
