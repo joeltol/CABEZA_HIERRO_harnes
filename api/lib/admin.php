@@ -33,8 +33,8 @@ function require_role(array $roles): array
     return $user;
 }
 
-/** Registra un cambio relevante en audit_log (siempre con ip_hash, nunca PII). */
-function audit(int $actorId, string $action, string $entity, ?int $entityId = null): void
+/** Registra un cambio relevante en audit_log (actor NULL para acciones anónimas). */
+function audit(?int $actorId, string $action, string $entity, ?int $entityId = null): void
 {
     db_exec(
         'INSERT INTO audit_log (actor_id, action, entity, entity_id, ip_hash)

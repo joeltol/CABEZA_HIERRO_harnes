@@ -71,11 +71,14 @@ const gzipTotal = require('node:zlib').gzipSync(Buffer.from(everything)).length;
 // (auth, sync, transfer y su sección en Min profil) añade ~8 KB reales. El
 // techo total sube a 210.000 B sin tocar los topes por fichero (HTML 120 KB,
 // CSS 44 KB y JS 160 KB siguen con holgura).
+// F3+F4: Web Push real (VAPID + suscripción desde el perfil) y reseñas con
+// moderación (ficha de cabeza + formulario) añaden ~4 KB reales. El techo total
+// sube a 225.000 B; los topes por fichero se mantienen (JS 160 KB con holgura).
 const BUDGET = {
   html: 120 * 1024,
   css: 44 * 1024,
   js: 160 * 1024,
-  total: 210000
+  total: 225000
 };
 
 console.log(JSON.stringify({

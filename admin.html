@@ -367,6 +367,7 @@
     .proposal-row b { font-size: 13.5px; }
     .proposal-row .auth-note { margin-top: 4px; }
     .proposal-actions { display: flex; gap: 6px; flex: none; }
+    .proposal-row .stars { color: var(--accent); letter-spacing: 0.08em; font-size: 13px; }
     .grunnlag-list { margin: 12px 0 0 18px; padding: 0; font-size: 13px; color: var(--muted); display: grid; gap: 6px; }
     .grunnlag-list b { color: var(--ink); }
 
@@ -424,6 +425,7 @@
       <button class="btn btn-quiet btn-sm" type="button" id="open-grunnlag" hidden>Prosjektgrunnlag</button>
       <button class="btn btn-quiet btn-sm admin-only" type="button" id="open-stats">Statistikk</button>
       <button class="btn btn-quiet btn-sm" type="button" id="open-proposals" hidden>Forslag <span class="count" id="proposals-count">0</span></button>
+      <button class="btn btn-quiet btn-sm admin-only" type="button" id="open-reviews" hidden>Vurderinger <span class="count" id="reviews-count">0</span></button>
       <button class="btn btn-quiet btn-sm admin-only" type="button" id="export-csv">CSV</button>
       <button class="btn btn-quiet btn-sm admin-only" type="button" id="export-geojson">GeoJSON</button>
       <button class="btn btn-quiet btn-sm admin-only" type="button" id="push-test">Send testvarsel</button>
@@ -708,6 +710,17 @@
     </div>
   </dialog>
 
+  <dialog class="confirm wide" id="reviews-dialog" aria-labelledby="reviews-title">
+    <div class="confirm-body">
+      <h2 id="reviews-title">Vurderinger</h2>
+      <p>Vurderinger fra besøkende som venter på godkjenning. Godkjenning gjør dem offentlige og oppdaterer snittet; avvisning holder dem skjult.</p>
+      <div id="reviews-body"></div>
+    </div>
+    <div class="confirm-actions">
+      <button class="btn btn-secondary" type="button" id="reviews-close">Lukk</button>
+    </div>
+  </dialog>
+
   <dialog class="confirm wide" id="grunnlag-dialog" aria-labelledby="grunnlag-title">
     <div class="confirm-body">
       <h2 id="grunnlag-title">Prosjektgrunnlag</h2>
@@ -763,6 +776,7 @@
         heads: [],
         regions: [],
         proposals: [],
+        reviews: [],
         editingId: null,
         region: 'Alle',
         query: '',
@@ -1137,6 +1151,53 @@
           await listHeads();
         } catch (error) {
           toast(error.message || 'Kunne ikke behandle forslaget');
+        }
+      }
+
+      /* ---------- F4 · Moderación de vurderinger ---------- */
+      async function loadReviews() {
+        if (!isAdminRole()) return;
+        try {
+          var data = await apiRequest('GET', '/admin/reviews?status=pending');
+          state.reviews = (data && data.reviews) || [];
+          var btn = byId('open-reviews');
+          if (btn) btn.hidden = false;
+          var count = byId('reviews-count');
+          if (count) count.textContent = String(state.reviews.length);
+          renderReviews();
+        } catch (error) {
+          toast(error.message || 'Kunne ikke hente vurderinger');
+        }
+      }
+
+      function renderReviews() {
+        var body = byId('reviews-body');
+        if (!body) return;
+        if (!state.reviews.length) {
+          body.innerHTML = '<p class="auth-note">Ingen vurderinger venter nå.</p>';
+          return;
+        }
+        body.innerHTML = state.reviews.map(function (review) {
+          var stars = '★'.repeat(Math.max(1, Math.min(5, Number(review.rating) || 0)));
+          return '<div class="proposal-row" data-review="' + review.id + '">' +
+            '<div><b>' + esc(review.head_name || ('#' + review.head_slug)) + '</b> ' +
+            '<span class="stars" aria-hidden="true">' + stars + '</span>' +
+            '<p class="auth-note">' + esc(review.author_name) + ' · ' + esc(review.created_at) + '</p>' +
+            (review.note ? '<p class="auth-note">«' + esc(review.note) + '»</p>' : '') + '</div>' +
+            '<div class="proposal-actions">' +
+              '<button class="btn btn-primary btn-sm" type="button" data-review-approve="' + review.id + '">Godkjenn</button>' +
+              '<button class="btn btn-danger btn-sm" type="button" data-review-reject="' + review.id + '">Avvis</button>' +
+            '</div></div>';
+        }).join('');
+      }
+
+      async function moderateReview(id, action) {
+        try {
+          await apiRequest('POST', '/admin/reviews/' + id + '/' + action, {});
+          toast(action === 'approve' ? 'Vurdering godkjent' : 'Vurdering avvist');
+          await loadReviews();
+        } catch (error) {
+          toast(error.message || 'Kunne ikke behandle vurderingen');
         }
       }
 
@@ -1621,6 +1682,7 @@
           await loadRegions();
           await listHeads();
           await loadProposals();
+          await loadReviews();
         } else {
           await listHeads();
         }
@@ -1753,6 +1815,18 @@
         var reject = e.target.closest('[data-reject]');
         if (approve) reviewProposal(approve.getAttribute('data-approve'), 'approve');
         if (reject) reviewProposal(reject.getAttribute('data-reject'), 'reject');
+      });
+
+      byId('open-reviews').addEventListener('click', function () {
+        renderReviews();
+        byId('reviews-dialog').showModal();
+      });
+      byId('reviews-close').addEventListener('click', function () { byId('reviews-dialog').close(); });
+      byId('reviews-body').addEventListener('click', function (e) {
+        var approve = e.target.closest('[data-review-approve]');
+        var reject = e.target.closest('[data-review-reject]');
+        if (approve) moderateReview(approve.getAttribute('data-review-approve'), 'approve');
+        if (reject) moderateReview(reject.getAttribute('data-review-reject'), 'reject');
       });
 
       byId('export-csv').addEventListener('click', function () { downloadExport('csv'); });

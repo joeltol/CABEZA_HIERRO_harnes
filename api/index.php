@@ -34,6 +34,7 @@ require_once __DIR__ . '/lib/proposals.php';
 require_once __DIR__ . '/lib/export.php';
 require_once __DIR__ . '/lib/webpush.php';
 require_once __DIR__ . '/lib/push.php';
+require_once __DIR__ . '/lib/reviews.php';
 
 send_security_headers();
 $config = app_config();
@@ -140,6 +141,12 @@ try {
             json_error(404, 'not_found', 'No existe ninguna cabeza publicada con ese identificador.');
         }
         json_response(['ok' => true, 'head' => $head]);
+    }
+
+    // ---------- GET /heads/{slug}/reviews (público: solo approved) ----------
+    if ($method === 'GET' && count($segments) === 3 && $segments[0] === 'heads' && $segments[2] === 'reviews') {
+        $result = review_public_list((string) $segments[1]);
+        json_response(['ok' => true] + $result);
     }
 
     // =========================================================================
@@ -426,6 +433,34 @@ try {
         $pushAdmin = require_role(['artist', 'admin']);
         $result = push_send_test((int) $pushAdmin['id']);
         json_response(['ok' => true] + $result);
+    }
+
+    // =========================================================================
+    // F4 · Reseñas (envío público y moderación)
+    // =========================================================================
+    if ($method === 'POST' && $path === '/reviews') {
+        $reviewUser = current_user();
+        $review = review_create(json_input(), $reviewUser === null ? null : (int) $reviewUser['id']);
+        json_response(['ok' => true, 'review' => $review], 201);
+    }
+
+    if (count($segments) >= 2 && $segments[0] === 'admin' && $segments[1] === 'reviews') {
+        $reviewReviewer = require_role(['artist', 'admin']);
+        $reviewId = isset($segments[2]) && $segments[2] !== '' ? (int) $segments[2] : 0;
+        $reviewAction = (string) ($segments[3] ?? '');
+
+        if ($method === 'GET' && $reviewId === 0) {
+            $status = (string) ($_GET['status'] ?? 'pending');
+            $reviews = review_admin_list($status);
+            json_response(['ok' => true, 'count' => count($reviews), 'reviews' => $reviews]);
+        }
+
+        if ($method === 'POST' && $reviewId > 0 && in_array($reviewAction, ['approve', 'reject'], true)) {
+            $review = review_moderate($reviewId, $reviewAction, $reviewReviewer);
+            json_response(['ok' => true, 'review' => $review]);
+        }
+
+        json_error(404, 'not_found', 'Ruta de moderación no encontrada.');
     }
 
     // =========================================================================

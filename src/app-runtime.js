@@ -3059,6 +3059,7 @@
     // tiempo de ESE punto). No navega: el zoom/centro del mapa quedan intactos.
     let headInfoHead = null;
     let headInfoPreviousFocus = null;
+    let headReviewRating = 0;
 
     function headInfoOverlay() {
       let overlay = document.getElementById('head-info');
@@ -3077,15 +3078,117 @@
           <span class="head-info-weather-label">${t('infoWeather')}</span>
           <b class="tabular" id="head-info-weather-text"></b>
         </div>
+        <div class="head-info-reviews" id="head-info-reviews" hidden>
+          <div class="row between">
+            <b class="small">Vurderinger</b>
+            <span class="pill-badge tabular" id="head-reviews-summary">–</span>
+          </div>
+          <div id="head-reviews-list"></div>
+          <div class="head-review-form" id="head-review-form">
+            <div class="head-review-stars" id="head-review-stars" role="radiogroup" aria-label="Gi en vurdering">
+              <button class="star-btn" type="button" data-rating="1" aria-label="1 av 5">★</button>
+              <button class="star-btn" type="button" data-rating="2" aria-label="2 av 5">★</button>
+              <button class="star-btn" type="button" data-rating="3" aria-label="3 av 5">★</button>
+              <button class="star-btn" type="button" data-rating="4" aria-label="4 av 5">★</button>
+              <button class="star-btn" type="button" data-rating="5" aria-label="5 av 5">★</button>
+            </div>
+            <textarea id="head-review-note" maxlength="400" placeholder="Kort vurdering (valgfritt)"></textarea>
+            <button class="btn btn-primary" id="head-review-send" type="button">Send vurdering</button>
+          </div>
+        </div>
         <div class="head-info-actions">
           <button class="btn btn-secondary" type="button" id="head-info-close-btn">${t('infoClose')}</button>
         </div>
       </div>`;
       document.body.appendChild(overlay);
-      overlay.addEventListener('click', e => { if (e.target === overlay) closeHeadInfo(); });
+      overlay.addEventListener('click', e => {
+        if (e.target === overlay) { closeHeadInfo(); return; }
+        const star = e.target.closest('[data-rating]');
+        if (star) {
+          headReviewRating = Number(star.dataset.rating) || 0;
+          updateHeadReviewStars();
+          return;
+        }
+        if (e.target.closest('#head-review-send')) submitHeadReview();
+      });
       overlay.querySelector('#head-info-close').addEventListener('click', closeHeadInfo);
       overlay.querySelector('#head-info-close-btn').addEventListener('click', closeHeadInfo);
       return overlay;
+    }
+
+    // F4 · Reseñas reales: GET /api/heads/{slug}/reviews + caché offline limpia.
+    const HEAD_REVIEWS_CACHE_KEY = 'jernhoder_head_reviews_v1';
+
+    async function fetchHeadReviews(slug) {
+      const cacheKey = HEAD_REVIEWS_CACHE_KEY + '.' + slug;
+      try {
+        const response = await fetch(apiBase() + '/heads/' + encodeURIComponent(slug) + '/reviews', { cache: 'no-store' });
+        if (!response.ok) throw new Error('http');
+        const data = await response.json();
+        try { localStorage.setItem(cacheKey, JSON.stringify({ data, at: Date.now() })); } catch {}
+        return data;
+      } catch {
+        try {
+          const raw = localStorage.getItem(cacheKey);
+          if (raw) return JSON.parse(raw).data;
+        } catch {}
+        return null;
+      }
+    }
+
+    function renderHeadReviews(data) {
+      const list = document.getElementById('head-reviews-list');
+      const summary = document.getElementById('head-reviews-summary');
+      if (!list || !summary) return;
+      if (!data) {
+        summary.textContent = 'Offline';
+        list.innerHTML = '<p class="xs muted">Vurderinger er ikke tilgjengelig uten nett.</p>';
+        return;
+      }
+      const avg = Number(data.average) > 0 ? Number(data.average).toFixed(1) : '–';
+      summary.textContent = avg + ' / 5 · ' + (Number(data.count) || 0);
+      const reviews = Array.isArray(data.reviews) ? data.reviews : [];
+      if (!reviews.length) {
+        list.innerHTML = '<p class="xs muted">Ingen vurderinger ennå. Vær den første til å dele.</p>';
+        return;
+      }
+      list.innerHTML = reviews.slice(0, 6).map(r => {
+        const stars = '★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 0)));
+        return '<div class="head-review-item"><span class="stars">' + stars + '</span>'
+          + (r.note ? '<p class="xs muted">' + escapeHtml(r.note) + '</p>' : '') + '</div>';
+      }).join('');
+    }
+
+    function updateHeadReviewStars() {
+      const box = document.getElementById('head-review-stars');
+      if (!box) return;
+      box.querySelectorAll('[data-rating]').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.rating) <= headReviewRating);
+      });
+    }
+
+    async function submitHeadReview() {
+      const head = headInfoHead;
+      if (!head) return;
+      if (headReviewRating < 1 || headReviewRating > 5) {
+        showToast('Velg 1–5 stjerner.');
+        return;
+      }
+      const noteEl = document.getElementById('head-review-note');
+      const note = noteEl ? noteEl.value.trim() : '';
+      const btn = document.getElementById('head-review-send');
+      if (btn) btn.disabled = true;
+      try {
+        await apiRequest('POST', '/reviews', { head_slug: head.id, rating: headReviewRating, note });
+        if (noteEl) noteEl.value = '';
+        headReviewRating = 0;
+        updateHeadReviewStars();
+        showToast('Sendt til godkjenning');
+      } catch (error) {
+        showToast(error.message || 'Kunne ikke sende vurderingen.');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     function headInfoMeta(head) {
@@ -3119,6 +3222,18 @@
         } else {
           weather.hidden = true;
         }
+      });
+      // F4 · vurderinger reales (approved) + formulario que queda pendiente.
+      headReviewRating = 0;
+      updateHeadReviewStars();
+      const noteEl = overlay.querySelector('#head-review-note');
+      if (noteEl) noteEl.value = '';
+      const reviewsBox = overlay.querySelector('#head-info-reviews');
+      if (reviewsBox) reviewsBox.hidden = false;
+      renderHeadReviews(null);
+      fetchHeadReviews(head.id).then(data => {
+        if (!headInfoHead || headInfoHead.id !== head.id) return;
+        renderHeadReviews(data);
       });
       overlay.hidden = false;
       document.body.classList.add('head-info-open');
@@ -5727,7 +5842,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v23';
+    const APP_VERSION_FALLBACK = 'jernhoder-v24';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
