@@ -108,11 +108,13 @@ fs.writeFileSync('assets/i18n/en.json', JSON.stringify(enTable, null, 2) + '\n',
 // F16: encuadre móvil medido + guardia de escala geográfica (HiddenHeads
 // multi-región) suben el runtime ~5 KB reales. Topes: JS 204 KB y total
 // 272.000 B; CSS se mantiene en 52 KB.
+// F17: buscador del mapa (local + Nominatim) y salto limpio desde Utforsk
+// suman ~8-10 KB reales. Topes: JS 216 KB, CSS 56 KB y total 288.000 B.
 const BUDGET = {
   html: 120 * 1024,
-  css: 52 * 1024,
-  js: 204 * 1024,
-  total: 272000
+  css: 56 * 1024,
+  js: 216 * 1024,
+  total: 288000
 };
 
 console.log(JSON.stringify({

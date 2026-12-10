@@ -2672,6 +2672,211 @@ try {
   expect(['compact', 'expanded'].includes(results.mobileSheetModeAfterGyland),
     'mobile: the sheet must stay open after switching to Gyland, got ' + results.mobileSheetModeAfterGyland);
 
+  // 13. F17 · Salto limpio desde Utforsk + buscador discreto del mapa.
+  // 13a. Tocar una tarjeta de Utforsk (con búsqueda pegajosa escrita) centra en
+  // la pieza, abre su ficha y no deja highlight/filtro ni atenuación al cerrar.
+  await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
+  await sleep(600);
+  await browser.evaluate(`(() => {
+    const input = document.getElementById('search-input');
+    if (input) { input.value = 'Gyland'; input.dispatchEvent(new Event('input', { bubbles: true })); }
+    return true;
+  })()`);
+  await sleep(350);
+  const f17CardId = await browser.evaluate(`(() => {
+    const card = Array.from(document.querySelectorAll('[data-head]')).find(el => !el.hidden);
+    if (!card) return '';
+    card.click();
+    return card.dataset.head;
+  })()`);
+  const f17PopupReady = await browser.waitFor(`!!document.querySelector('.head-popup-card')`, 12000);
+  await sleep(900);
+  results.f17Jump = await browser.evaluate(`(() => ({
+    cardId: ${JSON.stringify(f17CardId)},
+    map: !!document.querySelector('.map-screen'),
+    popup: !!document.querySelector('.head-popup-card'),
+    zoom: window.__testMap ? window.__testMap.getZoom() : 0,
+    dimmed: document.querySelectorAll('.search-zone-glyph.is-dimmed').length,
+    highlighted: document.querySelectorAll('.search-zone-glyph.is-highlighted').length,
+    focusPillHidden: document.getElementById('map-focus-pill') ? document.getElementById('map-focus-pill').hidden : false,
+    searchMode: !!document.querySelector('.map-screen.is-search-mode'),
+    collection: document.querySelector('[data-map-collection].active')?.dataset.mapCollection || '',
+    query: document.getElementById('search-input') ? document.getElementById('search-input').value : ''
+  }))()`);
+  expect(f17PopupReady && results.f17Jump.map && results.f17Jump.popup,
+    'touch on an Utforsk card should open the map with the head popup, got ' + JSON.stringify(results.f17Jump));
+  expect(results.f17Jump.zoom >= 14.9 && results.f17Jump.zoom <= 15.2,
+    'the clean jump should use a detail zoom (15), got ' + results.f17Jump.zoom);
+  expect(results.f17Jump.dimmed === 0 && results.f17Jump.highlighted === 0
+    && results.f17Jump.focusPillHidden && !results.f17Jump.searchMode,
+    'Utforsk jump must not leave highlight/dim or sticky filter pill, got ' + JSON.stringify(results.f17Jump));
+  expect(results.f17Jump.query === '' && results.f17Jump.collection === 'Alle',
+    'Utforsk jump must clear the sticky search and show all collections, got ' + JSON.stringify(results.f17Jump));
+  await browser.evaluate(`window.__testMap?.closePopup(); true`);
+  await sleep(450);
+  results.f17AfterPopup = await browser.evaluate(`(() => ({
+    dimmed: document.querySelectorAll('.search-zone-glyph.is-dimmed').length,
+    focusPillHidden: document.getElementById('map-focus-pill') ? document.getElementById('map-focus-pill').hidden : false,
+    searchMode: !!document.querySelector('.map-screen.is-search-mode')
+  }))()`);
+  expect(results.f17AfterPopup.dimmed === 0 && results.f17AfterPopup.focusPillHidden && !results.f17AfterPopup.searchMode,
+    'closing the popup should leave a free, undimmed map, got ' + JSON.stringify(results.f17AfterPopup));
+
+  // 13b. Lupa: ≥44×44, sin solapar contador/clima/capas; abre y cierra sin mover.
+  await browser.evaluate(`document.querySelector('[data-jump="kart"]').click(), true`);
+  await browser.waitFor(`!!document.getElementById('map-search-toggle')`, 8000);
+  await sleep(600);
+  results.f17Toggle = await browser.evaluate(`(() => {
+    const btn = document.getElementById('map-search-toggle');
+    const rect = btn.getBoundingClientRect();
+    const overlap = ['verified-count', 'weather-kart', 'toggle-map-layer']
+      .map(id => document.getElementById(id))
+      .filter(el => el && el.offsetParent !== null)
+      .some(el => {
+        const o = el.getBoundingClientRect();
+        return !(o.right <= rect.left || o.left >= rect.right || o.bottom <= rect.top || o.top >= rect.bottom);
+      });
+    const c = window.__testMap.getCenter();
+    return { w: btn.offsetWidth, h: btn.offsetHeight, overlap, center: { lat: c.lat, lng: c.lng } };
+  })()`);
+  expect(results.f17Toggle.w >= 44 && results.f17Toggle.h >= 44,
+    'the map search button should be at least 44×44, got ' + results.f17Toggle.w + '×' + results.f17Toggle.h);
+  expect(!results.f17Toggle.overlap, 'the map search button must not overlap the top controls at 390×844');
+  await browser.evaluate(`document.getElementById('map-search-toggle').click(), true`);
+  await sleep(350);
+  results.f17BarOpen = await browser.evaluate(`(() => ({
+    bar: !document.getElementById('map-search-bar').hidden,
+    toggleHidden: document.getElementById('map-search-toggle').hidden,
+    focused: document.activeElement === document.getElementById('map-search-input')
+  }))()`);
+  expect(results.f17BarOpen.bar && results.f17BarOpen.toggleHidden && results.f17BarOpen.focused,
+    'the magnifier should expand a focused search bar, got ' + JSON.stringify(results.f17BarOpen));
+  await browser.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await sleep(350);
+  results.f17BarClosed = await browser.evaluate(`(() => {
+    const c = window.__testMap.getCenter();
+    return {
+      barHidden: document.getElementById('map-search-bar').hidden,
+      toggleVisible: !document.getElementById('map-search-toggle').hidden,
+      center: { lat: c.lat, lng: c.lng }
+    };
+  })()`);
+  expect(results.f17BarClosed.barHidden && results.f17BarClosed.toggleVisible,
+    'Escape should close the search bar back to the discreet icon, got ' + JSON.stringify(results.f17BarClosed));
+  expect(Math.abs(results.f17BarClosed.center.lat - results.f17Toggle.center.lat) < 1e-6
+    && Math.abs(results.f17BarClosed.center.lng - results.f17Toggle.center.lng) < 1e-6,
+    'opening/closing the search bar must not move the map');
+
+  // 13c. Búsqueda local: colección ajena activa -> cambia de colección y la
+  // muestra visible, sin consultar Nominatim. La búsqueda local tarda 0 ms de red.
+  await browser.evaluate(`(() => {
+    window.__nominatimCalls = 0;
+    const original = window.fetch;
+    window.fetch = function (url) {
+      const href = String(url && url.url ? url.url : url);
+      if (href.indexOf('nominatim.openstreetmap.org') !== -1) {
+        window.__nominatimCalls += 1;
+        return Promise.resolve(new Response(JSON.stringify([{
+          lat: '58.9699756', lon: '5.7331073',
+          display_name: 'Stavanger, Rogaland, Norway',
+          boundingbox: ['58.79', '59.06', '5.5', '5.9']
+        }]), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      }
+      return original.apply(this, arguments);
+    };
+    return true;
+  })()`);
+  const hiddenPreview = previewData.points.find(point => point.collection === 'hidden_head');
+  await browser.evaluate(`document.querySelector('[data-map-collection="jernhode"]').click(), true`);
+  await sleep(350);
+  await browser.evaluate(`document.getElementById('map-search-toggle').click(), true`);
+  await sleep(300);
+  await browser.evaluate(`(() => {
+    const input = document.getElementById('map-search-input');
+    input.value = ${JSON.stringify(hiddenPreview.name)};
+    document.getElementById('map-search-submit').click();
+    return true;
+  })()`);
+  await sleep(1400);
+  results.f17LocalSearch = await browser.evaluate(`(() => ({
+    pill: !document.getElementById('map-search-pill').hidden,
+    pillText: document.getElementById('map-search-pill-text').textContent,
+    collection: document.querySelector('[data-map-collection].active')?.dataset.mapCollection || '',
+    hidden: document.querySelectorAll('.search-zone-glyph.is-hidden-head').length,
+    hiddenDimmed: document.querySelectorAll('.search-zone-glyph.is-hidden-head.is-dimmed').length,
+    nominatimCalls: window.__nominatimCalls || 0,
+    barHidden: document.getElementById('map-search-bar').hidden
+  }))()`);
+  expect(results.f17LocalSearch.pill && /HiddenHeads/.test(results.f17LocalSearch.pillText),
+    'a local hidden-head result should land with a place · collection pill, got ' + JSON.stringify(results.f17LocalSearch));
+  expect(results.f17LocalSearch.collection === 'hidden_head',
+    'searching a hidden head while Jernhoder is active must switch the collection, got ' + results.f17LocalSearch.collection);
+  expect(results.f17LocalSearch.hidden === previewCount && results.f17LocalSearch.hiddenDimmed === 0,
+    'the found head collection must stay fully visible (not dimmed), got ' + JSON.stringify(results.f17LocalSearch));
+  expect(results.f17LocalSearch.nominatimCalls === 0 && results.f17LocalSearch.barHidden,
+    'local search must not call Nominatim and should close the bar, got ' + JSON.stringify(results.f17LocalSearch));
+
+  // 13d. Ciudad sin cabezas (Nominatim mock offline-determinista): Stavanger.
+  await browser.evaluate(`document.querySelector('[data-map-collection="jernhode"]').click(), true`);
+  await sleep(350);
+  await browser.evaluate(`document.getElementById('map-search-toggle').click(), true`);
+  await sleep(300);
+  await browser.evaluate(`(() => {
+    const input = document.getElementById('map-search-input');
+    input.value = 'Stavanger';
+    document.getElementById('map-search-submit').click();
+    return true;
+  })()`);
+  const noticeReady = await browser.waitFor(`(() => {
+    const n = document.getElementById('map-search-notice');
+    return n && !n.hidden;
+  })()`, 10000);
+  await sleep(500);
+  results.f17Global = await browser.evaluate(`(() => {
+    const map = window.__testMap;
+    const c = map.getCenter();
+    return {
+      notice: !document.getElementById('map-search-notice').hidden,
+      title: document.getElementById('map-search-notice-title').textContent,
+      body: document.getElementById('map-search-notice-body').textContent,
+      collection: document.querySelector('[data-map-collection].active')?.dataset.mapCollection || '',
+      center: { lat: c.lat, lng: c.lng },
+      zoom: map.getZoom(),
+      nominatimCalls: window.__nominatimCalls || 0
+    };
+  })()`);
+  expect(noticeReady && results.f17Global.notice && /Stavanger/i.test(results.f17Global.title)
+    && /HiddenHeads/.test(results.f17Global.title),
+    'a city without heads must show the place · HiddenHeads notice, got ' + JSON.stringify(results.f17Global));
+  expect(/Ingen hoder registrert her ennå/i.test(results.f17Global.body),
+    'the notice should say no heads are registered there yet, got "' + results.f17Global.body + '"');
+  expect(results.f17Global.collection === 'hidden_head',
+    'searching an empty city while Jernhoder is active must switch to HiddenHeads, got ' + results.f17Global.collection);
+  expect(Math.abs(results.f17Global.center.lat - 58.97) < 0.3 && Math.abs(results.f17Global.center.lng - 5.73) < 0.4
+    && results.f17Global.zoom >= 8 && results.f17Global.zoom <= 13,
+    'the map should fly to the searched city (zoom ~11-12), got ' + JSON.stringify(results.f17Global));
+  expect(results.f17Global.nominatimCalls === 1,
+    'only the global submit may call Nominatim once, got ' + results.f17Global.nominatimCalls);
+  await browser.evaluate(`document.getElementById('map-search-nearest').click(), true`);
+  const f17NearestReady = await browser.waitFor(`document.getElementById('map-search-notice').hidden`, 6000);
+  await sleep(1200);
+  results.f17Nearest = await browser.evaluate(`(() => {
+    const map = window.__testMap;
+    const c = map.getCenter();
+    return {
+      noticeHidden: document.getElementById('map-search-notice').hidden,
+      collection: document.querySelector('[data-map-collection].active')?.dataset.mapCollection || '',
+      center: { lat: c.lat, lng: c.lng },
+      glyphs: document.querySelectorAll('.search-zone-glyph').length
+    };
+  })()`);
+  expect(f17NearestReady && results.f17Nearest.noticeHidden, 'the nearest-heads action should close the notice');
+  expect(results.f17Nearest.collection === 'Alle' && results.f17Nearest.glyphs > 0
+    && results.f17Nearest.center.lat > 58.2 && results.f17Nearest.center.lat < 58.7,
+    '«Vis nærmeste hoder» should return to the heads area with all collections, got ' + JSON.stringify(results.f17Nearest));
+  await browser.evaluate(`document.getElementById('map-search-pill-close')?.click(); true`);
+
   // 12b. F15 · La cámara se mueve de verdad al filtrar y buscar (getBounds/getCenter).
   await browser.evaluate(`(() => {
     ['[data-map-collection="Alle"]', '[data-map-zone="Alle"]', '[data-status="Alle"]', '[data-access="Alle"]']

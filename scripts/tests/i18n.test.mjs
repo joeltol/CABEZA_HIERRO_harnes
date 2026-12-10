@@ -242,6 +242,89 @@ const results = { app: APP };
     await recordScreen('info');
     await browser.evaluate(`document.getElementById('head-info-close')?.click()`);
     await sleep(250);
+
+    // F17 · buscador del mapa EN: lupa/placeholder, resultado local con pastilla
+    // lugar · colección y aviso limpio de ciudad sin cabezas (Nominatim mock).
+    await browser.evaluate(`document.getElementById('map-search-toggle').click(), true`);
+    await sleep(350);
+    const mapSearchEn = await browser.evaluate(`JSON.stringify({
+      placeholder: document.getElementById('map-search-input')?.getAttribute('placeholder') || '',
+      aria: document.getElementById('map-search-toggle')?.getAttribute('aria-label') || '',
+      clear: document.getElementById('map-search-clear')?.getAttribute('aria-label') || '',
+      barOpen: !document.getElementById('map-search-bar').hidden,
+      toggleHidden: document.getElementById('map-search-toggle').hidden
+    })`).then(JSON.parse);
+    results.mapSearchEn = mapSearchEn;
+    expect(/Search place or head/i.test(mapSearchEn.placeholder) && mapSearchEn.barOpen && mapSearchEn.toggleHidden,
+      'the map search bar should open in English, got ' + JSON.stringify(mapSearchEn));
+    expect(/Close search/i.test(mapSearchEn.clear) && /Search place or head/i.test(mapSearchEn.aria),
+      'the map search controls should be English in EN, got ' + JSON.stringify(mapSearchEn));
+    await browser.evaluate(`(() => {
+      const input = document.getElementById('map-search-input');
+      input.value = 'Gyland';
+      document.getElementById('map-search-submit').click();
+      return true;
+    })()`);
+    await sleep(1400);
+    const localPillEn = await browser.evaluate(`JSON.stringify({
+      pill: !document.getElementById('map-search-pill').hidden,
+      text: document.getElementById('map-search-pill-text').textContent,
+      noNorwegian: !/Ingen hoder registrert|Vis nærmeste hoder|Lukk søket|Søk sted eller hode/i.test(
+        (document.querySelector('.map-screen')?.innerText || '')
+      ) && !/Søk sted eller hode|Lukk søket/i.test(
+        (document.getElementById('map-search-input')?.getAttribute('placeholder') || '') +
+        (document.getElementById('map-search-clear')?.getAttribute('aria-label') || '')
+      )
+    })`).then(JSON.parse);
+    results.mapSearchLocalEn = localPillEn;
+    expect(localPillEn.pill && /Gyland/.test(localPillEn.text) && /Iron Heads/.test(localPillEn.text),
+      'the local search pill should read place · collection in English, got ' + JSON.stringify(localPillEn));
+    expect(localPillEn.noNorwegian, 'no Norwegian search copy may leak in EN, got ' + JSON.stringify(localPillEn));
+    await browser.evaluate(`document.getElementById('map-search-pill-close')?.click(); true`);
+    await sleep(250);
+    await browser.evaluate(`(() => {
+      const original = window.fetch;
+      window.fetch = function (url) {
+        const href = String(url && url.url ? url.url : url);
+        if (href.indexOf('nominatim.openstreetmap.org') !== -1) {
+          return Promise.resolve(new Response(JSON.stringify([{
+            lat: '58.9699756', lon: '5.7331073',
+            display_name: 'Stavanger, Rogaland, Norway',
+            boundingbox: ['58.79', '59.06', '5.5', '5.9']
+          }]), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        }
+        return original.apply(this, arguments);
+      };
+      return true;
+    })()`);
+    await browser.evaluate(`document.getElementById('map-search-toggle').click(), true`);
+    await sleep(300);
+    await browser.evaluate(`(() => {
+      const input = document.getElementById('map-search-input');
+      input.value = 'Stavanger';
+      document.getElementById('map-search-submit').click();
+      return true;
+    })()`);
+    const noticeEnReady = await browser.waitFor(`(() => {
+      const n = document.getElementById('map-search-notice');
+      return n && !n.hidden;
+    })()`, 10000);
+    const noticeEn = await browser.evaluate(`JSON.stringify({
+      title: document.getElementById('map-search-notice-title').textContent,
+      body: document.getElementById('map-search-notice-body').textContent,
+      nearest: document.getElementById('map-search-nearest').textContent,
+      norwegian: /Ingen hoder registrert|Vis nærmeste hoder|Lukk søket/i.test(
+        (document.getElementById('map-search-notice')?.innerText || '')
+      )
+    })`).then(JSON.parse);
+    results.mapSearchGlobalEn = noticeEn;
+    expect(noticeEnReady && noticeEn.title === 'Stavanger · HiddenHeads',
+      'the empty-city notice title should be place · HiddenHeads in both languages, got ' + JSON.stringify(noticeEn));
+    expect(/No heads registered here yet/i.test(noticeEn.body) && /Show nearest heads/i.test(noticeEn.nearest),
+      'the empty-city notice should be fully English, got ' + JSON.stringify(noticeEn));
+    expect(!noticeEn.norwegian, 'the empty-city notice must not leak Norwegian, got ' + JSON.stringify(noticeEn));
+    await browser.evaluate(`document.getElementById('map-search-notice-close')?.click(); true`);
+    await sleep(250);
     await browser.evaluate(`document.querySelector('[data-jump="filtre"]')?.click()`);
     await sleep(400);
     await recordScreen('filtre');

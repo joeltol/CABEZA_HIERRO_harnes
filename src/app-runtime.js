@@ -482,6 +482,18 @@
         'push.nearBody': 'Du er innenfor 30 m. Gå nærmere enn 5 m for å låse opp registrering.',
         'push.now': 'nå',
         'push.seeRoute': 'Se rute →',
+        'collection.jernhode': 'Jernhoder',
+        'collection.hidden_head': 'HiddenHeads',
+        'map.searchPlaceOrHead': 'Søk sted eller hode',
+        'map.searchClose': 'Lukk søket',
+        'map.searchSubmit': 'Søk',
+        'map.searchNoResults': 'Fant ingen steder eller hoder for «{query}».',
+        'map.searchOffline': 'Uten nett kan du søke i katalogen etter hoder, soner og samlinger.',
+        'map.searching': 'Søker …',
+        'map.searchFailed': 'Søket fungerte ikke. Prøv igjen.',
+        'map.showNearestHeads': 'Vis nærmeste hoder',
+        'map.placeCollection': '{place} · {collection}',
+        'map.noHeadsHereMessage': 'Ingen hoder registrert her ennå. Utforsk kartet fritt, eller gå tilbake til hodene.',
         'profile.aboutTitle': 'Om Jernhoder · Christian Sunde',
         'profile.about': 'Christian Sunde har formet 107 jernhoder gjemt i stein, skog og byrom rundt Flekkefjord. Hvert hode har sitt eget uttrykk, og stedene er en del av verket — ta vare på naturen.',
         'route.mapSavedSize': 'Kart og høydeprofil er lagret ({size})',
@@ -2418,6 +2430,10 @@
       // økt overlever navigering mellom Utforsk, Kart, Detaljer, Underveis og
       // Min samling. Den stopper bare når brukeren slår den av selv.
       state.screen = targetId;
+      // F17: la barra/aviso del buscador son efímeros de la pantalla de mapa.
+      mapSearchOpen = false;
+      hideMapSearchNotice();
+      hideMapSearchPill();
       if (targetId === 'underveis') {
         state.showHintInHike = mapHintRequested ? true : state.user.autoHints;
         mapHintRequested = false;
@@ -4287,9 +4303,32 @@
               <div class="map-floating-top">
                 <span class="map-pill" id="verified-count">${icons.jernhoder}<span class="tabular" id="verified-count-value">${state.foundCount} / ${state.totalHeads}</span></span>
                 <span class="map-pill weather-pill" id="weather-kart" hidden></span>
+                <button class="map-pill map-layer-btn map-search-btn" id="map-search-toggle" type="button" aria-label="${t('map.searchPlaceOrHead')}" title="${t('map.searchPlaceOrHead')}">
+                  ${icons.search}
+                </button>
                 <button class="map-pill map-layer-btn" id="toggle-map-layer" type="button" aria-label="Bytt kartlag · ${mapStyleLabel()}" title="Bytt kartlag · ${mapStyleLabel()}">
                   ${icons.layers}
                 </button>
+              </div>
+              <div class="map-search-bar" id="map-search-bar" hidden>
+                <div class="map-search-field">
+                  ${icons.search}
+                  <input type="search" id="map-search-input" placeholder="${t('map.searchPlaceOrHead')}" aria-label="${t('map.searchPlaceOrHead')}" autocomplete="off" enterkeyhint="search">
+                  <button class="map-search-clear" id="map-search-clear" type="button" aria-label="${t('map.searchClose')}" title="${t('map.searchClose')}">✕</button>
+                </div>
+                <button class="map-search-submit" id="map-search-submit" type="button" aria-label="${t('map.searchSubmit')}" title="${t('map.searchSubmit')}">${icons.search}</button>
+              </div>
+              <div class="map-search-pill" id="map-search-pill" hidden>
+                <span id="map-search-pill-text"></span>
+                <button type="button" id="map-search-pill-close" aria-label="${t('map.searchClose')}" title="${t('map.searchClose')}">✕</button>
+              </div>
+              <div class="map-search-notice" id="map-search-notice" role="status" hidden>
+                <div class="map-search-notice-head">
+                  <b id="map-search-notice-title"></b>
+                  <button type="button" id="map-search-notice-close" aria-label="${t('map.searchClose')}" title="${t('map.searchClose')}">✕</button>
+                </div>
+                <p id="map-search-notice-body">${t('map.noHeadsHereMessage')}</p>
+                <button class="btn btn-primary btn-sm" type="button" id="map-search-nearest">${t('map.showNearestHeads')}</button>
               </div>
               <div class="map-focus-pill" id="map-focus-pill" hidden>
                 <span class="map-focus-text" id="map-focus-text"></span>
@@ -4312,11 +4351,7 @@
                 <div class="sheet-grabber" id="sheet-handle" title="${t('common.sheetHandle')}" aria-hidden="true"></div>
                 <div class="row between" style="gap:8px">
                   <div class="sheet-collections" role="group" aria-label="${t('filter.title')}">
-                    ${[['Alle', t('filter.all'), ''], ['jernhode', t('filter.ironHeads'), icons.jernhoder]]
-                      .concat(previewModeEnabled() ? [['hidden_head', t('filter.hiddenHeads'), icons.hiddenHead]] : [])
-                      .map(([value, label, glyph]) =>
-                        `<button class="chip ${state.mapCollection === value ? 'active' : ''}" type="button" data-map-collection="${value}" aria-pressed="${state.mapCollection === value}">${glyph}${label}</button>`
-                      ).join('')}
+                    ${mapCollectionChipsHtml()}
                   </div>
                   <button class="sheet-toggle" id="sheet-toggle" type="button" aria-controls="sheet-body" aria-expanded="${state.sheetMode !== 'compact'}" aria-label="${state.sheetMode === 'compact' ? t('map.sheetExpand') : t('map.sheetCollapse')}" title="${state.sheetMode === 'compact' ? t('map.sheetExpand') : t('map.sheetCollapse')}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
@@ -5056,7 +5091,9 @@
         latitude: isFinite(latitude) ? latitude : null,
         longitude: isFinite(longitude) ? longitude : null,
         image: typeof head.image === 'string' && head.image ? head.image : null,
-        collection: head.collection === 'hidden_head' ? 'hidden_head' : 'jernhode',
+        // F17: la colección es un dato, no una lista fija: cualquier colección
+        // futura (regional o hermana) viaja tal cual desde el catálogo/API.
+        collection: typeof head.collection === 'string' && head.collection ? head.collection : 'jernhode',
         isPreview: head.isPreview === true,
         region: String(head.region || ''),
         regionName: String(head.region_name || head.regionName || '')
@@ -5064,7 +5101,50 @@
     }
 
     function headCollection(head) {
-      return head && head.collection === 'hidden_head' ? 'hidden_head' : 'jernhode';
+      return head && typeof head.collection === 'string' && head.collection ? head.collection : 'jernhode';
+    }
+
+    // Colecciones presentes en el mapa: la principal Jernhoder y cualquier
+    // colección nueva que llegue en los datos (HiddenHeads solo si está activa
+    // la vista previa, para no ofrecer un filtro vacío en la web pública).
+    function mapCollectionKeys() {
+      const keys = new Set(['jernhode']);
+      verifiedHeads.forEach(head => {
+        const key = headCollection(head);
+        if (key === 'hidden_head' && !previewModeEnabled()) return;
+        keys.add(key);
+      });
+      return Array.from(keys);
+    }
+
+    function collectionLabel(key) {
+      if (!key || key === 'Alle') return t('filter.all');
+      if (key === 'jernhode') return t('collection.jernhode');
+      if (key === 'hidden_head') return t('collection.hidden_head');
+      const known = verifiedHeads.find(head => headCollection(head) === key);
+      if (known && known.regionName) return known.regionName;
+      return key;
+    }
+
+    function collectionGlyph(key) {
+      if (key === 'hidden_head') return icons.hiddenHead;
+      if (key === 'jernhode') return icons.jernhoder;
+      return '<span class="collection-glyph" aria-hidden="true"></span>';
+    }
+
+    function mapCollectionChipsHtml() {
+      return [['Alle', t('filter.all'), '']].concat(
+        mapCollectionKeys().map(key => [key, escapeHtml(collectionLabel(key)), collectionGlyph(key)])
+      ).map(([value, label, glyph]) =>
+        `<button class="chip ${state.mapCollection === value ? 'active' : ''}" type="button" data-map-collection="${escapeHtml(value)}" aria-pressed="${state.mapCollection === value}">${glyph}${label}</button>`
+      ).join('');
+    }
+
+    function collectionsLabelFor(heads) {
+      const keys = Array.from(new Set((heads || []).map(headCollection)));
+      if (keys.length === 0) return '';
+      if (keys.length > 1) return t('filter.all');
+      return collectionLabel(keys[0]);
     }
 
     // Foto de la pieza cuando existe; si no, placeholder del proyecto (WebP
@@ -5261,6 +5341,275 @@
       if (o.fromTab) requestAnimationFrame(() => setTimeout(attempt, 60));
       else attempt();
       return true;
+    }
+
+    // =========================================================================
+    // F17 · Salto limpio desde Utforsk y buscador del mapa (local + Nominatim)
+    // =========================================================================
+    let mapSearchOpen = false;
+
+    function clearUtforskSearch() {
+      const input = document.getElementById('search-input');
+      if (input) input.value = '';
+      const clear = document.getElementById('clear-search');
+      if (clear) clear.hidden = true;
+      state.searchQuery = '';
+    }
+
+    // Al aterrizar en una pieza/lugar, ningún filtro previo puede ocultarla ni
+    // dejarla atenuada. La colección se ajusta a lo encontrado (o Alle si hay
+    // varias), y el resto de filtros que la excluirían se limpian.
+    function clearFiltersThatHide(heads) {
+      clearUtforskSearch();
+      if (state.mapZone !== 'Alle' && !heads.every(head => head.zone === state.mapZone)) {
+        state.mapZone = 'Alle';
+      }
+      if (state.statusFilter !== 'Alle') {
+        const statusOk = heads.every(head => state.statusFilter === 'Funnet' ? isHeadFound(head) : !isHeadFound(head));
+        if (!statusOk) state.statusFilter = 'Alle';
+      }
+      if (state.accessFilter !== 'Alle' && !heads.every(head => headAccess(head) === state.accessFilter)) {
+        state.accessFilter = 'Alle';
+      }
+      if (!heads.every(head => headWithinMaxKm(head))) state.maxKm = null;
+      if (state.nearMe) state.nearMe = false;
+      applyChipStates();
+    }
+
+    // Salto limpio desde el catálogo: se apaga TODO filtro del mapa (zona,
+    // estado, acceso, distancia, colección y búsqueda) para que el resto de
+    // cabezas quede a opacidad normal y sin pastilla de filtro.
+    function clearAllMapFocus() {
+      state.searchQuery = '';
+      const input = document.getElementById('search-input');
+      if (input) input.value = '';
+      const clear = document.getElementById('clear-search');
+      if (clear) clear.hidden = true;
+      state.mapZone = 'Alle';
+      state.statusFilter = 'Alle';
+      state.accessFilter = 'Alle';
+      state.mapCollection = 'Alle';
+      state.maxKm = null;
+      state.nearMe = false;
+      syncCollectionChips();
+      applyChipStates();
+    }
+
+    function hideMapSearchPill() {
+      const pill = document.getElementById('map-search-pill');
+      if (pill) pill.hidden = true;
+    }
+
+    function showMapSearchPill(place, collection) {
+      const pill = document.getElementById('map-search-pill');
+      const text = document.getElementById('map-search-pill-text');
+      if (!pill || !text) return;
+      text.textContent = t('map.placeCollection', { place, collection });
+      pill.hidden = false;
+    }
+
+    function hideMapSearchNotice() {
+      const notice = document.getElementById('map-search-notice');
+      if (notice) notice.hidden = true;
+    }
+
+    function showMapSearchNotice(place) {
+      const notice = document.getElementById('map-search-notice');
+      const title = document.getElementById('map-search-notice-title');
+      const body = document.getElementById('map-search-notice-body');
+      if (!notice || !title || !body) return;
+      title.textContent = t('map.placeCollection', { place, collection: t('collection.hidden_head') });
+      body.textContent = t('map.noHeadsHereMessage');
+      notice.hidden = false;
+    }
+
+    // Tarjeta/resultado de Utforsk: salto limpio al mapa, sin modo filtro.
+    function openHeadFromCatalog(head) {
+      if (!head) return false;
+      closeMapSearchBar();
+      hideMapSearchNotice();
+      hideMapSearchPill();
+      clearAllMapFocus();
+      drawVerifiedHeads(false);
+      applyHeadVisibility();
+      syncFocusPill();
+      openHeadOnMap(head, { zoom: 15 });
+      return true;
+    }
+
+    function closeMapSearchBar() {
+      if (!mapSearchOpen) return;
+      mapSearchOpen = false;
+      const bar = document.getElementById('map-search-bar');
+      const toggle = document.getElementById('map-search-toggle');
+      const input = document.getElementById('map-search-input');
+      if (bar) bar.hidden = true;
+      if (toggle) toggle.hidden = false;
+      if (input) {
+        input.value = '';
+        input.blur();
+      }
+    }
+
+    function openMapSearchBar() {
+      const bar = document.getElementById('map-search-bar');
+      const toggle = document.getElementById('map-search-toggle');
+      const input = document.getElementById('map-search-input');
+      if (!bar || !input) return;
+      mapSearchOpen = true;
+      bar.hidden = false;
+      if (toggle) toggle.hidden = true;
+      input.focus();
+      try { input.select(); } catch {}
+    }
+
+    function headMatchesSearch(head, query) {
+      const q = normalizeHeadQuery(query);
+      if (!q) return false;
+      const number = String(verifiedHeads.indexOf(head) + 1);
+      const candidates = [
+        head.name,
+        head.zone,
+        head.regionName,
+        collectionLabel(headCollection(head)),
+        '#' + number,
+        '#' + String(head.serial || '').padStart(3, '0'),
+        number
+      ].join(' ');
+      if (normalizeHeadQuery(candidates).includes(q)) return true;
+      const serial = String(head.number || '').replace(/^#?0*/, '');
+      return serial !== '' && serial === q.replace(/^#?0*/, '');
+    }
+
+    function localMapSearch(query) {
+      const q = normalizeHeadQuery(query);
+      if (!q) return null;
+      const matched = verifiedHeads.filter(head => headMatchesSearch(head, query));
+      if (matched.length === 1) return { heads: matched, label: matched[0].name };
+      if (matched.length > 1) {
+        const exact = matched.find(head => normalizeHeadQuery(head.name) === q);
+        if (exact) return { heads: [exact], label: exact.name };
+        return { heads: matched, label: query.trim() };
+      }
+      const zone = Array.from(new Set(verifiedHeads.map(head => head.zone)))
+        .find(name => name && normalizeHeadQuery(name).includes(q));
+      if (zone) return { heads: verifiedHeads.filter(head => head.zone === zone), label: zone };
+      const collection = mapCollectionKeys().find(key => normalizeHeadQuery(collectionLabel(key)).includes(q));
+      if (collection) {
+        return { heads: verifiedHeads.filter(head => headCollection(head) === collection), label: collectionLabel(collection) };
+      }
+      return null;
+    }
+
+    // Aterrizar en cabezas reales: visibles, sin filtro que las oculte, encuadre
+    // seguro de F16 y etiqueta lugar · colección.
+    function landOnHeads(heads, label) {
+      if (!heads || !heads.length) return false;
+      const list = heads.filter(head => head && isFiniteNumber(head.latitude) && isFiniteNumber(head.longitude));
+      if (!list.length) return false;
+      clearFiltersThatHide(list);
+      // La colección sigue a los datos encontrados; si conviven varias, Alle.
+      const keys = Array.from(new Set(list.map(headCollection)));
+      state.mapCollection = keys.length === 1 ? keys[0] : 'Alle';
+      syncCollectionChips();
+      applyChipStates();
+      drawVerifiedHeads(false);
+      applyHeadVisibility();
+      syncFocusPill();
+      focusHeadsOnMap(list, { fromTab: true, exact: true });
+      showMapSearchPill(label || list[0].zone || '', collectionsLabelFor(list));
+      return true;
+    }
+
+    function mapPlaceLabel(result, fallback) {
+      const display = result && typeof result.display_name === 'string' ? result.display_name : '';
+      const first = display.split(',')[0].trim();
+      return first || String(fallback || '').trim();
+    }
+
+    function placeBounds(result) {
+      const box = Array.isArray(result && result.boundingbox) ? result.boundingbox.map(Number) : null;
+      if (box && box.length === 4 && box.every(isFiniteNumber)) {
+        return L.latLngBounds([box[0], box[2]], [box[1], box[3]]);
+      }
+      const lat = Number(result && result.lat);
+      const lon = Number(result && result.lon);
+      if (!isFiniteNumber(lat) || !isFiniteNumber(lon)) return null;
+      const d = 0.06;
+      return L.latLngBounds([lat - d, lon - d], [lat + d, lon + d]);
+    }
+
+    async function landOnGlobalPlace(query, result) {
+      const bounds = placeBounds(result);
+      if (!bounds || !leafletMap) return false;
+      const place = mapPlaceLabel(result, query);
+      const headsHere = verifiedHeads.filter(head =>
+        isFiniteNumber(head.latitude) && isFiniteNumber(head.longitude) && bounds.contains([head.latitude, head.longitude])
+      );
+      if (headsHere.length) {
+        hideMapSearchNotice();
+        landOnHeads(headsHere, place);
+        return true;
+      }
+      // Sin cabezas en el lugar: contexto madre HiddenHeads (nunca quedarse en
+      // Jernhoder, que solo existe en Flekkefjord).
+      if (state.mapCollection !== 'Alle' && state.mapCollection !== 'hidden_head') {
+        state.mapCollection = 'hidden_head';
+      }
+      syncCollectionChips();
+      applyChipStates();
+      hideMapSearchPill();
+      leafletMap.fitBounds(bounds, { maxZoom: 12, padding: [24, 24], animate: !prefersReducedMotion() });
+      showMapSearchNotice(place);
+      return true;
+    }
+
+    async function submitMapSearch(rawQuery) {
+      const query = String(rawQuery || '').trim();
+      if (!query) return false;
+      if (String(query).length > 120) {
+        showToast(t('map.searchNoResults', { query: query.slice(0, 120) }));
+        return false;
+      }
+      const local = localMapSearch(query);
+      if (local) {
+        closeMapSearchBar();
+        hideMapSearchNotice();
+        return landOnHeads(local.heads, local.label);
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        showToast(t('map.searchOffline'));
+        return false;
+      }
+      closeMapSearchBar();
+      try {
+        const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(query);
+        const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        if (!response.ok) throw new Error('nominatim ' + response.status);
+        const rows = await response.json();
+        if (!Array.isArray(rows) || !rows.length) {
+          showToast(t('map.searchNoResults', { query }));
+          return false;
+        }
+        return landOnGlobalPlace(query, rows[0]);
+      } catch (error) {
+        showToast(t('map.searchFailed'));
+        return false;
+      }
+    }
+
+    function nearestHeadsArea() {
+      hideMapSearchNotice();
+      hideMapSearchPill();
+      state.mapCollection = 'Alle';
+      syncCollectionChips();
+      applyChipStates();
+      clearUtforskSearch();
+      drawVerifiedHeads(false);
+      applyHeadVisibility();
+      syncFocusPill();
+      const heads = verifiedHeads.filter(head => isFiniteNumber(head.latitude) && isFiniteNumber(head.longitude));
+      if (heads.length) focusHeadsOnMap(heads, { fromTab: true, exact: true });
     }
 
     function focusSearchOnMap() {
@@ -5640,7 +5989,10 @@
         latitude: isFinite(latitude) ? latitude : null,
         longitude: isFinite(longitude) ? longitude : null,
         image,
-        collection: 'jernhode',
+        // F17: el API manda la región de la colección; una colección regional
+        // futura (Knaben, Åseral, Stavanger…) se reconoce sin hardcodear ciudades.
+        collection: row.collection ? String(row.collection)
+          : (row.region && row.region !== 'flekkefjord' ? String(row.region) : 'jernhode'),
         isPreview: false,
         region: String(row.region || ''),
         regionName: String(row.region_name || '')
@@ -6321,7 +6673,7 @@
     // Tocar una pieza nunca expulsa de la app: pestaña Kart, centro en la pieza
     // (zoom 15-16 de focusHeadOnMap) y su ficha abierta. Google Maps queda sólo
     // como «Veibeskrivelse» secundario dentro de la ficha.
-    function openHeadOnMap(head) {
+    function openHeadOnMap(head, options) {
       if (!head) return false;
       state.selectedHead = {
         id: head.id,
@@ -6332,14 +6684,14 @@
       };
       hideMapNearBanner();
       if (leafletMap && state.screen === 'kart') {
-        focusHeadOnMap(head);
+        focusHeadOnMap(head, options);
         return true;
       }
       navigate('kart', 'push');
       // F15: espera a que el mapa exista y sea visible antes de volar.
       let tries = 0;
       const go = () => {
-        if (leafletMap && state.screen === 'kart') { focusHeadOnMap(head); return; }
+        if (leafletMap && state.screen === 'kart') { focusHeadOnMap(head, options); return; }
         if (tries++ < 40) setTimeout(go, 80);
       };
       requestAnimationFrame(() => setTimeout(go, 60));
@@ -6380,8 +6732,9 @@
     }
 
     // «Vis på kartet»: vuelo suave (~1 s), ficha abierta y pulso en el marcador.
-    function focusHeadOnMap(head) {
+    function focusHeadOnMap(head, options) {
       if (!leafletMap || !head) return;
+      const requestedZoom = options && Number(options.zoom) > 0 ? Number(options.zoom) : null;
       // v17b: la ficha manda, pero el mapa sigue siendo protagonista. La hoja
       // se pliega (nunca expandida) antes de volar, para que el autoPan mida la
       // altura final y el pin aterrice en la mitad superior.
@@ -6404,7 +6757,7 @@
         drawVerifiedHeads(false);
       }
       const target = [head.latitude, head.longitude];
-      const zoom = Math.max(leafletMap.getZoom(), 16);
+      const zoom = requestedZoom || Math.max(leafletMap.getZoom(), 16);
       const openHead = () => {
         const marker = headMarkers.get(String(head.id));
         if (marker && typeof marker.openPopup === 'function') marker.openPopup();
@@ -6958,7 +7311,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v36';
+    const APP_VERSION_FALLBACK = 'jernhoder-v37';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -7110,13 +7463,36 @@
       focusSearchOnMap();
     });
 
+    // F17 · Enter busca en el mapa y Escape cierra barra/aviso sin mover el mapa.
+    document.addEventListener('keydown', event => {
+      const target = event.target;
+      if (event.key === 'Enter' && target && target.id === 'map-search-input') {
+        event.preventDefault();
+        void submitMapSearch(target.value);
+        return;
+      }
+      if (event.key !== 'Escape') return;
+      if (mapSearchOpen) {
+        event.preventDefault();
+        closeMapSearchBar();
+        return;
+      }
+      const notice = document.getElementById('map-search-notice');
+      if (notice && !notice.hidden) {
+        event.preventDefault();
+        hideMapSearchNotice();
+        return;
+      }
+      hideMapSearchPill();
+    });
+
     document.addEventListener('click', e => {
       // v16: la tarjeta protagonista de Utforsk abre su pieza centrada en Kart,
       // dentro de la app (sin pestaña nueva ni salto a Underveis).
       const spotlightCta = e.target.closest('[data-spotlight-head]');
       if (spotlightCta) {
         const spotlight = verifiedHeads.find(item => String(item.id) === spotlightCta.dataset.spotlightHead);
-        if (spotlight) openHeadOnMap(spotlight);
+        if (spotlight) openHeadFromCatalog(spotlight);
         return;
       }
 
@@ -7125,9 +7501,20 @@
       const headCard = e.target.closest('[data-head]');
       if (headCard) {
         const head = verifiedHeads.find(item => String(item.id) === headCard.dataset.head);
-        if (head) openHeadOnMap(head);
+        if (head) openHeadFromCatalog(head);
         return;
       }
+
+      // F17 · buscador discreto del mapa (local + Nominatim al enviar).
+      if (e.target.closest('#map-search-toggle')) { openMapSearchBar(); return; }
+      if (e.target.closest('#map-search-clear')) { closeMapSearchBar(); return; }
+      if (e.target.closest('#map-search-submit')) {
+        void submitMapSearch((document.getElementById('map-search-input') || {}).value || '');
+        return;
+      }
+      if (e.target.closest('#map-search-pill-close')) { hideMapSearchPill(); return; }
+      if (e.target.closest('#map-search-notice-close')) { hideMapSearchNotice(); return; }
+      if (e.target.closest('#map-search-nearest')) { nearestHeadsArea(); return; }
 
       const trailCard = e.target.closest('[data-trail]');
       if (trailCard) {
