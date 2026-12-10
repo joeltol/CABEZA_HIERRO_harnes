@@ -953,6 +953,41 @@
       </div>`;
     }
 
+    // ---------- F6 · Eventos anónimos en segundo plano (sin PII) ----------
+    const EVENT_QUEUE = [];
+    let eventFlushTimer = null;
+    function trackEvent(event, head) {
+      try {
+        EVENT_QUEUE.push({ event, head_slug: head ? String(head.id) : null });
+        if (EVENT_QUEUE.length >= 5) flushEvents();
+        else if (!eventFlushTimer) eventFlushTimer = setTimeout(flushEvents, 8000);
+      } catch {}
+    }
+    function flushEvents() {
+      if (eventFlushTimer) { clearTimeout(eventFlushTimer); eventFlushTimer = null; }
+      if (!EVENT_QUEUE.length) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      const batch = EVENT_QUEUE.splice(0, 20);
+      const payload = JSON.stringify({ events: batch });
+      try {
+        if (typeof navigator !== 'undefined' && navigator.sendBeacon
+          && navigator.sendBeacon(apiBase() + '/events', new Blob([payload], { type: 'application/json' }))) return;
+      } catch {}
+      try {
+        fetch(apiBase() + '/events', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+          keepalive: true,
+          credentials: 'include'
+        }).catch(() => {});
+      } catch {}
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushEvents(); });
+    }
+    if (typeof window !== 'undefined') window.addEventListener('pagehide', flushEvents);
+
 
     function accountInitials() {
       const name = state.account.displayName || 'Utforsker';
@@ -1820,6 +1855,7 @@
         state.foundHeadDates[state.selectedHead.id] = new Date().toISOString();
         if (leafletMap) drawVerifiedHeads(false);
       }
+      trackEvent('found_head', state.selectedHead);
       // Un solo pulso seco: el hallazgo se confirma con el mismo gesto que lo registra.
       triggerHaptic(12);
       setIsland(`Funnet · ${state.foundCount}/${state.totalHeads}`, true);
@@ -2687,6 +2723,7 @@
         lng: head.longitude
       };
       AppStorage.save();
+      trackEvent('found_head', head);
       if (leafletMap) drawVerifiedHeads(false);
       syncVerifiedCount();
       const badge = document.getElementById('nav-badge');
@@ -3160,6 +3197,7 @@
     function openShareCard(head) {
       if (!head) return false;
       shareCardHead = head;
+      trackEvent('share_card', head);
       const overlay = shareOverlay();
       overlay.hidden = false;
       sharePreviousFocus = document.activeElement;
@@ -3400,6 +3438,7 @@
     function openHeadInfo(head) {
       if (!head) return false;
       headInfoHead = head;
+      trackEvent('view_head', head);
       const overlay = headInfoOverlay();
       headInfoPreviousFocus = document.activeElement;
       overlay.querySelector('#head-info-title').textContent = head.name;
@@ -6043,7 +6082,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v27';
+    const APP_VERSION_FALLBACK = 'jernhoder-v28';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -6204,6 +6243,7 @@
         state.category = catBtn.dataset.cat;
         syncChips('cat', state.category);
         applyFilterVisibility();
+        trackEvent('search_filter');
         return;
       }
 
@@ -6212,6 +6252,7 @@
         state.difficulty = diffBtn.dataset.diff;
         syncChips('diff', state.difficulty);
         applyFilterVisibility();
+        trackEvent('search_filter');
         return;
       }
 
@@ -6220,6 +6261,7 @@
         state.accessibility = accBtn.dataset.acc;
         syncChips('acc', state.accessibility);
         applyFilterVisibility();
+        trackEvent('search_filter');
         return;
       }
 
@@ -6650,6 +6692,7 @@
         const clear = document.getElementById('clear-search');
         if (clear) clear.hidden = true;
         applyFilterVisibility();
+        trackEvent('search_filter');
         showToast('Filtre nullstilt');
       }
 
@@ -6787,6 +6830,7 @@
         state.maxKm = DISTANCE_STEPS[index];
         syncDistanceControl();
         applyFilterVisibility();
+        trackEvent('search_filter');
         // El mapa respeta el mismo límite; en otra pantalla se redibuja al volver.
         if (leafletMap && state.screen === 'kart') drawVerifiedHeads(false);
       }

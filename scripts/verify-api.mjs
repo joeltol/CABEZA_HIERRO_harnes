@@ -593,6 +593,80 @@ check('progreso por región visible', Boolean(knabenRegion) && knabenRegion.foun
 await delReq(`/api/admin/heads/${knabenId}`, adminCookie);
 await delReq('/api/me', f5Cookie);
 
+// ---------------------------------------------------------------------------
+// F6 · Estadística anónima real + panel «Statistikk»
+// ---------------------------------------------------------------------------
+const eventsIp = `198.18.${runId % 200}.7`;
+const eventsRes = await request('POST', '/api/events', {
+  body: {
+    events: [
+      { event: 'view_head', head_slug: 'red-001' },
+      { event: 'qr_scan', head_slug: 'red-001' },
+      { event: 'share_card', head_slug: 'red-001' },
+      { event: 'search_filter', props: { axis: 'omrade', value: 2 } },
+      { event: 'evento_invalido', head_slug: 'red-001' }
+    ]
+  },
+  headers: { 'X-Forwarded-For': eventsIp }
+});
+check('POST /api/events acepta lote anónimo', eventsRes.status === 200 && eventsRes.json?.accepted === 4 && eventsRes.json?.ignored === 1, eventsRes.json);
+
+// Agregación por cabeza con el cron portable.
+const statsHead = await post('/api/admin/heads', { name: `F6 stats ${runId}`, region: 'knaben', latitude: 58.66, longitude: 7.07, published: true }, adminCookie);
+const statsHeadId = statsHead.json?.head?.id;
+const statsHeadSlug = statsHead.json?.head?.slug;
+check('cabeza de prueba para estadística creada', statsHead.status === 201 && Boolean(statsHeadSlug), statsHead.status);
+const statsIngest = await request('POST', '/api/events', {
+  body: {
+    events: [
+      { event: 'view_head', head_slug: statsHeadSlug },
+      { event: 'view_head', head_slug: statsHeadSlug },
+      { event: 'view_head', head_slug: statsHeadSlug },
+      { event: 'qr_scan', head_slug: statsHeadSlug },
+      { event: 'share_card', head_slug: statsHeadSlug }
+    ]
+  },
+  headers: { 'X-Forwarded-For': `198.18.${runId % 200}.8` }
+});
+check('eventos de la cabeza de prueba aceptados', statsIngest.status === 200 && statsIngest.json?.accepted === 5, statsIngest.json);
+
+const statsCron = spawnSync(phpBin, ['-c', 'tools\\php\\php.ini', 'bin/stats-cron.php'], { encoding: 'utf8' });
+let statsCronJson = null;
+try { statsCronJson = JSON.parse((statsCron.stdout || '').trim()); } catch {}
+check('stats-cron agrega head_metrics', statsCron.status === 0 && statsCronJson?.ok === true && statsCronJson.heads_updated >= 1, { status: statsCron.status, stdout: (statsCron.stdout || '').slice(0, 200) });
+
+// Panel real (solo artist/admin).
+const statsNoAuth = await get('/api/admin/stats');
+check('GET /api/admin/stats sin sesión 401', statsNoAuth.status === 401, statsNoAuth.status);
+const f6Visitor = await post('/api/auth/register', { email: `f6-visitor-${runId}@example.com`, password: 'visitor-pass-1' });
+const f6VisitorCookie = sessionCookie(f6Visitor.setCookie);
+const statsVisitor = await get('/api/admin/stats', f6VisitorCookie);
+check('GET /api/admin/stats exige artist/admin (403)', statsVisitor.status === 403, statsVisitor.status);
+
+const statsAdmin = await get('/api/admin/stats', adminCookie);
+check('GET /api/admin/stats devuelve resumen real', statsAdmin.status === 200 && Boolean(statsAdmin.json?.totals), statsAdmin.status);
+const totals = statsAdmin.json?.totals || {};
+check('stats incluye totales reales', Number.isInteger(totals.found) && Number.isInteger(totals.users)
+  && Number.isInteger(totals.push_active) && Number.isInteger(totals.pending_coords), totals);
+const topHead = (statsAdmin.json?.top_visited || []).find(head => head.slug === statsHeadSlug);
+check('stats muestra la cabeza más visitada', Boolean(topHead) && topHead.views >= 3 && topHead.qr_scans >= 1, topHead);
+
+// Rate limit de ingesta (120 eventos / 10 min por ip_hash).
+const eventsRateIp = `198.18.${(runId + 1) % 200}.9`;
+let eventsRateLimited = false;
+for (let i = 0; i < 8; i++) {
+  const res = await request('POST', '/api/events', {
+    body: { events: Array.from({ length: 20 }, () => ({ event: 'view_head', head_slug: 'red-001' })) },
+    headers: { 'X-Forwarded-For': eventsRateIp }
+  });
+  if (res.status === 429) { eventsRateLimited = true; break; }
+}
+check('POST /api/events aplica rate limit (429)', eventsRateLimited, eventsRateLimited);
+
+// limpieza
+await delReq(`/api/admin/heads/${statsHeadId}`, adminCookie);
+await delReq('/api/me', f6VisitorCookie);
+
 // --- resumen ---
 if (failures > 0) {
   console.error('\n' + failures + ' fallo(s) de la API');

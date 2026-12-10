@@ -36,6 +36,7 @@ require_once __DIR__ . '/lib/webpush.php';
 require_once __DIR__ . '/lib/push.php';
 require_once __DIR__ . '/lib/reviews.php';
 require_once __DIR__ . '/lib/achievements.php';
+require_once __DIR__ . '/lib/analytics.php';
 
 send_security_headers();
 $config = app_config();
@@ -467,6 +468,13 @@ try {
         json_response(['ok' => true, 'review' => $review], 201);
     }
 
+    // ---------- POST /events (anónimo: lote ligero de eventos, sin PII) ----------
+    if ($method === 'POST' && $path === '/events') {
+        $result = analytics_ingest(json_input());
+        $status = !empty($result['rate_limited']) ? 429 : 200;
+        json_response(['ok' => empty($result['rate_limited'])] + $result, $status);
+    }
+
     if (count($segments) >= 2 && $segments[0] === 'admin' && $segments[1] === 'reviews') {
         $reviewReviewer = require_role(['artist', 'admin']);
         $reviewId = isset($segments[2]) && $segments[2] !== '' ? (int) $segments[2] : 0;
@@ -642,6 +650,12 @@ try {
               ORDER BY a.id DESC LIMIT 200'
         );
         json_response(['ok' => true, 'count' => count($rows), 'entries' => $rows]);
+    }
+
+    // ---------- GET /admin/stats (resumen real; solo artist/admin) ----------
+    if ($method === 'GET' && $path === '/admin/stats') {
+        require_role(['artist', 'admin']);
+        json_response(['ok' => true] + analytics_summary());
     }
 
     if (count($segments) >= 2 && $segments[0] === 'admin' && $segments[1] === 'heads') {
