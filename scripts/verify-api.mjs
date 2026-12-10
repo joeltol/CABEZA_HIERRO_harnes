@@ -470,7 +470,7 @@ for (const id of [pushHeadId, cronHeadId].filter(Boolean)) {
 await delReq('/api/me', f3VisitorCookie);
 
 // ---------------------------------------------------------------------------
-// F4 · Reseñas (solo estrellas, auto-aprobadas; texto libre desactivado)
+// F4 · Reseñas por los ejes de los filtros (sliders 1–5, auto-aprobadas)
 // ---------------------------------------------------------------------------
 const reviewHead = await post('/api/admin/heads', { name: `F4 review ${runId}`, region: 'knaben', latitude: 58.42, longitude: 6.92, published: true }, adminCookie);
 const reviewHeadId = reviewHead.json?.head?.id;
@@ -479,20 +479,33 @@ check('cabeza de prueba para reseñas creada', reviewHead.status === 201 && Bool
 const emptyReviews = await get(`/api/heads/${reviewSlug}/reviews`);
 check('reviews públicas vacías al inicio', emptyReviews.status === 200 && emptyReviews.json?.count === 0 && Array.isArray(emptyReviews.json?.reviews), emptyReviews.json);
 
-// Solo estrellas → approved al instante y actualiza reviews_agg.
-const starReview = await request('POST', '/api/reviews', { body: { head_slug: reviewSlug, rating: 5 }, headers: { 'X-Forwarded-For': '203.0.113.10' } });
-check('POST /api/reviews (solo estrellas) se aprueba al instante', starReview.status === 201 && starReview.json?.review?.status === 'approved', starReview.status);
-const starId = starReview.json?.review?.id;
-const afterStar = await get(`/api/heads/${reviewSlug}/reviews`);
-check('estrella visible con promedio y conteo', (afterStar.json?.reviews || []).some(r => r.id === starId) && afterStar.json?.count === 1 && Number(afterStar.json?.average) === 5, afterStar.json);
+// Sliders por eje (Område, Vanskelighetsgrad, Tilgjengelighet, Avstand) → approved.
+const sliders = { area: 5, difficulty: 3, accessibility: 4, distance: 2 };
+const sliderReview = await request('POST', '/api/reviews', { body: { head_slug: reviewSlug, ratings: sliders }, headers: { 'X-Forwarded-For': '203.0.113.10' } });
+check('POST /api/reviews con sliders se aprueba al instante', sliderReview.status === 201 && sliderReview.json?.review?.status === 'approved', sliderReview.status);
+const sliderId = sliderReview.json?.review?.id;
+const afterSlider = await get(`/api/heads/${reviewSlug}/reviews`);
+const axes = afterSlider.json?.axes || {};
+check('promedios por eje visibles en público', afterSlider.json?.count === 1
+  && Number(axes.area?.value) === 5 && Number(axes.difficulty?.value) === 3
+  && Number(axes.accessibility?.value) === 4 && Number(axes.distance?.value) === 2, axes);
+check('etiquetas de los ejes = filtros de la app', axes.area?.label === 'Område' && axes.difficulty?.label === 'Vanskelighetsgrad' && axes.accessibility?.label === 'Tilgjengelighet' && axes.distance?.label === 'Avstand', axes);
+const sliderItem = (afterSlider.json?.reviews || []).find(r => r.id === sliderId);
+check('la reseña guarda los 4 ejes', Boolean(sliderItem) && sliderItem.ratings?.area === 5 && sliderItem.ratings?.distance === 2, sliderItem);
+check('promedio global = media redondeada', Number(afterSlider.json?.average) === Math.round((5 + 3 + 4 + 2) / 4), afterSlider.json?.average);
 
-// Texto libre ignorado sin moderador → sigue siendo una valoración solo-estrellas.
-const textReview = await request('POST', '/api/reviews', { body: { head_slug: reviewSlug, rating: 2, note: 'Texto libre que no debe guardarse' }, headers: { 'X-Forwarded-For': '203.0.113.11' } });
+// Texto libre ignorado sin moderador → sigue siendo una valoración por sliders.
+const textReview = await request('POST', '/api/reviews', { body: { head_slug: reviewSlug, ratings: { area: 2, difficulty: 2, accessibility: 2, distance: 2 }, note: 'Texto libre que no debe guardarse' }, headers: { 'X-Forwarded-For': '203.0.113.11' } });
 check('texto libre sin moderador se ignora (approved)', textReview.status === 201 && textReview.json?.review?.status === 'approved', textReview.status);
 const textId = textReview.json?.review?.id;
 const afterText = await get(`/api/heads/${reviewSlug}/reviews`);
 const textItem = (afterText.json?.reviews || []).find(r => r.id === textId);
 check('la nota no se guarda sin allow_text', Boolean(textItem) && textItem.note === null, textItem);
+check('promedios por eje recalculados con 2 aportes', afterText.json?.count === 2
+  && Number(afterText.json?.axes?.area?.value) === 3.5
+  && Number(afterText.json?.axes?.difficulty?.value) === 2.5
+  && Number(afterText.json?.axes?.accessibility?.value) === 3
+  && Number(afterText.json?.axes?.distance?.value) === 2, afterText.json?.axes);
 
 const f4Visitor = await post('/api/auth/register', { email: `f4-visitor-${runId}@example.com`, password: 'visitor-pass-1' });
 const f4VisitorCookie = sessionCookie(f4Visitor.setCookie);
@@ -502,24 +515,26 @@ const reviewsNoAuth = await get('/api/admin/reviews?status=pending');
 check('admin reviews sin sesión 401', reviewsNoAuth.status === 401, reviewsNoAuth.status);
 
 const pendingReviews = await get('/api/admin/reviews?status=pending', adminCookie);
-check('cola pending vacía (auto-aprobadas)', pendingReviews.status === 200 && !(pendingReviews.json?.reviews || []).some(r => r.id === starId), pendingReviews.status);
+check('cola pending vacía (auto-aprobadas)', pendingReviews.status === 200 && !(pendingReviews.json?.reviews || []).some(r => r.id === sliderId), pendingReviews.status);
 const approvedReviews = await get('/api/admin/reviews?status=approved', adminCookie);
-check('cola approved incluye la valoración', approvedReviews.status === 200 && (approvedReviews.json?.reviews || []).some(r => r.id === starId), approvedReviews.status);
+check('cola approved incluye la valoración', approvedReviews.status === 200 && (approvedReviews.json?.reviews || []).some(r => r.id === sliderId), approvedReviews.status);
 
-const approveAgain = await post(`/api/admin/reviews/${starId}/approve`, {}, adminCookie);
+const approveAgain = await post(`/api/admin/reviews/${sliderId}/approve`, {}, adminCookie);
 check('revisar una reseña ya aprobada → 409', approveAgain.status === 409, approveAgain.status);
 
-const badRating = await post('/api/reviews', { head_slug: reviewSlug, rating: 9 });
-check('reviews valida rating (422)', badRating.status === 422, badRating.status);
-const unknownHead = await post('/api/reviews', { head_slug: 'no-existe-xyz', rating: 3 });
+const badSliders = await post('/api/reviews', { head_slug: reviewSlug, ratings: { area: 9, difficulty: 3, accessibility: 3, distance: 3 } });
+check('reviews valida sliders (422)', badSliders.status === 422, badSliders.status);
+const missingAxis = await post('/api/reviews', { head_slug: reviewSlug, ratings: { area: 3, difficulty: 3, accessibility: 3 } });
+check('reviews exige los 4 ejes (422)', missingAxis.status === 422, missingAxis.status);
+const unknownHead = await post('/api/reviews', { head_slug: 'no-existe-xyz', ratings: sliders });
 check('reviews rechaza cabeza desconocida (404)', unknownHead.status === 404, unknownHead.status);
 
-// antiabuso: rate limit por ip_hash (6/hora en anónimo), solo estrellas.
+// antiabuso: rate limit por ip_hash (6/hora en anónimo) con sliders.
 const rateIp = `198.51.100.${(runId % 200) + 10}`;
 const rateIds = [];
 let rateBlocked = null;
 for (let i = 0; i < 7; i++) {
-  const res = await request('POST', '/api/reviews', { body: { head_slug: reviewSlug, rating: 3 }, headers: { 'X-Forwarded-For': rateIp } });
+  const res = await request('POST', '/api/reviews', { body: { head_slug: reviewSlug, ratings: sliders }, headers: { 'X-Forwarded-For': rateIp } });
   if (res.status === 429) { rateBlocked = res.status; break; }
   if (res.json?.review?.id) rateIds.push(res.json.review.id);
 }

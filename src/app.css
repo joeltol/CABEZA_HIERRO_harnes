@@ -2091,21 +2091,19 @@
     .head-info-actions { margin-top: 16px; display: grid; gap: 8px; }
     .head-info-actions .btn { width: 100%; justify-content: center; min-height: 44px; }
 
-    /* F4 · Vurderinger (estrellas; el texto libre queda oculto hasta moderación) */
+    /* F4 · Vurderinger por ejes de los filtros (barras + sliders 1–5) */
     .head-info-reviews { margin-top: 16px; text-align: left; border-top: 1px solid var(--line-soft); padding-top: 12px; }
     .head-info-reviews[hidden] { display: none; }
-    .head-review-item { margin-top: 8px; padding: 8px 10px; background: var(--paper); border-radius: 10px; }
-    .head-review-item .stars { color: var(--accent); font-size: 13px; letter-spacing: 0.08em; }
-    .head-review-form { margin-top: 10px; display: grid; gap: 8px; }
+    .head-review-axis { margin-top: 8px; }
+    .head-review-axis .row { align-items: baseline; }
+    .head-review-axis b { font-size: 12px; color: var(--forest); }
+    .review-bar { height: 8px; border-radius: 999px; background: var(--line-soft); overflow: hidden; margin-top: 4px; }
+    .review-bar > span { display: block; height: 100%; background: var(--accent); }
+    .head-review-form { margin-top: 10px; display: grid; gap: 10px; }
     .head-review-form[hidden] { display: none !important; }
     #head-review-locked { margin-top: 8px; }
     #head-review-locked[hidden] { display: none !important; }
-    .head-review-stars { display: flex; gap: 4px; }
-    .head-review-stars .star-btn {
-      border: 0; background: none; font-size: 24px; line-height: 1; cursor: pointer;
-      color: var(--line); padding: 2px; min-width: 32px;
-    }
-    .head-review-stars .star-btn.active { color: var(--accent); }
+    .review-slider { width: 100%; min-height: 44px; margin: 2px 0 0; accent-color: var(--accent); }
     body.head-info-open { overflow: hidden; }
 
     /* La hoja de Leaflet pinta los enlaces en azul con `.leaflet-container a`

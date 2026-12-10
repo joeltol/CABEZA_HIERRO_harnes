@@ -4,9 +4,11 @@ declare(strict_types=1);
 /**
  * F4 · Reseñas reales + moderación (reviews / reviews_agg de 001_init.sql).
  *
- * - Público: solo `approved`, con promedio y conteo desde `reviews_agg`.
- * - Envío: siempre `pending`, con validación y rate limit por sesión/ip_hash.
- * - Moderación: artist/admin aprueba o rechaza y recalcula `reviews_agg`.
+ * Los ejes de valoración reutilizan EXACTAMENTE los filtros de la app
+ * («Filtrer turer»): Område, Vanskelighetsgrad, Tilgjengelighet y Maks avstand,
+ * cada uno de 1 a 5 y sin texto libre. Sin moderador activo la valoración se
+ * publica al instante y actualiza `reviews_agg`; con `reviews.allow_text` se
+ * habilita la nota de texto y la cola de moderación.
  */
 
 require_once __DIR__ . '/admin.php';
@@ -15,6 +17,14 @@ const REVIEW_NOTE_MAX = 500;
 const REVIEW_RATE_WINDOW_MIN = 60;
 const REVIEW_RATE_USER = 10;
 const REVIEW_RATE_IP = 6;
+
+/** Ejes = filtros de la app, con su etiqueta noruega (Bokmål). */
+const REVIEW_AXES = [
+    'area' => 'Område',
+    'difficulty' => 'Vanskelighetsgrad',
+    'accessibility' => 'Tilgjengelighet',
+    'distance' => 'Avstand',
+];
 
 /** Cabeza pública (publicada, con coords, no borrada) por slug/id/serial. */
 function review_public_head(string $key): ?array
@@ -34,38 +44,58 @@ function review_public_head(string $key): ?array
     );
 }
 
+/** Agregado guardado: media global + medias por eje + número de aportes. */
 function review_agg(int $headId): array
 {
     db_exec('INSERT IGNORE INTO reviews_agg (head_id) VALUES (:hid)', ['hid' => $headId]);
-    $row = db_one('SELECT avg_rating, count_approved FROM reviews_agg WHERE head_id = :hid', ['hid' => $headId]);
+    $row = db_one(
+        'SELECT avg_rating, count_approved, avg_area, avg_difficulty, avg_accessibility, avg_distance
+           FROM reviews_agg WHERE head_id = :hid',
+        ['hid' => $headId]
+    );
+    $axes = [];
+    foreach (array_keys(REVIEW_AXES) as $axis) {
+        $axes[$axis] = $row === null ? 0.0 : (float) $row['avg_' . $axis];
+    }
     return [
         'average' => $row === null ? 0.0 : (float) $row['avg_rating'],
         'count' => $row === null ? 0 : (int) $row['count_approved'],
+        'axes' => $axes,
     ];
 }
 
-/** Recalcula `reviews_agg` (promedio y nº de aprobadas) para una cabeza. */
+/** Recalcula `reviews_agg` (media global, medias por eje y nº de aprobadas). */
 function review_recalc_agg(int $headId): void
 {
     db_exec('INSERT IGNORE INTO reviews_agg (head_id) VALUES (:hid)', ['hid' => $headId]);
     $stats = db_one(
-        'SELECT COALESCE(AVG(CASE WHEN rating IS NOT NULL THEN rating END), 0) AS avg_rating,
+        'SELECT COALESCE(AVG(rating), 0) AS avg_rating,
+                COALESCE(AVG(rating_area), 0) AS avg_area,
+                COALESCE(AVG(rating_difficulty), 0) AS avg_difficulty,
+                COALESCE(AVG(rating_accessibility), 0) AS avg_accessibility,
+                COALESCE(AVG(rating_distance), 0) AS avg_distance,
                 COUNT(*) AS count_approved
            FROM reviews WHERE head_id = :hid AND status = \'approved\'',
         ['hid' => $headId]
     );
     db_exec(
-        'UPDATE reviews_agg SET avg_rating = :avg, count_approved = :count, updated_at = UTC_TIMESTAMP()
+        'UPDATE reviews_agg SET avg_rating = :rating, avg_area = :area, avg_difficulty = :difficulty,
+            avg_accessibility = :accessibility, avg_distance = :distance, count_approved = :count,
+            updated_at = UTC_TIMESTAMP()
           WHERE head_id = :hid',
         [
-            'avg' => $stats === null ? 0 : (float) $stats['avg_rating'],
+            'rating' => $stats === null ? 0 : (float) $stats['avg_rating'],
+            'area' => $stats === null ? 0 : (float) $stats['avg_area'],
+            'difficulty' => $stats === null ? 0 : (float) $stats['avg_difficulty'],
+            'accessibility' => $stats === null ? 0 : (float) $stats['avg_accessibility'],
+            'distance' => $stats === null ? 0 : (float) $stats['avg_distance'],
             'count' => $stats === null ? 0 : (int) $stats['count_approved'],
             'hid' => $headId,
         ]
     );
 }
 
-/** Reseñas públicas (approved) + agregado. 404 si la cabeza no es pública. */
+/** Reseñas públicas (approved) + agregado por eje. 404 si no es pública. */
 function review_public_list(string $key): array
 {
     $head = review_public_head($key);
@@ -74,22 +104,34 @@ function review_public_list(string $key): array
     }
     $headId = (int) $head['id'];
     $reviews = db_all(
-        'SELECT r.id, r.rating, r.note, r.created_at, u.display_name AS author_name
+        'SELECT r.id, r.rating, r.rating_area, r.rating_difficulty, r.rating_accessibility,
+                r.rating_distance, r.note, r.created_at, u.display_name AS author_name
            FROM reviews r LEFT JOIN users u ON u.id = r.user_id
           WHERE r.head_id = :hid AND r.status = \'approved\'
           ORDER BY r.created_at DESC, r.id DESC LIMIT 50',
         ['hid' => $headId]
     );
     $agg = review_agg($headId);
+    $axes = [];
+    foreach (REVIEW_AXES as $axis => $label) {
+        $axes[$axis] = ['label' => $label, 'value' => round((float) $agg['axes'][$axis], 2)];
+    }
     return [
         'head_id' => $headId,
         'head_slug' => (string) $head['slug'],
         'average' => round($agg['average'], 2),
         'count' => $agg['count'],
+        'axes' => $axes,
         'reviews' => array_map(static function (array $row): array {
+            $ratings = [];
+            foreach (array_keys(REVIEW_AXES) as $axis) {
+                $value = $row['rating_' . $axis];
+                $ratings[$axis] = $value === null ? null : (int) $value;
+            }
             return [
                 'id' => (int) $row['id'],
                 'rating' => $row['rating'] === null ? null : (int) $row['rating'],
+                'ratings' => $ratings,
                 'note' => $row['note'],
                 'author_name' => $row['author_name'] !== null ? (string) $row['author_name'] : 'Besøkende',
                 'created_at' => (string) $row['created_at'],
@@ -98,26 +140,34 @@ function review_public_list(string $key): array
     ];
 }
 
-/** Crea una reseña `pending` con validación y rate limit por sesión/ip. */
+/**
+ * Crea una valoración con los sliders (1–5 por eje). Sin texto libre entra
+ * como `approved` y recalcula `reviews_agg`; con `reviews.allow_text` y nota,
+ * entra como `pending` para moderación.
+ */
 function review_create(mixed $input, ?int $userId): array
 {
     $data = is_array($input) ? $input : [];
     $key = trim((string) ($data['head_slug'] ?? $data['head_id'] ?? ''));
-    $rating = filter_var($data['rating'] ?? null, FILTER_VALIDATE_INT);
     $note = trim((string) ($data['note'] ?? ''));
-
-    // Sin moderador activo el texto libre está desactivado (solo estrellas).
     $allowText = (bool) (app_config()['reviews']['allow_text'] ?? false);
     if (!$allowText) {
         $note = '';
     }
 
+    $ratingsInput = is_array($data['ratings'] ?? null) ? $data['ratings'] : $data;
+    $ratings = [];
     $errors = [];
     if ($key === '') {
         $errors[] = ['field' => 'head_slug', 'message' => 'Falta la obra a valorar.'];
     }
-    if ($rating === false || $rating < 1 || $rating > 5) {
-        $errors[] = ['field' => 'rating', 'message' => 'La valoración debe ser de 1 a 5.'];
+    foreach (REVIEW_AXES as $axis => $label) {
+        $value = filter_var($ratingsInput[$axis] ?? null, FILTER_VALIDATE_INT);
+        if ($value === false || $value < 1 || $value > 5) {
+            $errors[] = ['field' => 'ratings.' . $axis, 'message' => '«' . $label . '» debe ser de 1 a 5.'];
+        } else {
+            $ratings[$axis] = $value;
+        }
     }
     if (mb_strlen($note) > REVIEW_NOTE_MAX) {
         $errors[] = ['field' => 'note', 'message' => 'La nota supera 500 caracteres.'];
@@ -154,17 +204,21 @@ function review_create(mixed $input, ?int $userId): array
         }
     }
 
-    // Solo estrellas (sin texto): se publica al instante y actualiza el
-    // agregado. Con texto (allow_text = true, futuro): entra en moderación.
     $status = $note === '' ? 'approved' : 'pending';
+    $mean = (int) round(array_sum($ratings) / count($ratings));
 
     db_exec(
-        'INSERT INTO reviews (user_id, head_id, rating, note, status, ip_hash)
-         VALUES (:uid, :hid, :rating, :note, :status, :ip)',
+        'INSERT INTO reviews (user_id, head_id, rating, rating_area, rating_difficulty,
+            rating_accessibility, rating_distance, note, status, ip_hash)
+         VALUES (:uid, :hid, :rating, :area, :difficulty, :accessibility, :distance, :note, :status, :ip)',
         [
             'uid' => $userId,
             'hid' => $headId,
-            'rating' => (int) $rating,
+            'rating' => $mean,
+            'area' => $ratings['area'],
+            'difficulty' => $ratings['difficulty'],
+            'accessibility' => $ratings['accessibility'],
+            'distance' => $ratings['distance'],
             'note' => $note !== '' ? $note : null,
             'status' => $status,
             'ip' => $ipHash,
@@ -176,17 +230,30 @@ function review_create(mixed $input, ?int $userId): array
     }
     audit($userId, $status === 'approved' ? 'review.create.approved' : 'review.create', 'review', $reviewId);
 
-    return ['id' => $reviewId, 'head_id' => $headId, 'head_slug' => (string) $head['slug'], 'status' => $status];
+    return [
+        'id' => $reviewId,
+        'head_id' => $headId,
+        'head_slug' => (string) $head['slug'],
+        'status' => $status,
+        'ratings' => $ratings,
+        'average' => $mean,
+    ];
 }
 
 function review_to_json(array $row): array
 {
+    $ratings = [];
+    foreach (array_keys(REVIEW_AXES) as $axis) {
+        $value = $row['rating_' . $axis] ?? null;
+        $ratings[$axis] = $value === null ? null : (int) $value;
+    }
     return [
         'id' => (int) $row['id'],
         'head_id' => (int) $row['head_id'],
         'head_slug' => (string) ($row['head_slug'] ?? ''),
         'head_name' => (string) ($row['head_name'] ?? ''),
         'rating' => $row['rating'] === null ? null : (int) $row['rating'],
+        'ratings' => $ratings,
         'note' => $row['note'],
         'status' => (string) $row['status'],
         'author_name' => $row['author_name'] !== null ? (string) $row['author_name'] : 'Besøkende',
@@ -230,7 +297,6 @@ function review_moderate(int $reviewId, string $action, array $reviewer): array
 
     $headId = (int) $review['head_id'];
     review_recalc_agg($headId);
-
     audit($reviewerId, 'review.' . ($action === 'approve' ? 'approve' : 'reject'), 'review', $reviewId);
 
     $fresh = db_one(

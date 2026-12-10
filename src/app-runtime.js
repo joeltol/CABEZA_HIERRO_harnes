@@ -3059,7 +3059,9 @@
     // tiempo de ESE punto). No navega: el zoom/centro del mapa quedan intactos.
     let headInfoHead = null;
     let headInfoPreviousFocus = null;
-    let headReviewRating = 0;
+    let headReviewRatings = { area: 3, difficulty: 3, accessibility: 3, distance: 3 };
+    // Mismos ejes y etiquetas que la pantalla «Filtrer turer».
+    const HEAD_REVIEW_AXES = [['area', 'Område'], ['difficulty', 'Vanskelighetsgrad'], ['accessibility', 'Tilgjengelighet'], ['distance', 'Avstand']];
 
     function headInfoOverlay() {
       let overlay = document.getElementById('head-info');
@@ -3068,6 +3070,11 @@
       overlay.id = 'head-info';
       overlay.className = 'head-info-overlay';
       overlay.hidden = true;
+      const axisRows = HEAD_REVIEW_AXES.map(([key, label]) =>
+        '<div class="head-review-axis"><div class="row between"><span class="xs muted">' + label
+        + '</span><b class="tabular" data-axis-value="' + key + '">3</b></div>'
+        + '<input type="range" class="review-slider" data-axis-slider="' + key + '" min="1" max="5" step="1" value="3" aria-label="' + label + '"></div>'
+      ).join('');
       overlay.innerHTML = `<div class="head-info-card" role="dialog" aria-modal="true" aria-labelledby="head-info-title" tabindex="-1">
         <button class="head-info-close" type="button" id="head-info-close" aria-label="${t('infoClose')}">×</button>
         <p class="head-info-kicker">${t('infoTitle')}</p>
@@ -3085,13 +3092,7 @@
           </div>
           <div id="head-reviews-list"></div>
           <div class="head-review-form" id="head-review-form" hidden>
-            <div class="head-review-stars" id="head-review-stars" role="radiogroup" aria-label="Gi en vurdering">
-              <button class="star-btn" type="button" data-rating="1" aria-label="1 av 5">★</button>
-              <button class="star-btn" type="button" data-rating="2" aria-label="2 av 5">★</button>
-              <button class="star-btn" type="button" data-rating="3" aria-label="3 av 5">★</button>
-              <button class="star-btn" type="button" data-rating="4" aria-label="4 av 5">★</button>
-              <button class="star-btn" type="button" data-rating="5" aria-label="5 av 5">★</button>
-            </div>
+            ${axisRows}
             <button class="btn btn-primary" id="head-review-send" type="button">Send vurdering</button>
           </div>
           <p class="xs muted" id="head-review-locked" hidden></p>
@@ -3103,13 +3104,14 @@
       document.body.appendChild(overlay);
       overlay.addEventListener('click', e => {
         if (e.target === overlay) { closeHeadInfo(); return; }
-        const star = e.target.closest('[data-rating]');
-        if (star) {
-          headReviewRating = Number(star.dataset.rating) || 0;
-          updateHeadReviewStars();
-          return;
-        }
         if (e.target.closest('#head-review-send')) submitHeadReview();
+      });
+      overlay.addEventListener('input', e => {
+        const slider = e.target.closest('[data-axis-slider]');
+        if (!slider) return;
+        const axis = slider.dataset.axisSlider;
+        headReviewRatings[axis] = Number(slider.value) || 3;
+        updateHeadReviewSliders();
       });
       overlay.querySelector('#head-info-close').addEventListener('click', closeHeadInfo);
       overlay.querySelector('#head-info-close-btn').addEventListener('click', closeHeadInfo);
@@ -3171,22 +3173,27 @@
       }
 
       if (data) {
-        const avg = Number(data.average) > 0 ? Number(data.average).toFixed(1) : '–';
-        summary.textContent = avg + ' / 5 · ' + (Number(data.count) || 0);
-        const reviews = Array.isArray(data.reviews) ? data.reviews : [];
-        list.innerHTML = reviews.length
-          ? reviews.slice(0, 6).map(r => {
-            const stars = '★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 0)));
-            return '<div class="head-review-item"><span class="stars">' + stars + '</span>'
-              + (r.note ? '<p class="xs muted">' + escapeHtml(r.note) + '</p>' : '') + '</div>';
-          }).join('')
-          : '<p class="xs muted">Ingen vurderinger ennå.</p>';
+        const count = Number(data.count) || 0;
+        summary.textContent = count === 1 ? '1 vurdering' : count + ' vurderinger';
+        const axes = data.axes && typeof data.axes === 'object' ? data.axes : {};
+        const order = HEAD_REVIEW_AXES.map(entry => entry[0]);
+        list.innerHTML = order.map(axis => {
+          const entry = axes[axis] || {};
+          const label = entry.label || axis;
+          const value = Number(entry.value) || 0;
+          const pct = Math.max(0, Math.min(100, Math.round((value / 5) * 100)));
+          return '<div class="head-review-axis">'
+            + '<div class="row between"><span class="xs muted">' + escapeHtml(label) + '</span>'
+            + '<b class="tabular">' + (count ? value.toFixed(1) : '–') + '</b></div>'
+            + '<div class="review-bar"><span style="width:' + (count ? pct : 0) + '%"></span></div>'
+            + '</div>';
+        }).join('');
       } else if (error === 'offline') {
         summary.textContent = 'Offline';
         list.innerHTML = '<p class="xs muted">Vurderinger er ikke tilgjengelig uten nett.</p>';
       } else {
         summary.textContent = 'Ikke tilgjengelig';
-        list.innerHTML = '<p class="xs muted">Vurderinger er ikke tilgjengelig her.</p>';
+        list.innerHTML = '<p class="xs muted">Vurderinger krever tilkobling til server.</p>';
       }
 
       // Formulario: solo con la cabeza ya encontrada y API disponible.
@@ -3196,34 +3203,40 @@
         locked.hidden = canRate;
         if (!canRate) {
           locked.textContent = !found
-            ? 'Finn hodet først for å vurdere'
-            : (error === 'offline' ? 'Vurderinger er ikke tilgjengelig uten nett' : 'Vurderinger er ikke tilgjengelig her');
+            ? 'Finn hodet først for å dele din vurdering'
+            : (error === 'offline' ? 'Vurderinger er ikke tilgjengelig uten nett' : 'Vurderinger krever tilkobling til server');
         }
       }
     }
 
-    function updateHeadReviewStars() {
-      const box = document.getElementById('head-review-stars');
-      if (!box) return;
-      box.querySelectorAll('[data-rating]').forEach(btn => {
-        btn.classList.toggle('active', Number(btn.dataset.rating) <= headReviewRating);
+    function updateHeadReviewSliders() {
+      Object.keys(headReviewRatings).forEach(axis => {
+        const slider = document.querySelector('[data-axis-slider="' + axis + '"]');
+        if (slider) slider.value = String(headReviewRatings[axis]);
+        const value = document.querySelector('[data-axis-value="' + axis + '"]');
+        if (value) value.textContent = String(headReviewRatings[axis]);
       });
     }
 
-    // Sin texto libre (sin moderador): solo estrellas, que se publican al instante.
+    // Sin texto libre (sin moderador): sliders por eje, publicados al instante.
     async function submitHeadReview() {
       const head = headInfoHead;
       if (!head) return;
-      if (headReviewRating < 1 || headReviewRating > 5) {
-        showToast('Velg 1–5 stjerner.');
+      const ratings = {};
+      let valid = true;
+      Object.keys(headReviewRatings).forEach(axis => {
+        const value = Number(headReviewRatings[axis]);
+        if (!(value >= 1 && value <= 5)) valid = false;
+        ratings[axis] = value;
+      });
+      if (!valid) {
+        showToast('Velg 1–5 på alle aksene.');
         return;
       }
       const btn = document.getElementById('head-review-send');
       if (btn) btn.disabled = true;
       try {
-        await apiRequest('POST', '/reviews', { head_slug: head.id, rating: headReviewRating });
-        headReviewRating = 0;
-        updateHeadReviewStars();
+        await apiRequest('POST', '/reviews', { head_slug: head.id, ratings });
         showToast('Takk! Vurderingen er lagret.');
         fetchHeadReviews(head.id).then(result => {
           if (!headInfoHead || headInfoHead.id !== head.id) return;
@@ -3270,8 +3283,8 @@
         }
       });
       // F4 · vurderinger reales; el formulario solo aparece si ya encontró el hode.
-      headReviewRating = 0;
-      updateHeadReviewStars();
+      headReviewRatings = { area: 3, difficulty: 3, accessibility: 3, distance: 3 };
+      updateHeadReviewSliders();
       const reviewsBox = overlay.querySelector('#head-info-reviews');
       if (reviewsBox) reviewsBox.hidden = false;
       renderHeadReviews({ loading: true }, head);
@@ -5886,7 +5899,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v25';
+    const APP_VERSION_FALLBACK = 'jernhoder-v26';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
