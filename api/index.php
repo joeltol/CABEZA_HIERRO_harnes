@@ -74,7 +74,12 @@ try {
         ];
         try {
             $payload['mysql'] = db_version();
-            $row = db_one('SELECT COUNT(*) AS total FROM heads WHERE published = 1 AND (publish_at IS NULL OR publish_at <= UTC_TIMESTAMP())');
+            $row = db_one(
+                'SELECT COUNT(*) AS total FROM heads
+                  WHERE published = 1 AND deleted_at IS NULL
+                    AND latitude IS NOT NULL AND longitude IS NOT NULL
+                    AND (publish_at IS NULL OR publish_at <= UTC_TIMESTAMP())'
+            );
             $payload['heads'] = (int) ($row['total'] ?? 0);
             $payload['db'] = ['ok' => true, 'database' => $config['db']['name']];
         } catch (RuntimeException $error) {
