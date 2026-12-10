@@ -186,6 +186,94 @@ check('DELETE /me responde ok', delResp.status === 200 && delResp.json?.deleted 
 const meAfterDelete = await get('/api/me', delCookie);
 check('GET /me tras borrar 401', meAfterDelete.status === 401, meAfterDelete.status);
 
+// ---------------------------------------------------------------------------
+// F2 · panel del artista: roles, CRUD, foto, audit_log y visibilidad
+// ---------------------------------------------------------------------------
+const adminLogin = await post('/api/auth/login', { email: 'admin@jernhoder.local', password: 'jernhoder-admin' });
+check('login admin (seed) con rol admin', adminLogin.status === 200 && adminLogin.json?.user?.role === 'admin', { status: adminLogin.status, user: adminLogin.json?.user });
+const adminCookie = sessionCookie(adminLogin.setCookie);
+
+// visitor: 403; sin sesión: 401
+const visitorEmail = `f2-visitor-${runId}@example.com`;
+const visitorReg = await post('/api/auth/register', { email: visitorEmail, password: 'visitor-pass-1' });
+const visitorCookie = sessionCookie(visitorReg.setCookie);
+const visitorDenied = await get('/api/admin/heads', visitorCookie);
+check('visitor recibe 403 en /api/admin/heads', visitorDenied.status === 403 && visitorDenied.json?.error?.code === 'forbidden', visitorDenied.status);
+const noSession = await get('/api/admin/heads');
+check('sin sesión recibe 401 en /api/admin/heads', noSession.status === 401, noSession.status);
+
+// artist también entra
+const artistLogin = await post('/api/auth/login', { email: 'artist@jernhoder.local', password: 'jernhoder-artist' });
+const artistCookie = sessionCookie(artistLogin.setCookie);
+const artistList = await get('/api/admin/heads', artistCookie);
+check('login artist puede listar el panel', artistLogin.status === 200 && artistList.status === 200, { login: artistLogin.status, list: artistList.status });
+
+// lista completa (incluye borradores)
+const adminList = await get('/api/admin/heads', adminCookie);
+check('GET /api/admin/heads lista completa', adminList.status === 200 && Array.isArray(adminList.json?.heads) && adminList.json.heads.length >= 103, adminList.status);
+
+// crear borrador
+const draftName = `F2 test ${runId}`;
+const created = await post('/api/admin/heads', {
+  name: draftName, region: 'flekkefjord', zone: 'Sentrum',
+  latitude: 58.3001, longitude: 6.6601, hint: 'Testhint', description: 'Testhistorie', published: false
+}, adminCookie);
+const headId = created.json?.head?.id;
+const headSlug = created.json?.head?.slug;
+check('POST /api/admin/heads crea borrador (201)', created.status === 201 && created.json?.ok === true && Boolean(headId), { status: created.status, json: created.json });
+
+const badCreate = await post('/api/admin/heads', { name: '', region: 'nope', latitude: 999, longitude: 999 }, adminCookie);
+check('POST /api/admin/heads valida (422)', badCreate.status === 422 && badCreate.json?.error?.code === 'validation_failed', badCreate.status);
+
+// borrador fuera de la API pública
+const publicDraft = await get('/api/heads?limit=1000');
+check('borrador no visible en GET /api/heads', !(publicDraft.json?.heads || []).some(h => h.slug === headSlug), headSlug);
+
+// editar
+const updated = await put(`/api/admin/heads/${headId}`, {
+  name: draftName + ' upd', zone: 'Sira & Fjell', latitude: 58.3002, longitude: 6.6602,
+  hint: 'Nytt hint', description: 'Ny historie', published: false
+}, adminCookie);
+check('PUT /api/admin/heads/{id} actualiza', updated.status === 200 && updated.json?.head?.name === draftName + ' upd', updated.status);
+
+// subir foto real (PNG 1x1)
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const photoForm = new FormData();
+photoForm.append('photo', new Blob([png], { type: 'image/png' }), 'test.png');
+const photoRes = await fetch(BASE + `/api/admin/heads/${headId}/photos`, { method: 'POST', headers: { Cookie: adminCookie }, body: photoForm });
+const photoJson = await photoRes.json().catch(() => null);
+check('POST /api/admin/heads/{id}/photos sube PNG', photoRes.status === 201 && /^uploads\/heads\/.+\.png$/.test(photoJson?.photo?.path || '') && Boolean(photoJson?.head?.image_path), { status: photoRes.status, json: photoJson });
+
+// rechazo de MIME no imagen
+const badForm = new FormData();
+badForm.append('photo', new Blob([Buffer.from('<script>alert(1)</script>')], { type: 'text/plain' }), 'evil.txt');
+const badPhoto = await fetch(BASE + `/api/admin/heads/${headId}/photos`, { method: 'POST', headers: { Cookie: adminCookie }, body: badForm });
+check('rechaza subida que no es imagen (415)', badPhoto.status === 415, badPhoto.status);
+
+// publicar ahora → visible
+const published = await post(`/api/admin/heads/${headId}/publish`, { published: true, publish_at: null }, adminCookie);
+const publicNow = await get('/api/heads?limit=1000');
+check('publicar ahora hace visible en GET /api/heads', published.status === 200 && (publicNow.json?.heads || []).some(h => h.slug === headSlug), { status: published.status, visible: (publicNow.json?.heads || []).some(h => h.slug === headSlug) });
+
+// programar en el futuro → aún no visible
+const future = new Date(Date.now() + 3600 * 1000).toISOString();
+const scheduled = await post(`/api/admin/heads/${headId}/publish`, { published: true, publish_at: future }, adminCookie);
+const publicScheduled = await get('/api/heads?limit=1000');
+check('programar en futuro no visible aún', scheduled.status === 200 && !(publicScheduled.json?.heads || []).some(h => h.slug === headSlug), { status: scheduled.status, visible: (publicScheduled.json?.heads || []).some(h => h.slug === headSlug) });
+
+// audit_log
+const auditResp = await get('/api/admin/audit', adminCookie);
+const auditActions = (auditResp.json?.entries || []).map(e => e.action);
+check('audit_log registra create/update/photo/publish', auditResp.status === 200 && ['head.create', 'head.update', 'head.photo', 'head.publish'].every(a => auditActions.indexOf(a) !== -1), auditActions.slice(0, 8));
+
+// borrar
+const removed = await delReq(`/api/admin/heads/${headId}`, adminCookie);
+const afterDelete = await get('/api/heads?limit=1000');
+check('DELETE /api/admin/heads/{id} elimina', removed.status === 200 && !(afterDelete.json?.heads || []).some(h => h.slug === headSlug), { status: removed.status, visible: (afterDelete.json?.heads || []).some(h => h.slug === headSlug) });
+
+// limpieza del visitor de este test
+await delReq('/api/me', visitorCookie);
+
 // --- resumen ---
 if (failures > 0) {
   console.error('\n' + failures + ' fallo(s) de la API');

@@ -91,21 +91,36 @@ function Ensure-Php {
         Expand-Zip $zip $PhpDir
         if (-not (Test-Path -LiteralPath $PhpExe)) { throw "php.exe no encontrado tras descomprimir $zip" }
     }
-    if (Test-Path -LiteralPath $PhpIni) { return }
-    $source = Join-Path $PhpDir 'php.ini-development'
-    $lines = @()
-    if (Test-Path -LiteralPath $source) { $lines = Get-Content -LiteralPath $source }
-    $lines = $lines | ForEach-Object {
-        $line = $_
-        if ($line -match '^\s*;?\s*extension_dir\s*=') { return 'extension_dir = "ext"' }
-        if ($line -match '^\s*;\s*extension\s*=\s*(pdo_mysql|openssl|mbstring|curl|fileinfo)\s*$') {
-            return ($line -replace '^\s*;\s*', '')
+    if (-not (Test-Path -LiteralPath $PhpIni)) {
+        $source = Join-Path $PhpDir 'php.ini-development'
+        $lines = @()
+        if (Test-Path -LiteralPath $source) { $lines = Get-Content -LiteralPath $source }
+        $lines = $lines | ForEach-Object {
+            $line = $_
+            if ($line -match '^\s*;?\s*extension_dir\s*=') { return 'extension_dir = "ext"' }
+            if ($line -match '^\s*;\s*extension\s*=\s*(pdo_mysql|openssl|mbstring|curl|fileinfo)\s*$') {
+                return ($line -replace '^\s*;\s*', '')
+            }
+            if ($line -match '^\s*;?\s*date\.timezone\s*=') { return 'date.timezone = "UTC"' }
+            return $line
         }
-        if ($line -match '^\s*;?\s*date\.timezone\s*=') { return 'date.timezone = "UTC"' }
-        return $line
+        if (-not ($lines -match '^\s*extension\s*=\s*pdo_mysql\s*$')) { $lines += 'extension=pdo_mysql' }
+        Set-Content -LiteralPath $PhpIni -Value $lines -Encoding ASCII
     }
-    if (-not ($lines -match '^\s*extension\s*=\s*pdo_mysql\s*$')) { $lines += 'extension=pdo_mysql' }
-    Set-Content -LiteralPath $PhpIni -Value $lines -Encoding ASCII
+    # F2: el %TEMP% del sistema puede no ser escribible para el proceso de PHP
+    # (falla la subida de fotos). Se fuerza un tmp dentro de tools/, escribible.
+    $phpTmp = Join-Path $Tools 'tmp'
+    if (-not (Test-Path -LiteralPath $phpTmp)) { New-Item -ItemType Directory -Path $phpTmp -Force | Out-Null }
+    $ini = Get-Content -LiteralPath $PhpIni
+    $changed = $false
+    $ini = $ini | ForEach-Object {
+        if ($_ -match '^\s*;?\s*upload_tmp_dir\s*=') { $changed = $true; return ('upload_tmp_dir = "' + $phpTmp + '"') }
+        if ($_ -match '^\s*;?\s*sys_temp_dir\s*=') { $changed = $true; return ('sys_temp_dir = "' + $phpTmp + '"') }
+        return $_
+    }
+    if (-not ($ini -match '^\s*upload_tmp_dir\s*=')) { $ini += ('upload_tmp_dir = "' + $phpTmp + '"'); $changed = $true }
+    if (-not ($ini -match '^\s*sys_temp_dir\s*=')) { $ini += ('sys_temp_dir = "' + $phpTmp + '"'); $changed = $true }
+    if ($changed) { Set-Content -LiteralPath $PhpIni -Value $ini -Encoding ASCII }
     Write-Ok 'PHP portable listo con pdo_mysql'
 }
 
@@ -260,6 +275,14 @@ function Invoke-Seed {
     if ($LASTEXITCODE -ne 0) { throw "El seed fallo ($LASTEXITCODE)" }
 }
 
+function Invoke-SeedAdmin {
+    Ensure-Php
+    Write-Step 'Sembrando cuentas locales del panel (admin / artist)'
+    $seed = Join-Path $Root 'api/migrations/seed_admin.php'
+    & $PhpExe -c $PhpIni $seed
+    if ($LASTEXITCODE -ne 0) { throw "El seed admin fallo ($LASTEXITCODE)" }
+}
+
 function Ensure-Public {
     $publicApp = Join-Path $Root 'public/app.html'
     if (Test-Path -LiteralPath $publicApp) { return }
@@ -299,6 +322,7 @@ function Show-Status {
     Write-Host '   App     : http://127.0.0.1:8081/app.html' -ForegroundColor Cyan
     Write-Host '   API     : http://127.0.0.1:8081/api/health' -ForegroundColor Cyan
     Write-Host '   Heads   : http://127.0.0.1:8081/api/heads' -ForegroundColor Cyan
+    Write-Host '   Panel   : http://127.0.0.1:8081/admin.html (admin@jernhoder.local)' -ForegroundColor Cyan
 }
 
 function Stop-All {
@@ -342,6 +366,7 @@ switch ($Action) {
         Ensure-Database
         Invoke-Migration
         Invoke-Seed
+        Invoke-SeedAdmin
     }
     'start' {
         Ensure-Php
@@ -351,6 +376,7 @@ switch ($Action) {
         Ensure-Database
         Invoke-Migration
         Invoke-Seed
+        Invoke-SeedAdmin
         Start-PhpServer
         Show-Status
     }
@@ -364,6 +390,7 @@ switch ($Action) {
         Ensure-Database
         Invoke-Migration
         Invoke-Seed
+        Invoke-SeedAdmin
         Start-PhpServer
         Show-Status
     }

@@ -29,6 +29,7 @@ require_once __DIR__ . '/lib/json.php';
 require_once __DIR__ . '/lib/db.php';
 require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/account.php';
+require_once __DIR__ . '/lib/admin.php';
 
 send_security_headers();
 $config = app_config();
@@ -68,7 +69,7 @@ try {
         ];
         try {
             $payload['mysql'] = db_version();
-            $row = db_one('SELECT COUNT(*) AS total FROM heads WHERE published = 1');
+            $row = db_one('SELECT COUNT(*) AS total FROM heads WHERE published = 1 AND (publish_at IS NULL OR publish_at <= UTC_TIMESTAMP())');
             $payload['heads'] = (int) ($row['total'] ?? 0);
             $payload['db'] = ['ok' => true, 'database' => $config['db']['name']];
         } catch (RuntimeException $error) {
@@ -87,9 +88,9 @@ try {
         $updatedSince = trim((string) ($_GET['updated_since'] ?? ''));
 
         $sql = 'SELECT h.id, h.serial, h.slug, h.name, h.zone, h.latitude, h.longitude,'
-            . ' h.image_path, h.updated_at, r.slug AS region'
+            . ' h.hint, h.description, h.image_path, h.updated_at, r.slug AS region'
             . ' FROM heads h JOIN regions r ON r.id = h.region_id'
-            . ' WHERE h.published = 1';
+            . ' WHERE h.published = 1 AND (h.publish_at IS NULL OR h.publish_at <= UTC_TIMESTAMP())';
         $params = [];
         if ($updatedSince !== '' && preg_match('/^\d{4}-\d{2}-\d{2}/', $updatedSince) === 1) {
             $sql .= ' AND h.updated_at >= :updated_since';
@@ -98,7 +99,7 @@ try {
         $sql .= ' ORDER BY h.serial ASC, h.id ASC LIMIT ' . $limit . ' OFFSET ' . $offset;
 
         $heads = db_all($sql, $params);
-        $totalRow = db_one('SELECT COUNT(*) AS total FROM heads WHERE published = 1');
+        $totalRow = db_one('SELECT COUNT(*) AS total FROM heads WHERE published = 1 AND (publish_at IS NULL OR publish_at <= UTC_TIMESTAMP())');
         json_response([
             'ok' => true,
             'total' => (int) ($totalRow['total'] ?? 0),
@@ -115,10 +116,11 @@ try {
         $key = (string) $segments[1];
         $head = db_one(
             'SELECT h.id, h.serial, h.slug, h.name, h.zone, h.latitude, h.longitude,'
-            . ' h.description, h.image_path, h.published, h.publish_at, h.updated_at,'
+            . ' h.hint, h.description, h.image_path, h.published, h.publish_at, h.updated_at,'
             . ' r.slug AS region, r.name AS region_name'
             . ' FROM heads h JOIN regions r ON r.id = h.region_id'
-            . ' WHERE h.published = 1 AND (h.slug = :key_slug OR CAST(h.id AS CHAR) = :key_id OR CAST(h.serial AS CHAR) = :key_serial)'
+            . ' WHERE h.published = 1 AND (h.publish_at IS NULL OR h.publish_at <= UTC_TIMESTAMP())'
+            . ' AND (h.slug = :key_slug OR CAST(h.id AS CHAR) = :key_id OR CAST(h.serial AS CHAR) = :key_serial)'
             . ' LIMIT 1',
             ['key_slug' => $key, 'key_id' => $key, 'key_serial' => $key]
         );
@@ -377,6 +379,150 @@ try {
             json_error(404, 'invalid_code', 'El código no es válido, ha caducado o ya se usó.');
         }
         json_response(['ok' => true, 'transfer' => $payload]);
+    }
+
+    // =========================================================================
+    // F2 · Panel del artista (/api/admin/*)
+    // =========================================================================
+    // GET /admin/audit: últimos cambios (sólo artist/admin) para el panel.
+    if ($method === 'GET' && $path === '/admin/audit') {
+        require_role(['artist', 'admin']);
+        $rows = db_all(
+            'SELECT a.id, a.action, a.entity, a.entity_id, a.created_at, u.email AS actor_email
+               FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id
+              ORDER BY a.id DESC LIMIT 200'
+        );
+        json_response(['ok' => true, 'count' => count($rows), 'entries' => $rows]);
+    }
+
+    if (count($segments) >= 2 && $segments[0] === 'admin' && $segments[1] === 'heads') {
+        $editor = require_role(['artist', 'admin']);
+        $editorId = (int) $editor['id'];
+        $headId = isset($segments[2]) && $segments[2] !== '' ? (int) $segments[2] : 0;
+        $action = (string) ($segments[3] ?? '');
+
+        // ---------- GET /admin/heads (lista completa, incluidos borradores) ----------
+        if ($method === 'GET' && $headId === 0 && $action === '') {
+            $rows = db_all(admin_head_sql() . ' ORDER BY h.created_at DESC, h.id DESC');
+            json_response(['ok' => true, 'count' => count($rows), 'heads' => array_map('admin_head_to_json', $rows)]);
+        }
+
+        // ---------- POST /admin/heads (crear) ----------
+        if ($method === 'POST' && $headId === 0 && $action === '') {
+            $validated = validate_head_input(json_input());
+            if ($validated['errors'] !== []) {
+                json_validation_error($validated['errors']);
+            }
+            $v = $validated['values'];
+            db_exec(
+                'INSERT INTO heads (region_id, serial, slug, name, zone, latitude, longitude, hint,
+                    description, published, publish_at, created_by)
+                 VALUES (:region_id, :serial, :slug, :name, :zone, :latitude, :longitude, :hint,
+                    :description, :published, :publish_at, :created_by)',
+                [
+                    'region_id' => $v['region_id'],
+                    'serial' => next_head_serial(),
+                    'slug' => unique_head_slug($v['name']),
+                    'name' => $v['name'],
+                    'zone' => $v['zone'],
+                    'latitude' => $v['latitude'],
+                    'longitude' => $v['longitude'],
+                    'hint' => $v['hint'] !== '' ? $v['hint'] : null,
+                    'description' => $v['description'] !== '' ? $v['description'] : null,
+                    'published' => $v['published'] ? 1 : 0,
+                    'publish_at' => $v['publish_at'],
+                    'created_by' => $editorId,
+                ]
+            );
+            $newId = db_last_id();
+            db_exec('INSERT IGNORE INTO head_metrics (head_id) VALUES (:id)', ['id' => $newId]);
+            audit($editorId, 'head.create', 'head', $newId);
+            json_response(['ok' => true, 'head' => admin_head_to_json(admin_head_fetch($newId))], 201);
+        }
+
+        // A partir de aquí, la cabeza debe existir.
+        if ($headId > 0) {
+            $existing = admin_head_fetch($headId);
+            if ($existing === null) {
+                json_error(404, 'not_found', 'No existe ninguna cabeza con ese id.');
+            }
+
+            // ---------- PUT /admin/heads/{id} (editar; el slug no cambia) ----------
+            if ($method === 'PUT' && $action === '') {
+                $validated = validate_head_input(json_input(), $existing);
+                if ($validated['errors'] !== []) {
+                    json_validation_error($validated['errors']);
+                }
+                $v = $validated['values'];
+                db_exec(
+                    'UPDATE heads SET region_id = :region_id, name = :name, zone = :zone,
+                        latitude = :latitude, longitude = :longitude, hint = :hint,
+                        description = :description, published = :published, publish_at = :publish_at
+                     WHERE id = :id',
+                    [
+                        'region_id' => $v['region_id'],
+                        'name' => $v['name'],
+                        'zone' => $v['zone'],
+                        'latitude' => $v['latitude'],
+                        'longitude' => $v['longitude'],
+                        'hint' => $v['hint'] !== '' ? $v['hint'] : null,
+                        'description' => $v['description'] !== '' ? $v['description'] : null,
+                        'published' => $v['published'] ? 1 : 0,
+                        'publish_at' => $v['publish_at'],
+                        'id' => $headId,
+                    ]
+                );
+                audit($editorId, 'head.update', 'head', $headId);
+                json_response(['ok' => true, 'head' => admin_head_to_json(admin_head_fetch($headId))]);
+            }
+
+            // ---------- DELETE /admin/heads/{id} ----------
+            if ($method === 'DELETE' && $action === '') {
+                db_exec('DELETE FROM heads WHERE id = :id', ['id' => $headId]);
+                audit($editorId, 'head.delete', 'head', $headId);
+                json_response(['ok' => true, 'deleted' => true]);
+            }
+
+            // ---------- POST /admin/heads/{id}/publish (publicar ahora o programar) ----------
+            if ($method === 'POST' && $action === 'publish') {
+                $input = json_input();
+                $published = array_key_exists('published', $input)
+                    ? (bool) filter_var($input['published'], FILTER_VALIDATE_BOOLEAN)
+                    : (bool) $existing['published'];
+                $publishAt = $existing['publish_at'];
+                if (array_key_exists('publish_at', $input)) {
+                    if ($input['publish_at'] === null || $input['publish_at'] === '') {
+                        $publishAt = null;
+                    } else {
+                        $publishAt = to_mysql_datetime($input['publish_at']);
+                        if ($publishAt === null) {
+                            json_validation_error([['field' => 'publish_at', 'message' => 'La fecha de publicación no es válida.']]);
+                        }
+                    }
+                }
+                db_exec(
+                    'UPDATE heads SET published = :published, publish_at = :publish_at WHERE id = :id',
+                    ['published' => $published ? 1 : 0, 'publish_at' => $publishAt, 'id' => $headId]
+                );
+                audit($editorId, 'head.publish', 'head', $headId);
+                json_response(['ok' => true, 'head' => admin_head_to_json(admin_head_fetch($headId))]);
+            }
+
+            // ---------- POST /admin/heads/{id}/photos (subir foto real) ----------
+            if ($method === 'POST' && $action === 'photos') {
+                $photo = save_head_photo($headId, $_FILES['photo'] ?? [], $editorId);
+                json_response(['ok' => true, 'photo' => $photo, 'head' => admin_head_to_json(admin_head_fetch($headId))], 201);
+            }
+
+            // ---------- DELETE /admin/heads/{id}/photos (quitar foto principal) ----------
+            if ($method === 'DELETE' && $action === 'photos') {
+                db_exec('UPDATE heads SET image_path = NULL WHERE id = :id', ['id' => $headId]);
+                audit($editorId, 'head.photo.remove', 'head', $headId);
+                json_response(['ok' => true, 'head' => admin_head_to_json(admin_head_fetch($headId))]);
+            }
+        }
+
+        json_error(404, 'not_found', 'Ruta de administración no encontrada.');
     }
 
     json_error(404, 'not_found', 'Ruta no encontrada: ' . $method . ' ' . $path);

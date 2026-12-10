@@ -4337,11 +4337,94 @@
       return null;
     }
 
+    // F2 · Catálogo desde GET /api/heads: refresco en segundo plano + caché local.
+    const API_HEADS_CACHE_KEY = 'jernhoder_api_heads_v1';
+
+    function readApiHeadsCache() {
+      try {
+        const raw = localStorage.getItem(API_HEADS_CACHE_KEY);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        if (!data || !Array.isArray(data.points) || !data.points.length) return null;
+        return data;
+      } catch {
+        return null;
+      }
+    }
+
+    function writeApiHeadsCache(data) {
+      try {
+        localStorage.setItem(API_HEADS_CACHE_KEY, JSON.stringify({
+          points: data.points,
+          published: data.published,
+          totalTarget: data.totalTarget,
+          savedAt: new Date().toISOString()
+        }));
+      } catch {}
+    }
+
+    function apiHeadToModel(row) {
+      const latitude = Number(row.latitude);
+      const longitude = Number(row.longitude);
+      const image = row.image_path ? './' + String(row.image_path).replace(/^\.?\//, '') : null;
+      return {
+        id: String(row.slug || row.id || ''),
+        name: String(row.name || ''),
+        zone: String(row.zone || ''),
+        latitude: isFinite(latitude) ? latitude : null,
+        longitude: isFinite(longitude) ? longitude : null,
+        image,
+        collection: 'jernhode',
+        isPreview: false
+      };
+    }
+
+    async function fetchApiHeads() {
+      try {
+        const response = await fetch(apiBase() + '/heads?limit=1000', { cache: 'no-store' });
+        if (!response.ok) return null;
+        const data = await response.json();
+        if (!data || !Array.isArray(data.heads)) return null;
+        const points = data.heads
+          .map(apiHeadToModel)
+          .filter(head => head.id && head.latitude !== null && head.longitude !== null);
+        if (!points.length) return null;
+        return { points, published: data.total || points.length, totalTarget: 107 };
+      } catch {
+        return null;
+      }
+    }
+
+    let apiHeadsInFlight = false;
+    async function refreshHeadsFromApi() {
+      if (apiHeadsInFlight) return;
+      apiHeadsInFlight = true;
+      try {
+        const data = await fetchApiHeads();
+        if (!data) return;
+        writeApiHeadsCache(data);
+        const preview = verifiedHeads.filter(head => headCollection(head) === 'hidden_head');
+        const merged = data.points.concat(preview);
+        const previousKey = verifiedHeads.map(head => head.id).join(',');
+        const nextKey = merged.map(head => head.id).join(',');
+        if (nextKey === previousKey) return;
+        verifiedHeads = merged;
+        state.verifiedMeta = { published: data.published, totalTarget: data.totalTarget };
+        drawVerifiedHeads(false);
+        syncVerifiedCount();
+        refreshHeadCatalog();
+      } finally {
+        apiHeadsInFlight = false;
+      }
+    }
+
     async function loadVerifiedHeads() {
-      const data = await fetchVerifiedHeadsData();
-      if (!data) return false;
+      const bundled = await fetchVerifiedHeadsData();
+      // Sin JSON empaquetado (o inaccesible) se usa la última caché de /api/heads.
+      const source = bundled || readApiHeadsCache();
+      if (!source) return false;
       // Modelo normalizado: colección con fallback y foto opcional.
-      const jernhoder = data.points
+      const jernhoder = source.points
         .map(normalizeHead)
         .filter(head => head.id && head.latitude !== null && head.longitude !== null);
       verifiedHeads = jernhoder;
@@ -4357,8 +4440,8 @@
         }
       }
       state.verifiedMeta = {
-        published: jernhoder.length,
-        totalTarget: data.totalTarget || 107
+        published: source.published || jernhoder.length,
+        totalTarget: source.totalTarget || 107
       };
       // Hidden heads sólo existen con el preview activo: un guardado de una
       // sesión de prueba no puede dejar el mapa vacío en la app normal.
@@ -5594,7 +5677,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v19';
+    const APP_VERSION_FALLBACK = 'jernhoder-v20';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -6431,7 +6514,7 @@
       } catch (error) {
         console.warn('Jernhoder: el primer render falló', error);
       }
-      loadVerifiedHeads();
+      loadVerifiedHeads().then(() => refreshHeadsFromApi()).catch(() => {});
       refreshWeather();
       // F1: rehidrata la cuenta desde la cookie HttpOnly (silencioso, sin muro).
       refreshAccount();

@@ -21,6 +21,15 @@ if ($uri === '/api' || str_starts_with($uri, '/api/')) {
     return true;
 }
 
+// El panel admin.html vive en la raíz del repo (el deploy lo excluye); en local
+// se sirve tal cual y sus ./vendor/ y ./data/ salen de public/.
+if ($uri === '/admin.html') {
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store');
+    readfile($root . '/admin.html');
+    return true;
+}
+
 $publicDir = $root . '/public';
 $target = $publicDir . ($uri === '/' ? '/index.html' : $uri);
 $real = realpath($target);

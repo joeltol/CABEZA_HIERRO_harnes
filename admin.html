@@ -91,7 +91,7 @@
       font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
       padding: 4px 9px; border-radius: 999px; background: var(--accent-soft); color: #7b331c;
     }
-    .mode-pill[data-mode="supabase"] { background: rgba(36, 61, 49, 0.1); color: var(--forest); }
+    .mode-pill[data-mode="php"] { background: rgba(36, 61, 49, 0.1); color: var(--forest); }
     .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
     .topbar-link {
       font-size: 13px; font-weight: 700; color: var(--forest); text-decoration: none;
@@ -289,11 +289,6 @@
     .error-summary[hidden] { display: none; }
     .error-summary ul { margin: 4px 0 0 16px; padding: 0; }
 
-    .demo-note {
-      margin: 0 18px 18px; border: 1px solid rgba(164,76,45,0.3); background: var(--accent-soft);
-      color: #6d2f1a; border-radius: 12px; padding: 10px 12px; font-size: 12px;
-    }
-
     /* ---------- Dialog ---------- */
     dialog.confirm {
       width: min(420px, 92vw); border: 0; border-radius: 20px; padding: 0;
@@ -360,7 +355,7 @@
       <span class="brand-mark" aria-hidden="true">JH</span>
       <span>Jernhoder <small>· Kunstnerstudio</small></span>
     </a>
-    <span class="mode-pill" id="mode-pill" data-mode="demo">Demo</span>
+    <span class="mode-pill" id="mode-pill" data-mode="php">Live</span>
     <div class="topbar-actions">
       <button class="btn btn-quiet btn-sm" type="button" id="open-stats">Statistikk</button>
       <a class="topbar-link" href="web.html">Turplanlegger</a>
@@ -369,7 +364,7 @@
     </div>
   </header>
 
-  <!-- Supabase login / demo entry -->
+  <!-- Login del panel (PHP + MySQL, rol artist/admin) -->
   <section class="auth" id="auth-screen" aria-labelledby="auth-title">
     <div class="auth-card">
       <a class="brand" href="web.html">
@@ -393,11 +388,12 @@
       </form>
 
       <p class="auth-note" id="auth-note">
-        Demo: data lagres bare i denne nettleseren. Koble til Supabase i <code>CONFIG</code> i admin.html for ekte innlogging.
+        Bruk kontoen din med rolle <b>artist</b> eller <b>admin</b>. I lokalt miljø er
+        <code>admin@jernhoder.local</code> / <code>jernhoder-admin</code> klar etter
+        <code>local-env.ps1 all</code>.
       </p>
 
       <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
-        <button class="btn btn-accent" type="button" id="demo-btn">Åpne demomodus</button>
         <a class="btn btn-secondary" href="web.html">Tilbake</a>
       </div>
     </div>
@@ -452,10 +448,6 @@
         <button class="btn btn-quiet btn-sm" type="button" id="cancel-edit">Nullstill</button>
       </div>
 
-      <p class="demo-note" id="demo-note" hidden>
-        <b>Demo:</b> endringer lagres i <code>localStorage</code> i denne nettleseren. Koble til Supabase for ekte lagring og opplasting av bilder.
-      </p>
-
       <form id="head-form" novalidate>
         <input type="hidden" id="head-id">
 
@@ -469,10 +461,22 @@
         <div class="field">
           <label for="region">Region <span aria-hidden="true">*</span></label>
           <select id="region" name="region" required>
-            <option value="Flekkefjord">Flekkefjord</option>
-            <option value="Knaben">Knaben · Kvinesdal</option>
-            <option value="Åseral">Åseral</option>
+            <option value="flekkefjord">Flekkefjord</option>
+            <option value="knaben">Knaben · Kvinesdal</option>
+            <option value="aseral">Åseral</option>
           </select>
+        </div>
+
+        <div class="field">
+          <label for="zone">Sone <span class="help">(valgfritt)</span></label>
+          <input type="text" id="zone" name="zone" list="zone-options" autocomplete="off" maxlength="80" placeholder="Sentrum">
+          <datalist id="zone-options">
+            <option value="Sentrum"></option>
+            <option value="Hidra &amp; Andabeløy"></option>
+            <option value="Kyst &amp; Brufjell"></option>
+            <option value="Sira &amp; Fjell"></option>
+            <option value="Gyland"></option>
+          </datalist>
         </div>
 
         <div class="row-2">
@@ -541,7 +545,7 @@
         <div class="switch-row">
           <div>
             <b>Varsle brukere</b>
-            <span>Sender ett pushvarsel til dem som har tillatt varsler. Enkelt å slå av.</span>
+            <span>Pushvarsel aktiveres i F3. Valget lagres, men sender ingenting ennå.</span>
           </div>
           <span class="switch">
             <input type="checkbox" id="send-push" aria-label="Send pushvarsel til brukere" checked>
@@ -571,7 +575,7 @@
   <dialog class="confirm wide" id="stats-dialog" aria-labelledby="stats-title">
     <div class="confirm-body">
       <h2 id="stats-title">Statistikk</h2>
-      <p>Visninger, funn, delinger og omtaler per hode. Tallene kommer fra <code>head_metrics</code> og oppdateres jevnlig (pg_cron/Edge Function).</p>
+      <p>Visninger, funn, delinger og omtaler per hode. Tallene kommer fra <code>head_metrics</code>.</p>
       <div id="stats-body"></div>
       <p class="stats-note" id="stats-note"></p>
     </div>
@@ -587,38 +591,24 @@
     (function () {
       'use strict';
 
-      /* =====================================================================
-         Supabase-konfigurasjon
-         Lim inn Project URL og anon public key fra Supabase → Project Settings → API.
-         La feltene være tomme for å kjøre i lokal demomodus.
-         ===================================================================== */
-      var CONFIG = {
-        SUPABASE_URL: '',
-        SUPABASE_ANON_KEY: ''
-      };
-
-      var DEMO_KEY = 'jernhoder_heads_demo_v1';
-      var TABLE = 'jernhoder_heads';
-      var BUCKET = 'head-photos';
-      var IS_DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
+      var API = '/api';
 
       var state = {
+        user: null,
         heads: [],
         editingId: null,
         region: 'Alle',
         query: '',
-        mode: IS_DEMO ? 'demo' : 'supabase',
-        user: null,
         map: null,
         marker: null,
+        headsLayer: null,
         mapStyle: 'topo',
         pendingFile: null,
+        pendingPreview: null,
         removePhoto: false,
         currentPhotoPath: null,
         busy: false
       };
-
-      var sb = null;
 
       /* ---------- Utilities ---------- */
       function byId(id) { return document.getElementById(id); }
@@ -637,12 +627,6 @@
         el._t = setTimeout(function () { el.classList.remove('is-visible'); }, 2800);
       }
 
-      function uuid() {
-        if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
-        return 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2);
-      }
-
-      // ISO -> "YYYY-MM-DDTHH:mm" para <input type="datetime-local">
       function toLocalInputValue(date) {
         var pad = function (n) { return String(n).padStart(2, '0'); };
         return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
@@ -652,47 +636,55 @@
       function photoUrl(path) {
         if (!path) return '';
         if (/^(data:|https?:|\.\/|\/)/.test(path)) return path;
-        return CONFIG.SUPABASE_URL.replace(/\/$/, '') + '/storage/v1/object/public/' + BUCKET + '/' + path;
+        return './' + path;
       }
 
-      function setMode(mode) {
-        state.mode = mode;
-        var pill = byId('mode-pill');
-        pill.textContent = mode === 'demo' ? 'Demo' : 'Supabase';
-        pill.setAttribute('data-mode', mode);
-        byId('demo-note').hidden = mode !== 'demo';
-        byId('logout-btn').hidden = mode === 'demo';
-      }
-
-      /* ---------- Supabase ---------- */
-      function loadScript(src) {
-        return new Promise(function (resolve, reject) {
-          var s = document.createElement('script');
-          s.src = src;
-          s.async = true;
-          s.onload = resolve;
-          s.onerror = function () { reject(new Error('Kunne ikke laste Supabase-klienten.')); };
-          document.head.appendChild(s);
+      /* ---------- API (PHP + MySQL, sesión en cookie HttpOnly) ---------- */
+      async function apiRequest(method, path, body) {
+        var headers = { Accept: 'application/json' };
+        if (body !== undefined) headers['Content-Type'] = 'application/json';
+        var response = await fetch(API + path, {
+          method: method,
+          headers: headers,
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+          credentials: 'same-origin'
         });
+        var data = null;
+        try { data = await response.json(); } catch (e) { data = null; }
+        if (!response.ok) {
+          var error = new Error((data && data.error && data.error.message) || ('HTTP ' + response.status));
+          error.code = data && data.error ? data.error.code : 'http_' + response.status;
+          error.status = response.status;
+          error.details = data && data.error ? data.error.errors : null;
+          throw error;
+        }
+        return data;
       }
 
-      async function initSupabase() {
-        await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js');
-        sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, {
-          auth: { persistSession: true, autoRefreshToken: true }
-        });
+      function hasStudioRole(user) {
+        return Boolean(user) && (user.role === 'artist' || user.role === 'admin');
       }
 
+      /* ---------- Auth ---------- */
       async function signIn(email, password) {
-        var result = await sb.auth.signInWithPassword({ email: email, password: password });
-        if (result.error) throw new Error(result.error.message);
-        state.user = result.data.user;
+        await apiRequest('POST', '/auth/login', { email: email, password: password });
+        var me = await apiRequest('GET', '/me');
+        if (!hasStudioRole(me && me.user)) {
+          try { await apiRequest('POST', '/auth/logout'); } catch (e) { /* ignore */ }
+          throw new Error('Kontoen mangler rollen artist/admin.');
+        }
+        state.user = me.user;
         await enterStudio();
       }
 
-      async function signOut() {
-        try { await sb.auth.signOut(); } catch (e) { /* ignore */ }
-        state.user = null;
+      function signOut() {
+        return apiRequest('POST', '/auth/logout').catch(function () {}).then(function () {
+          state.user = null;
+          showAuthScreen();
+        });
+      }
+
+      function showAuthScreen() {
         byId('studio').hidden = true;
         byId('auth-screen').hidden = false;
         byId('logout-btn').hidden = true;
@@ -700,124 +692,50 @@
         byId('email').focus();
       }
 
-      /* ---------- Demo data ---------- */
-      function loadDemoHeads() {
-        try {
-          var raw = localStorage.getItem(DEMO_KEY);
-          if (raw) return JSON.parse(raw);
-        } catch (e) { /* ignore */ }
-        return null;
+      function setMode() {
+        var pill = byId('mode-pill');
+        pill.textContent = 'Live';
+        pill.setAttribute('data-mode', 'php');
       }
 
-      function saveDemoHeads() {
-        try {
-          localStorage.setItem(DEMO_KEY, JSON.stringify(state.heads));
-          return true;
-        } catch (e) {
-          toast('Kunne ikke lagre lokalt (plassen er full). Prøv et mindre bilde.');
-          return false;
-        }
-      }
-
-      var FALLBACK_SEED = [
-        { id: 'seed-1', title: 'Blant stein og skog', region: 'Flekkefjord', lat: 58.3039, lng: 6.6653, hint: 'Se etter det lille ansiktet mellom steinene og mosen langs stien.', story: 'Stien stiger jevnt gjennom skog og berg.', photo_path: './assets/14.webp', published: true },
-        { id: 'seed-2', title: 'Langs fjorden og svaberg', region: 'Flekkefjord', lat: 58.2925, lng: 6.6395, hint: 'Se mot berget like over vannlinjen.', story: 'Et rolig kyststrekk med utsikt over fjorden.', photo_path: './assets/16.webp', published: true },
-        { id: 'seed-3', title: 'Vokter i høyden', region: 'Knaben', lat: 58.6589, lng: 6.9833, hint: 'Følg ryggen mot det åpne partiet.', story: 'Litt mer høyde og vid horisont.', photo_path: './assets/15.webp', published: false }
-      ];
-
-      async function seedDemoHeads() {
-        try {
-          var res = await fetch('data/trails.json', { cache: 'no-store' });
-          if (!res.ok) throw new Error('no data');
-          var data = await res.json();
-          if (!data || !Array.isArray(data.trails)) throw new Error('bad data');
-          return data.trails.map(function (t) {
-            return {
-              id: 'seed-' + t.id,
-              title: t.headTitle || t.title,
-              region: t.region || 'Flekkefjord',
-              lat: t.coordinates.lat,
-              lng: t.coordinates.lng,
-              hint: t.hint,
-              story: t.story,
-              photo_path: t.photo,
-              published: t.published !== false
-            };
-          });
-        } catch (e) {
-          return FALLBACK_SEED.slice();
-        }
-      }
-
-      /* ---------- Data access ---------- */
+      /* ---------- Data access (API) ---------- */
       async function listHeads() {
-        if (state.mode === 'demo') {
-          var stored = loadDemoHeads();
-          if (stored) { state.heads = stored; return; }
-          state.heads = await seedDemoHeads();
-          saveDemoHeads();
-          return;
-        }
-        var result = await sb.from(TABLE).select('*, head_metrics(views, found_count, shares, reviews_count)').order('created_at', { ascending: false });
-        if (result.error) {
-          // head_metrics may not exist yet on an older schema — degrade gracefully.
-          result = await sb.from(TABLE).select('*').order('created_at', { ascending: false });
-          if (result.error) throw new Error(result.error.message);
-          state.heads = (result.data || []).map(function (row) { row.metrics = {}; return row; });
-          return;
-        }
-        state.heads = (result.data || []).map(function (row) {
-          row.metrics = (row.head_metrics && row.head_metrics[0]) || {};
-          return row;
-        });
-      }
-
-      async function uploadPhoto(file) {
-        if (state.mode === 'demo') {
-          if (file.size > 1400000) throw new Error('Bildet er for stort for demomodus (maks ca. 1,4 MB). Bruk et mindre bilde eller koble til Supabase.');
-          return await new Promise(function (resolve, reject) {
-            var reader = new FileReader();
-            reader.onload = function () { resolve(reader.result); };
-            reader.onerror = function () { reject(new Error('Kunne ikke lese bildet.')); };
-            reader.readAsDataURL(file);
-          });
-        }
-        var ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
-        var path = 'heads/' + uuid() + '.' + ext;
-        var upload = await sb.storage.from(BUCKET).upload(path, file, { cacheControl: '3600', upsert: false });
-        if (upload.error) throw new Error(upload.error.message);
-        return path;
+        var data = await apiRequest('GET', '/admin/heads');
+        state.heads = (data && data.heads) || [];
+        drawHeads();
       }
 
       async function saveHead(payload) {
-        if (state.mode === 'demo') {
-          var index = state.heads.findIndex(function (h) { return h.id === state.editingId; });
-          if (index !== -1) {
-            state.heads[index] = Object.assign({}, state.heads[index], payload, { updated_at: new Date().toISOString() });
-          } else {
-            state.heads.unshift(Object.assign({ id: 'local-' + uuid(), created_at: new Date().toISOString() }, payload));
-          }
-          if (!saveDemoHeads()) throw new Error('Lagring feilet.');
-          return;
-        }
         if (state.editingId) {
-          var update = await sb.from(TABLE).update(payload).eq('id', state.editingId).select().single();
-          if (update.error) throw new Error(update.error.message);
-          return update.data;
+          var update = await apiRequest('PUT', '/admin/heads/' + state.editingId, payload);
+          return update.head;
         }
-        var insert = await sb.from(TABLE).insert(payload).select().single();
-        if (insert.error) throw new Error(insert.error.message);
-        return insert.data;
+        var created = await apiRequest('POST', '/admin/heads', payload);
+        return created.head;
       }
 
-      async function deleteHead() {
-        if (state.mode === 'demo') {
-          state.heads = state.heads.filter(function (h) { return h.id !== state.editingId; });
-          if (!saveDemoHeads()) throw new Error('Lagring feilet.');
-          return;
+      async function uploadPhoto(headId, file) {
+        var form = new FormData();
+        form.append('photo', file, file.name || 'photo');
+        var response = await fetch(API + '/admin/heads/' + headId + '/photos', {
+          method: 'POST',
+          body: form,
+          credentials: 'same-origin'
+        });
+        var data = null;
+        try { data = await response.json(); } catch (e) { data = null; }
+        if (!response.ok) {
+          throw new Error((data && data.error && data.error.message) || 'Kunne ikke laste opp bildet.');
         }
-        var result = await sb.from(TABLE).delete().eq('id', state.editingId);
-        if (result.error) throw new Error(result.error.message);
+        return data.photo;
+      }
+
+      async function deletePhoto(headId) {
+        return apiRequest('DELETE', '/admin/heads/' + headId + '/photos');
+      }
+
+      async function deleteHead(headId) {
+        await apiRequest('DELETE', '/admin/heads/' + headId);
       }
 
       /* ---------- Map ---------- */
@@ -844,24 +762,25 @@
           new ResizeObserver(function () { if (state.map) state.map.invalidateSize(); }).observe(byId('map'));
         }
 
-        loadVerifiedHeads();
+        drawHeads();
       }
 
-      function loadVerifiedHeads() {
-        fetch('./data/jernhoder-verified.json', { cache: 'no-cache' })
-          .then(function (response) { return response.ok ? response.json() : null; })
-          .then(function (data) {
-            if (!data || !Array.isArray(data.points) || !state.map) return;
-            var layer = L.layerGroup().addTo(state.map);
-            data.points.forEach(function (head) {
-              L.circleMarker([head.latitude, head.longitude], {
-                radius: 5, color: '#ffffff', weight: 1.4, fillColor: '#a44c2d', fillOpacity: 0.95
-              }).bindPopup('<b>' + esc(head.name) + '</b><br>' + esc(head.zone)).addTo(layer);
-            });
-            var count = byId('verified-count');
-            if (count) count.textContent = (data.published || data.points.length) + ' / ' + (data.totalTarget || 107);
-          })
-          .catch(function () {});
+      function drawHeads() {
+        if (!state.map || !window.L) return;
+        if (state.headsLayer) {
+          state.map.removeLayer(state.headsLayer);
+          state.headsLayer = null;
+        }
+        state.headsLayer = L.layerGroup().addTo(state.map);
+        state.heads.forEach(function (head) {
+          if (!isFinite(head.latitude) || !isFinite(head.longitude)) return;
+          L.circleMarker([head.latitude, head.longitude], {
+            radius: 5, color: '#ffffff', weight: 1.4,
+            fillColor: head.published ? '#a44c2d' : '#7d857f', fillOpacity: 0.95
+          }).bindPopup('<b>' + esc(head.name) + '</b><br>' + esc(head.zone || head.region_name || '')).addTo(state.headsLayer);
+        });
+        var count = byId('verified-count');
+        if (count) count.textContent = String(state.heads.length) + ' hoder';
       }
 
       function setPoint(lat, lng, pan) {
@@ -898,10 +817,16 @@
       function filteredHeads() {
         var q = state.query.trim().toLowerCase();
         return state.heads.filter(function (h) {
-          var okRegion = state.region === 'Alle' || h.region === state.region;
-          var okQuery = !q || String(h.title || '').toLowerCase().indexOf(q) !== -1 || String(h.region || '').toLowerCase().indexOf(q) !== -1;
+          var regionName = String(h.region_name || h.region || '');
+          var okRegion = state.region === 'Alle' || regionName === state.region || h.region === state.region;
+          var okQuery = !q || String(h.name || '').toLowerCase().indexOf(q) !== -1 || regionName.toLowerCase().indexOf(q) !== -1;
           return okRegion && okQuery;
         });
+      }
+
+      function statusLabel(h) {
+        if (!h.published) return 'Utkast';
+        return h.publish_at ? 'Planlagt' : 'Publisert';
       }
 
       function renderList() {
@@ -910,7 +835,7 @@
         byId('list-count').textContent = String(heads.length);
         byId('list-empty').hidden = heads.length !== 0;
         list.innerHTML = heads.map(function (h) {
-          var url = photoUrl(h.photo_path);
+          var url = photoUrl(h.image_path);
           var thumb = url
             ? '<img class="head-thumb" src="' + esc(url) + '" alt="" width="54" height="44" loading="lazy">'
             : '<span class="head-thumb head-thumb--empty" aria-hidden="true">Ingen</span>';
@@ -918,10 +843,10 @@
             '<button class="head-item" type="button" data-id="' + esc(h.id) + '" aria-current="' + String(h.id === state.editingId) + '">' +
               thumb +
               '<span class="head-body">' +
-                '<b>' + esc(h.title) + '</b>' +
-                '<span>' + esc(h.region) + ' · ' + Number(h.lat).toFixed(4) + ', ' + Number(h.lng).toFixed(4) + '</span>' +
+                '<b>' + esc(h.name) + '</b>' +
+                '<span>' + esc(h.region_name || h.region) + ' · ' + Number(h.latitude).toFixed(4) + ', ' + Number(h.longitude).toFixed(4) + '</span>' +
               '</span>' +
-              '<span class="status-dot" data-published="' + String(Boolean(h.published)) + '">' + (h.published ? 'Publisert' : 'Utkast') + '</span>' +
+              '<span class="status-dot" data-published="' + String(Boolean(h.published)) + '">' + statusLabel(h) + '</span>' +
             '</button>' +
           '</li>';
         }).join('');
@@ -946,20 +871,19 @@
             totals.shares += shares;
             totals.reviews += reviews;
             return '<tr>' +
-              '<td>' + esc(h.title) + '</td>' +
-              '<td>' + esc(h.region) + '</td>' +
+              '<td>' + esc(h.name) + '</td>' +
+              '<td>' + esc(h.region_name || h.region) + '</td>' +
               '<td class="num">' + views + '</td>' +
               '<td class="num">' + found + '</td>' +
               '<td class="num">' + shares + '</td>' +
               '<td class="num">' + reviews + '</td>' +
-              '<td>' + (h.published ? 'Publisert' : 'Utkast') + '</td>' +
+              '<td>' + statusLabel(h) + '</td>' +
             '</tr>';
           }).join('') +
           '</tbody></table>';
 
         note.textContent = 'Totalt: ' + totals.views + ' visninger · ' + totals.found + ' funn · ' +
-          totals.shares + ' delinger · ' + totals.reviews + ' omtaler.' +
-          (state.mode === 'demo' ? ' (Demo: tallene er nullstilt.)' : '');
+          totals.shares + ' delinger · ' + totals.reviews + ' omtaler.';
 
         byId('stats-dialog').showModal();
         byId('stats-close').focus();
@@ -981,22 +905,30 @@
         }
       }
 
+      function dbDateToInput(value) {
+        if (!value) return null;
+        var iso = String(value).replace(' ', 'T');
+        var date = new Date(/Z$|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z');
+        return isNaN(date.getTime()) ? null : date;
+      }
+
       function fillForm(head) {
         state.editingId = head ? head.id : null;
-        state.currentPhotoPath = head ? head.photo_path || null : null;
+        state.currentPhotoPath = head ? head.image_path || null : null;
         state.pendingFile = null;
         state.pendingPreview = null;
         state.removePhoto = false;
 
         byId('head-id').value = head ? head.id : '';
-        byId('title').value = head ? head.title || '' : '';
-        byId('region').value = head ? head.region || 'Flekkefjord' : 'Flekkefjord';
-        byId('lat').value = head ? Number(head.lat).toFixed(6) : '58.298900';
-        byId('lng').value = head ? Number(head.lng).toFixed(6) : '6.660500';
+        byId('title').value = head ? head.name || '' : '';
+        byId('region').value = head ? head.region || 'flekkefjord' : 'flekkefjord';
+        byId('zone').value = head ? head.zone || '' : '';
+        byId('lat').value = head ? Number(head.latitude).toFixed(6) : '58.298900';
+        byId('lng').value = head ? Number(head.longitude).toFixed(6) : '6.660500';
         byId('hint').value = head ? head.hint || '' : '';
-        byId('story').value = head ? head.story || '' : '';
+        byId('story').value = head ? head.description || '' : '';
         byId('published').checked = head ? Boolean(head.published) : false;
-        var publishAt = head && head.publish_at ? new Date(head.publish_at) : null;
+        var publishAt = head ? dbDateToInput(head.publish_at) : null;
         byId('schedule').checked = Boolean(publishAt);
         byId('schedule-field').hidden = !publishAt;
         byId('publish-at').value = publishAt ? toLocalInputValue(publishAt) : '';
@@ -1022,7 +954,7 @@
 
       function validate(values) {
         var errors = [];
-        if (!values.title) errors.push({ field: 'title', message: 'Tittel må fylles ut.' });
+        if (!values.name) errors.push({ field: 'title', message: 'Tittel må fylles ut.' });
         if (!values.region) errors.push({ field: 'region', message: 'Velg en region.' });
         if (!isFinite(values.lat) || values.lat < -90 || values.lat > 90) errors.push({ field: 'lat', message: 'Breddegrad må være mellom -90 og 90.' });
         if (!isFinite(values.lng) || values.lng < -180 || values.lng > 180) errors.push({ field: 'lng', message: 'Lengdegrad må være mellom -180 og 180.' });
@@ -1047,8 +979,9 @@
           if (!isNaN(parsed.getTime())) publishAt = parsed.toISOString();
         }
         return {
-          title: byId('title').value.trim(),
+          name: byId('title').value.trim(),
           region: byId('region').value,
+          zone: byId('zone').value.trim(),
           lat: Number(byId('lat').value),
           lng: Number(byId('lng').value),
           hint: byId('hint').value.trim(),
@@ -1073,57 +1006,43 @@
         saveBtn.disabled = true;
         saveBtn.textContent = 'Lagrer …';
 
+        var wasEditing = Boolean(state.editingId);
+        var previous = wasEditing ? state.heads.find(function (h) { return h.id === state.editingId; }) : null;
+        var wasPublished = Boolean(previous && previous.published);
+
         try {
-          var photoPath = state.removePhoto ? null : state.currentPhotoPath;
-          if (state.pendingFile) photoPath = await uploadPhoto(state.pendingFile);
-
-          var wasPublished = false;
-          if (state.editingId) {
-            var previous = state.heads.find(function (h) { return h.id === state.editingId; });
-            wasPublished = Boolean(previous && previous.published);
-          }
-
           var payload = {
-            title: values.title,
+            name: values.name,
             region: values.region,
-            lat: values.lat,
-            lng: values.lng,
-            hint: values.hint || null,
-            story: values.story || null,
-            photo_path: photoPath,
+            zone: values.zone,
+            latitude: values.lat,
+            longitude: values.lng,
+            hint: values.hint,
+            description: values.story,
             published: values.published,
             publish_at: values.publish_at
           };
+          var head = await saveHead(payload);
 
-          var saved = await saveHead(payload);
+          if (state.pendingFile) {
+            await uploadPhoto(head.id, state.pendingFile);
+          } else if (state.removePhoto && state.currentPhotoPath) {
+            await deletePhoto(head.id);
+          }
+
           await listHeads();
           renderList();
-          toast(state.editingId ? 'Jernhodet er oppdatert' : 'Jernhodet er lagret');
+          fillForm(state.heads.find(function (h) { return h.id === head.id; }) || head);
+          toast(wasEditing ? 'Jernhodet er oppdatert' : 'Jernhodet er lagret');
 
-          var shouldNotify = values.published && values.send_push && !wasPublished;
-          if (shouldNotify) {
-            if (state.mode === 'demo') {
-              toast('Publisert (demo: pushvarsel simulert)');
-            } else if (saved && saved.id) {
-              try {
-                var invoked = await sb.functions.invoke('notify-new-head', {
-                  body: { head_id: saved.id, title: values.title, region: values.region }
-                });
-                if (invoked.error) toast('Publisert, men pushvarsel feilet: ' + invoked.error.message);
-                else toast('Publisert og pushvarsel sendt');
-              } catch (notifyError) {
-                toast('Publisert, men pushvarsel feilet');
-              }
-            }
-          }
-
-          if (!state.editingId && state.heads.length) {
-            fillForm(state.heads[0]);
-          } else {
-            fillForm(state.heads.find(function (h) { return h.id === state.editingId; }) || null);
+          if (values.published && values.send_push && !wasPublished) {
+            toast('Publisert. Web Push aktiveres i F3.');
           }
         } catch (error) {
-          showFormErrors([{ field: 'title', message: error.message || 'Ukjent feil ved lagring.' }]);
+          var details = error.details && error.details.length
+            ? error.details.map(function (d) { return { field: 'title', message: d.message }; })
+            : [{ field: 'title', message: error.message || 'Ukjent feil ved lagring.' }];
+          showFormErrors(details);
         } finally {
           state.busy = false;
           saveBtn.disabled = false;
@@ -1132,14 +1051,14 @@
       }
 
       function openEditor(id) {
-        var head = state.heads.find(function (h) { return h.id === id; });
+        var head = state.heads.find(function (h) { return String(h.id) === String(id); });
         if (head) fillForm(head);
       }
 
       function askDelete() {
         if (!state.editingId) return;
         var head = state.heads.find(function (h) { return h.id === state.editingId; });
-        byId('confirm-text').textContent = head ? '«' + head.title + '» blir slettet permanent.' : 'Dette kan ikke angres.';
+        byId('confirm-text').textContent = head ? '«' + head.name + '» blir slettet permanent.' : 'Dette kan ikke angres.';
         byId('confirm-dialog').showModal();
         byId('confirm-cancel').focus();
       }
@@ -1147,7 +1066,7 @@
       async function confirmDelete() {
         byId('confirm-dialog').close();
         try {
-          await deleteHead();
+          await deleteHead(state.editingId);
           await listHeads();
           fillForm(null);
           renderList();
@@ -1157,63 +1076,31 @@
         }
       }
 
-      /* ---------- Auth / boot ---------- */
+      /* ---------- Boot ---------- */
       async function enterStudio() {
         byId('auth-screen').hidden = true;
         byId('studio').hidden = false;
         byId('studio').focus();
-        setMode(state.mode);
+        setMode();
+        byId('logout-btn').hidden = false;
         await listHeads();
         renderList();
         fillForm(null);
         if (!state.map) initMap();
-        setPoint(Number(byId('lat').value), Number(byId('lng').value), true);
         setTimeout(function () { if (state.map) state.map.invalidateSize(); }, 80);
       }
 
-      async function startDemo() {
-        state.mode = 'demo';
-        state.user = { demo: true };
-        await enterStudio();
-        toast('Demomodus: data lagres lokalt');
-      }
-
       async function boot() {
-        var pill = byId('mode-pill');
-        pill.setAttribute('data-mode', IS_DEMO ? 'demo' : 'supabase');
-        pill.textContent = IS_DEMO ? 'Demo' : 'Supabase';
-
-        if (IS_DEMO) {
-          byId('login-form').hidden = true;
-          byId('auth-note').textContent = 'Supabase er ikke konfigurert. Du kan utforske panelet i demomodus — data lagres bare i denne nettleseren.';
-          byId('demo-btn').textContent = 'Åpne demomodus';
-          return;
-        }
-
-        byId('demo-btn').hidden = true;
-        byId('auth-note').textContent = 'Logg inn med brukeren som er opprettet i Supabase → Authentication → Users.';
+        setMode();
         try {
-          await initSupabase();
-        } catch (error) {
-          byId('login-error').hidden = false;
-          byId('login-error').textContent = error.message + ' Du kan bruke demomodus i stedet.';
-          byId('demo-btn').hidden = false;
-          return;
-        }
-        var session = await sb.auth.getSession();
-        if (session.data && session.data.session) {
-          state.user = session.data.session.user;
-          await enterStudio();
-        } else {
-          byId('auth-screen').hidden = false;
-          byId('email').focus();
-        }
-        sb.auth.onAuthStateChange(function (_event, s) {
-          if (!s) {
-            byId('studio').hidden = true;
-            byId('auth-screen').hidden = false;
+          var me = await apiRequest('GET', '/me');
+          if (hasStudioRole(me && me.user)) {
+            state.user = me.user;
+            await enterStudio();
+            return;
           }
-        });
+        } catch (error) { /* sin sesión: se muestra el login */ }
+        showAuthScreen();
       }
 
       /* ---------- Events ---------- */
@@ -1235,11 +1122,8 @@
         }
       });
 
-      byId('demo-btn').addEventListener('click', startDemo);
-
-      byId('logout-btn').addEventListener('click', async function () {
-        await signOut();
-        toast('Du er logget ut');
+      byId('logout-btn').addEventListener('click', function () {
+        signOut().then(function () { toast('Du er logget ut'); });
       });
 
       byId('head-form').addEventListener('submit', onSubmit);
@@ -1299,6 +1183,7 @@
         var file = e.target.files && e.target.files[0];
         if (!file) return;
         if (!/^image\//.test(file.type)) { toast('Velg en bildefil'); return; }
+        if (file.size > 5 * 1024 * 1024) { toast('Bildet er for stort (maks 5 MB)'); return; }
         state.pendingFile = file;
         state.removePhoto = false;
         var reader = new FileReader();

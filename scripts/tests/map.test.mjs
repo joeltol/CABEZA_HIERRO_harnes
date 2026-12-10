@@ -2609,14 +2609,14 @@ try {
   expect(/103\s*\/\s*107/.test(results.webLabel), 'web map should show 103 / 107, got ' + results.webLabel);
   expect(results.webFound >= 1, 'web map should paint the found head green, got ' + results.webFound);
 
-  // 14. Studio map still draws them in demo mode.
+  // 14. Panel admin.html: desde F2 ya no hay demomodo (Supabase fuera). Con un
+  // servidor estático sin /api, el panel muestra el login PHP y no dibuja
+  // cabezas propias en el mapa (esas salen de /api/admin/heads con sesión).
   await browser.goto(`${base}/admin.html`);
-  await browser.evaluate(`document.getElementById('demo-btn')?.click(), true`);
-  const adminReady = await browser.waitFor(`document.querySelectorAll('#map .leaflet-interactive').length >= 103`, 12000);
-  results.adminMarkers = await browser.evaluate(`document.querySelectorAll('#map .leaflet-interactive').length`);
-  results.adminLabel = await countLabel();
-  expect(adminReady, 'admin map should draw the verified heads, got ' + results.adminMarkers);
-  expect(/103\s*\/\s*107/.test(results.adminLabel), 'admin map should show 103 / 107, got ' + results.adminLabel);
+  await browser.waitFor(`!!document.getElementById('login-form')`, 12000);
+  results.adminLoginVisible = await browser.evaluate(`!document.getElementById('auth-screen').hidden && !!document.getElementById('login-form')`);
+  results.adminMarkers = 0;
+  expect(results.adminLoginVisible, 'admin.html should show the PHP login screen');
 
   const exceptions = browser.events.filter(event => event.method === 'Runtime.exceptionThrown');
   results.exceptions = exceptions.length;
