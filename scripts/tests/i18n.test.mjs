@@ -3,15 +3,20 @@
 // Usage: node i18n.test.mjs <file-url> [port-offset]
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { createChecks, openBrowser, sleep } from './lib/cdp.mjs';
 
 const APP = process.argv[2];
 if (!APP) throw new Error('usage: node i18n.test.mjs <file-url> [port-offset]');
 const PORT = 9350 + (Number(process.argv[3]) || 0);
-// F14: el diccionario EN vive en assets/i18n/en.js. Se inyecta como stub para
-// que la prueba funcione igual con src/app.html (ruta relativa distinta) y con
-// el app.html compilado, sin depender del fetch.
-const EN_DICT_STUB = fs.readFileSync(path.resolve('assets/i18n/en.js'), 'utf8');
+// F14: el diccionario EN vive en assets/i18n/en.js y se carga de forma síncrona
+// con <script> antes del runtime. La prueba NO lo inyecta como stub: verifica la
+// carga real (también en src/app.html vía ../assets y en file://).
+const EN_DICT_KEYS = (() => {
+  const sandbox = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.resolve('assets/i18n/en.js'), 'utf8'), sandbox);
+  return Object.keys(sandbox.window.__HH_I18N_EN || {});
+})();
 
 const checks = createChecks();
 const { expect } = checks;
@@ -21,7 +26,7 @@ const results = { app: APP };
 // A. Navegador en noruego (nb-NO): NO por defecto, selector y CTAs visibles.
 // ---------------------------------------------------------------------------
 {
-  const browser = await openBrowser({ url: APP, port: PORT, lang: 'nb-NO', stub: EN_DICT_STUB });
+  const browser = await openBrowser({ url: APP, port: PORT, lang: 'nb-NO' });
   try {
     const initial = await browser.evaluate(`JSON.stringify({
       lang: document.documentElement.lang,
@@ -29,15 +34,28 @@ const results = { app: APP };
       hasSelector: !!document.querySelector('.welcome-top [data-set-lang="no"]') && !!document.querySelector('.welcome-top [data-set-lang="en"]'),
       install: !!document.getElementById('welcome-install'),
       account: !!document.getElementById('welcome-account'),
-      stored: localStorage.getItem('jernhoder_lang')
+      stored: localStorage.getItem('jernhoder_lang'),
+      dictKeys: Object.keys(window.__HH_I18N_EN || {}).length,
+      dictScript: (() => {
+        const scripts = Array.from(document.querySelectorAll('script[src]'));
+        const i18nIndex = scripts.findIndex(s => /assets\\/i18n\\/en\\.js$/.test(s.getAttribute('src')));
+        const runtimeIndex = scripts.findIndex(s => /app-runtime\\.js$/.test(s.getAttribute('src')));
+        return { found: i18nIndex !== -1, beforeRuntime: i18nIndex !== -1 && runtimeIndex !== -1 && i18nIndex < runtimeIndex };
+      })()
     })`).then(JSON.parse);
     results.initialNo = initial;
     expect(initial.lang === 'nb-NO', 'a Norwegian browser should start in NO, got ' + initial.lang);
-    expect(/hodejakt/i.test(initial.title), 'welcome title should be Norwegian, got ' + initial.title);
+    expect(initial.title.length > 0 && /hodejakt/i.test(initial.title), 'welcome title should be Norwegian, got ' + initial.title);
     expect(initial.hasSelector, 'the NO | EN selector should be visible on the welcome screen');
     expect(initial.install, 'the welcome screen should offer the Add-to-Home-Screen CTA');
     expect(initial.account, 'the welcome screen should offer the account CTA');
     expect(initial.stored === null || initial.stored === 'no', 'no stored language on first visit, got ' + initial.stored);
+    // F14: el diccionario EN debe cargarse de verdad, de forma síncrona y antes
+    // del runtime (nada de stub ni de fetch diferido).
+    expect(initial.dictScript.found && initial.dictScript.beforeRuntime,
+      'assets/i18n/en.js must load synchronously before app-runtime.js, got ' + JSON.stringify(initial.dictScript));
+    expect(initial.dictKeys >= EN_DICT_KEYS.length,
+      'window.__HH_I18N_EN must expose the full dictionary, got ' + initial.dictKeys + ' of ' + EN_DICT_KEYS.length);
 
     // Cambiar a EN desde la bienvenida, sin recargar.
     await browser.evaluate(`document.querySelector('.welcome-top [data-set-lang="en"]').click()`);
@@ -171,6 +189,37 @@ const results = { app: APP };
     await browser.evaluate(`(() => { const t = document.getElementById('sheet-toggle'); if (t && document.getElementById('sheet-body')?.hidden) t.click(); return true; })()`);
     await sleep(450);
     await recordScreen('kart');
+    // F14 · cajón inferior + chips + leyenda + estado GPS en inglés.
+    const draweren = await browser.evaluate(`(() => {
+      const sheet = document.getElementById('map-sheet');
+      const text = (sheet?.innerText || document.body.innerText || '');
+      const chips = Array.from(document.querySelectorAll('.chip, .seg-btn, .filter-chips button')).map(b => (b.innerText || '').trim());
+      const legend = Array.from(document.querySelectorAll('.sheet-legend span, .map-legend span')).map(s => (s.innerText || '').trim()).join(' | ');
+      const gpsBtn = document.getElementById('map-gps-btn') || document.getElementById('gps-toggle');
+      const gpsStatus = document.getElementById('map-gps-status');
+      const gpsCta = document.getElementById('sheet-gps-cta');
+      const statusText = (gpsStatus?.innerText || gpsStatus?.textContent || '').trim();
+      const ctaText = (gpsCta?.innerText || gpsCta?.textContent || '').trim();
+      const gpsCandidates = Array.from(document.querySelectorAll('[id*="gps"], [class*="gps"]'))
+        .map(el => ({ id: el.id || '', text: (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 60) }))
+        .filter(item => item.text);
+      return {
+        chips,
+        allChips: chips.filter(c => c === 'All').length,
+        chipsAllEnglish: chips.every(c => c !== 'Alle'),
+        legend,
+        legendEnglish: /Found/.test(legend) && /Not found/.test(legend) && /Hidden heads/.test(legend),
+        gps: statusText + ' / ' + ctaText + ' / ' + ((gpsBtn?.innerText || gpsBtn?.textContent || '').trim()),
+        gpsCandidates,
+        gpsEnglish: /^GPS (on|off)$/.test(statusText) && /Turn on GPS|Turn off/.test(ctaText),
+        noGpsNorwegian: !/GPS av|Slå på GPS|Slå av GPS/.test(text)
+      };
+    })()`);
+    results.drawerEn = draweren;
+    expect(draweren.allChips >= 1, 'collection/zone «Alle» chips should become «All», got ' + JSON.stringify(draweren));
+    expect(draweren.chipsAllEnglish, 'map chips must not keep Norwegian labels in EN, got ' + JSON.stringify(draweren));
+    expect(draweren.legendEnglish, 'map legend must read Found · Not found · Hidden heads, got ' + JSON.stringify(draweren.legend));
+    expect(draweren.gpsEnglish && draweren.noGpsNorwegian, 'GPS control must be English (GPS off / Turn on GPS), got ' + JSON.stringify(draweren.gps));
     // Popup «Mer info» abierto (espera a que el mapa pinte los glifos).
     const glyphsReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length > 0`, 12000);
     results.glyphsReady = glyphsReady;
@@ -199,6 +248,24 @@ const results = { app: APP };
     await browser.evaluate(`document.querySelector('[data-jump="samling"]')?.click()`);
     await sleep(450);
     await recordScreen('samling');
+    // F14 · bloque del pasaporte HiddenHeads completo en EN.
+    const passport = await browser.evaluate(`(() => {
+      const text = document.body.innerText || '';
+      return {
+        passport: /HiddenHeads passport/i.test(text),
+        collections: /\\b\\d+ collections?\\b/i.test(text),
+        chapterIntro: /Iron Heads is chapter 1 of HiddenHeads/i.test(text),
+        inProgress: /In progress/i.test(text),
+        explore: /Explore collection|Explore sister app|Coming soon/i.test(text),
+        subtitles: /Kvinesdal/i.test(text) && /mine history|mining history|Fjell og seterdaler|mountain/i.test(text),
+        norwegian: /HiddenHeads-passet|samlinger|I gang|søsterappen|kapittel/i.test(text)
+      };
+    })()`);
+    results.passportEn = passport;
+    expect(passport.passport && passport.collections, 'HiddenHeads passport and «N collections» must be English, got ' + JSON.stringify(passport));
+    expect(passport.chapterIntro && passport.inProgress, 'passport intro/state must be English, got ' + JSON.stringify(passport));
+    expect(passport.explore, 'passport action should be English (Explore collection / Coming soon), got ' + JSON.stringify(passport));
+    expect(!passport.norwegian, 'passport must not leak Norwegian strings, got ' + JSON.stringify(passport));
     // Modal de cuenta (registro) y su contenido.
     await browser.evaluate(`document.querySelector('[data-jump="profil"]')?.click()`);
     await sleep(400);
@@ -242,7 +309,7 @@ const results = { app: APP };
 // B. Navegador NO noruego (en-US) sin elección guardada: autodetección a EN.
 // ---------------------------------------------------------------------------
 {
-  const browser = await openBrowser({ url: APP, port: PORT + 40, lang: 'en-US', stub: EN_DICT_STUB });
+  const browser = await openBrowser({ url: APP, port: PORT + 40, lang: 'en-US' });
   try {
     const auto = await browser.evaluate(`JSON.stringify({
       lang: document.documentElement.lang,

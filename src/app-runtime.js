@@ -475,6 +475,102 @@
         'ach.region-aseral': 'Åseral komplett',
         'ach.region-rodloper': 'Rødløper komplett',
         'ach.found-50': 'Femti hoder',
+        'push.unlockedTitle': 'Registrering låst opp',
+        'push.nearTitle': 'Jernhode i nærheten',
+        'push.unlockedBody': 'Du er på stedet (≤ 5 m)! Du kan registrere funnet nå.',
+        'push.nearBody': 'Du er innenfor 30 m. Gå nærmere enn 5 m for å låse opp registrering.',
+        'push.now': 'nå',
+        'push.seeRoute': 'Se rute →',
+        'profile.aboutTitle': 'Om Jernhoder · Christian Sunde',
+        'profile.about': 'Christian Sunde har formet 107 jernhoder gjemt i stein, skog og byrom rundt Flekkefjord. Hvert hode har sitt eget uttrykk, og stedene er en del av verket — ta vare på naturen.',
+        'route.mapSavedSize': 'Kart og høydeprofil er lagret ({size})',
+        'route.mapSaving': 'Lagrer rutekartet …',
+        'route.mapSaveTrail': 'Lagre rutekartet for turen ({size})',
+        'account.syncSub': 'Synkroniser samlingen mellom enheter.',
+        'account.syncSubGuest': 'Synkroniser funn og ønskeliste mellom enheter.',
+        'account.transferValid': 'Gyldig i 15 min.',
+        'account.transferCopy': 'Kopier kode',
+        'account.passwordShort': 'Passordet må ha minst 8 tegn.',
+        'account.genericError': 'Noe gikk galt. Prøv igjen.',
+        'account.defaultName': 'Utforsker',
+        'map.useGps': 'Bruk GPS',
+        'map.gpsLocating': 'Henter GPS-posisjon …',
+        'map.gpsWeak': 'GPS ±{accuracy} m · svakt signal, gå ut i åpent terreng',
+        'map.gpsUpdating': 'GPS ±{accuracy} m · oppdateres automatisk',
+        'map.gpsDenied': 'GPS ble avslått. Tillat posisjon for appen og prøv igjen.',
+        'map.gpsNoFix': 'GPS svarte ikke. Gå ut i åpent terreng og prøv igjen.',
+        'map.gpsFailed': 'Kunne ikke hente GPS. Sjekk at posisjon er på, eller bruk simulatoren.',
+        'map.gpsUnsupported': 'Nettleseren støtter ikke GPS. Bruk simulatoren.',
+        'map.gpsTurningOn': 'Slår på GPS …',
+        'map.gpsDeniedShort': 'GPS ble avslått. Tillat posisjon for appen.',
+        'map.gpsNoFixYet': 'GPS svarte ikke ennå. Prøv igjen utendørs.',
+        'map.gpsSearching': 'Søker GPS…',
+        'map.centered': 'Sentrert på din posisjon',
+        'map.gpsWaiting': 'Venter på GPS-posisjon …',
+        'island.near': 'Nær hode · {meters} m',
+        'island.ready': 'Klar · {meters} m',
+        'push.channelName': 'Jernhoder nærhet',
+        'push.channelDesc': 'Varsler når du nærmer deg et jernhode',
+        'hike.atSpot': 'Du er på stedet (≤ 5 m)',
+        'hike.followTerrain': 'Følg terrenget mot punktet',
+        'hike.tooFar': 'For langt unna ({meters} m). Gå innenfor 5 m.',
+        'map.foundIt': 'Du fant det!',
+        'map.searchZone': 'Jernhode i søkesonen',
+        'map.searchZoneBody': 'Se deg rundt — et jernhode gjemmer seg i nærheten ({meters} m).',
+        'review.noResponses': 'Ingen tilbakemeldinger registrert ennå.',
+        'review.dryVerdict': 'tørt og fint underlag',
+        'review.wetVerdict': 'stedvis glatt eller vått føre',
+        'review.familyYes': 'bekreftes som barnevennlig',
+        'review.familyOlder': 'best egnet for litt eldre barn',
+        'review.summary': 'Basert på {total} tilbakemeldinger: {surface} ({dryPct} %) og {family} ({kidPct} %).',
+        'review.drySurface': 'Tørt og fint underlag',
+        'trail.areaAccess': 'Område: {area}. Tilrettelagt for: {access}.',
+        'trail.safety': 'Turvett: Appen er et hjelpemiddel. Vurder vær, føre og lokale forhold, og hold trygg avstand til bratte skrenter og jernbanespor.',
+        'common.sheetHandle': 'Dra for å justere panelet',
+        'map.showOnMap': 'Vis på kartet',
+        'hike.hintWhenNear': 'Når du er innenfor 30 meter får du et varsel. Registrering åpnes automatisk ved 5 meter.',
+        'region.exploreLine': 'Utforsk Knaben i Kvinesdal, Åseral og Rødløper',
+        'bucket.saveWishlist': 'Lagre i ønskeliste',
+        'map.showOnMapAria': 'Vis {name} (#{number}) på kartet, {zone}',
+        'common.degE': 'Ø',
+        'bucket.added': 'Lagt til i ønskelisten',
+        'bucket.already': 'Allerede i ønskelisten',
+        'bucket.customGoalMeta': 'Eget reisemål · Flekkefjord',
+        'bucket.addedGoal': 'Mål lagt til i ønskelisten',
+        'bucket.exportHeader': 'Min ønskeliste · Jernhoder Flekkefjord',
+        'bucket.copied': 'Ønskeliste kopiert som tekst',
+        'profile.autoHintsOn': 'Automatiske hint på',
+        'profile.autoHintsOff': 'Automatiske hint av',
+        'profile.contrastOn': 'Høy kontrast aktivert',
+        'profile.contrastOff': 'Standard kontrast',
+        'codes.created': 'Overføringskode laget',
+        'codes.claimed': 'Fremgangen er overført',
+        'sammen.register': '+ Registrer felles funn',
+        'sammen.alreadyDone': 'Felles helgemål allerede fullført',
+        'ach.newMilestone': 'Ny milepæl: {title}',
+        'alerts.on': 'Varsler om nye jernhoder er på',
+        'alerts.off': 'Varsler er av',
+        'alerts.revoked': 'Varsler er avslått',
+        'push.notifUnlockedBody': 'Du er på stedet ({meters} m). Du kan registrere funnet nå.',
+        'push.notifNearBody': 'Du er innenfor 30 m ({meters} m). Gå nærmere enn 5 m for å låse opp.',
+        'weather.now': 'Nå',
+        'weather.plus3': '+3t',
+        'weather.tomorrow': 'I morgen',
+        'weather.dayAfter': 'Overimorgen',
+        'weather.severe': '⚠️ Krevende vær nå ({wind} m/s) — kle deg godt og velg gjerne en lun rute.',
+        'bucket.d1Title': 'Åpen hei og utsyn',
+        'bucket.d1Meta': '3,4 km · Fjell',
+        'bucket.d2Title': 'Solnedgang ved svabergene',
+        'bucket.d2Meta': '1,4 km · Ved sjøen',
+        'bucket.d3Title': 'Besøke Knaben og gruveområdet',
+        'bucket.d3Meta': 'Kvinesdal · Regionstur',
+        'ach.desc.first-find': 'Du fant ditt første jernhode.',
+        'ach.desc.explorer-10': 'Ti jernhoder funnet.',
+        'ach.desc.region-flekkefjord': 'Alle jernhodene i Flekkefjord funnet.',
+        'ach.desc.region-knaben': 'Alle jernhodene på Knaben funnet.',
+        'ach.desc.region-aseral': 'Alle jernhodene i Åseral funnet.',
+        'ach.desc.region-rodloper': 'Alle jernhodene på Rødløper funnet.',
+        'ach.desc.found-50': 'Femti jernhoder funnet.',
         'collection.title': 'Min samling',
         'collection.all': 'Alle',
         'collection.found': 'Funnet',
@@ -812,9 +908,9 @@
         lastSyncAt: null
       },
       bucketlist: [
-        { id: 'b1', trailId: 'hoyde-utsikt', title: 'Åpen hei og utsyn', meta: '3,4 km · Fjell', done: false },
-        { id: 'b2', trailId: 'svaberg-fjord', title: 'Solnedgang ved svabergene', meta: '1,4 km · Ved sjøen', done: true },
-        { id: 'b3', trailId: null, title: 'Besøke Knaben og gruveområdet', meta: 'Kvinesdal · Regionstur', done: false }
+        { id: 'b1', trailId: 'hoyde-utsikt', title: 'Åpen hei og utsyn', titleKey: 'bucket.d1Title', meta: '3,4 km · Fjell', metaKey: 'bucket.d1Meta', done: false },
+        { id: 'b2', trailId: 'svaberg-fjord', title: 'Solnedgang ved svabergene', titleKey: 'bucket.d2Title', meta: '1,4 km · Ved sjøen', metaKey: 'bucket.d2Meta', done: true },
+        { id: 'b3', trailId: null, title: 'Besøke Knaben og gruveområdet', titleKey: 'bucket.d3Title', meta: 'Kvinesdal · Regionstur', metaKey: 'bucket.d3Meta', done: false }
       ]
     };
 
@@ -1283,7 +1379,7 @@
           if (item && item.code) state.achievements.unlocked[item.code] = item.unlocked_at || new Date().toISOString();
         });
         const first = data.newly_unlocked[0] || {};
-        showToast('Ny milepæl: ' + (first.title || first.code || 'Hito'));
+        showToast(t('ach.newMilestone', { title: achLabel(first.code, first.title || first.code) }));
         refreshAchievementsDom();
       }
       AppStorage.save();
@@ -1511,7 +1607,7 @@
 
 
     function accountInitials() {
-      const name = state.account.displayName || 'Utforsker';
+      const name = state.account.displayName || t('account.defaultName');
       return name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'JF';
     }
 
@@ -1521,7 +1617,7 @@
         return `
           <div class="card mt-3" id="account-card">
             <div class="row between"><b class="small">${reg ? t('account.signUp') : t('account.signIn')}</b><span class="pill-badge">${t('account.optional')}</span></div>
-            <p class="xs muted mt-2">${reg ? 'Synkroniser samlingen mellom enheter.' : 'Synkroniser funn og ønskeliste mellom enheter.'}</p>
+            <p class="xs muted mt-2">${reg ? t('account.syncSub') : t('account.syncSubGuest')}</p>
             <form id="account-form" autocomplete="on" novalidate>
               ${reg ? `<label class="field-label" for="account-name">${t('account.name')}</label><input class="text-input" id="account-name" type="text" autocomplete="name" maxlength="80">` : ''}
               <label class="field-label" for="account-email">${t('account.email')}</label><input class="text-input" id="account-email" type="email" autocomplete="email" required>
@@ -1540,7 +1636,7 @@
             <div class="row between"><b class="small">${t('account.syncCard')}</b><span class="pill-badge pill-forest" id="account-sync-status">${accountStatusLabel()}</span></div>
             <div class="row mt-3" style="gap:10px">
               <div class="avatar-circle">${accountInitials()}</div>
-              <div style="flex:1;min-width:0"><b class="small">${escapeHtml(state.account.displayName || 'Utforsker')}</b><p class="xs muted">${escapeHtml(state.account.email)}</p></div>
+              <div style="flex:1;min-width:0"><b class="small">${escapeHtml(state.account.displayName || t('account.defaultName'))}</b><p class="xs muted">${escapeHtml(state.account.email)}</p></div>
             </div>
             <div class="account-actions">
               <button class="btn btn-secondary" id="account-sync-now">${t('account.syncNow')}</button>
@@ -1558,7 +1654,7 @@
       }
       const transfer = transferNotice
         ? (transferNotice.kind === 'code'
-          ? `<div class="transfer-result mt-3" id="transfer-result"><span class="xs muted">Din overføringskode</span><b class="transfer-code tabular">${escapeHtml(transferNotice.display)}</b><p class="xs muted">Gyldig i 15 min.</p><button class="btn btn-secondary" style="margin-top:8px" id="transfer-copy">Kopier kode</button></div>`
+          ? `<div class="transfer-result mt-3" id="transfer-result"><span class="xs muted">${t('account.transferCodeTitle')}</span><b class="transfer-code tabular">${escapeHtml(transferNotice.display)}</b><p class="xs muted">${t('account.transferValid')}</p><button class="btn btn-secondary" style="margin-top:8px" id="transfer-copy">${t('account.transferCopy')}</button></div>`
           : `<p class="xs mt-3" id="transfer-result" style="color:var(--accent)">${escapeHtml(transferNotice.message)}</p>`)
         : `<div id="transfer-result"></div>`;
       return `
@@ -1607,7 +1703,7 @@
       const showError = msg => { if (errorEl) { errorEl.textContent = msg; errorEl.style.display = 'block'; } };
       const reg = accountForm === 'register';
       if (!email.trim()) return showError('Skriv inn e-postadressen din.');
-      if (password.length < 8) return showError('Passordet må ha minst 8 tegn.');
+      if (password.length < 8) return showError(t('account.passwordShort'));
       (async () => {
         try {
           const data = await apiRequest('POST', reg ? '/auth/register' : '/auth/login',
@@ -1615,7 +1711,7 @@
           if (data && data.user) {
             state.account.loggedIn = true;
             state.account.email = data.user.email || email.trim();
-            state.account.displayName = data.user.display_name || name.trim() || 'Utforsker';
+            state.account.displayName = data.user.display_name || name.trim() || t('account.defaultName');
             state.account.syncStatus = 'idle';
             accountForm = null;
             transferNotice = null;
@@ -1625,7 +1721,7 @@
             silentSync();
           }
         } catch (error) {
-          showError(error.message || 'Noe gikk galt. Prøv igjen.');
+          showError(error.message || t('account.genericError'));
         }
       })();
     }
@@ -1775,7 +1871,7 @@
       });
 
       const alertText = severe
-        ? '⚠️ Krevende vær nå (' + Math.round(current.wind) + ' m/s) — kle deg godt og velg gjerne en lun rute.'
+        ? t('weather.severe', { wind: Math.round(current.wind) })
         : '';
       alertIds.forEach(id => {
         const el = document.getElementById(id);
@@ -1784,10 +1880,10 @@
 
       if (strip && card) {
         const columns = [
-          { label: 'Nå', at: now },
-          { label: '+3t', at: now + 3 * 3600 * 1000 },
-          { label: 'I morgen', at: now + 24 * 3600 * 1000 },
-          { label: 'Overimorgen', at: now + 48 * 3600 * 1000 }
+          { label: t('weather.now'), at: now },
+          { label: t('weather.plus3'), at: now + 3 * 3600 * 1000 },
+          { label: t('weather.tomorrow'), at: now + 24 * 3600 * 1000 },
+          { label: t('weather.dayAfter'), at: now + 48 * 3600 * 1000 }
         ];
         strip.innerHTML = columns.map(column => {
           const point = weatherPoint(data.series, column.at);
@@ -1919,8 +2015,8 @@
     function projectStoryHtml() {
       return `
         <div class="card mt-3">
-          <b class="small">Om Jernhoder · Christian Sunde</b>
-          <p class="xs muted mt-2">Christian Sunde har formet 107 jernhoder gjemt i stein, skog og byrom rundt Flekkefjord. Hvert hode har sitt eget uttrykk, og stedene er en del av verket — ta vare på naturen.</p>
+          <b class="small">${t('profile.aboutTitle')}</b>
+          <p class="xs muted mt-2">${t('profile.about')}</p>
         </div>`;
     }
 
@@ -1950,7 +2046,7 @@
           dryPct: 100,
           kidPct: 100,
           matchDiffPct: 100,
-          summaryLine: 'Ingen tilbakemeldinger registrert ennå.'
+          summaryLine: t('review.noResponses')
         };
       }
       const dryCount = list.filter(r => r.surface === 'Tørt og fint').length;
@@ -1961,9 +2057,9 @@
       const kidPct = Math.round((kidCount / total) * 100);
       const matchDiffPct = Math.round((diffCount / total) * 100);
 
-      const surfaceVerdict = dryPct >= 65 ? 'tørt og fint underlag' : 'stedvis glatt eller vått føre';
-      const familyVerdict = kidPct >= 75 ? 'bekreftes som barnevennlig' : 'best egnet for litt eldre barn';
-      const summaryLine = `Basert på ${total} tilbakemeldinger: ${surfaceVerdict} (${dryPct} %) og ${familyVerdict} (${kidPct} %).`;
+      const surfaceVerdict = dryPct >= 65 ? t('review.dryVerdict') : t('review.wetVerdict');
+      const familyVerdict = kidPct >= 75 ? t('review.familyYes') : t('review.familyOlder');
+      const summaryLine = t('review.summary', { total, surface: surfaceVerdict, dryPct, family: familyVerdict, kidPct });
 
       return { total, dryPct, kidPct, matchDiffPct, summaryLine };
     }
@@ -1982,7 +2078,7 @@
       const linePath = `M ${coords.join(' L ')}`;
       const areaPath = `${linePath} L 232,78 L 8,78 Z`;
       return `
-        <svg viewBox="0 0 240 86" style="width:100%;height:92px;display:block;margin-top:10px" role="img" aria-label="Høydeprofil">
+        <svg viewBox="0 0 240 86" style="width:100%;height:92px;display:block;margin-top:10px" role="img" aria-label="${t('route.elevation')}">
           <line x1="8" y1="16" x2="232" y2="16" stroke="#e3e6de" stroke-dasharray="3 3"/>
           <line x1="8" y1="46" x2="232" y2="46" stroke="#e3e6de" stroke-dasharray="3 3"/>
           <line x1="8" y1="76" x2="232" y2="76" stroke="#d9dcd3"/>
@@ -2009,7 +2105,7 @@
         sw.classList.toggle('on', enabled);
         sw.setAttribute('aria-checked', String(enabled));
       }
-      showToast(enabled ? 'Varsler om nye jernhoder er på' : 'Varsler er av');
+      showToast(t(enabled ? 'alerts.on' : 'alerts.off'));
     }
 
     function pushSupported() {
@@ -2039,7 +2135,7 @@
           ? 'granted'
           : await Notification.requestPermission();
         if (permission !== 'granted') {
-          showToast('Varsler er avslått');
+          showToast(t('alerts.revoked'));
           return;
         }
         const keyResponse = await apiRequest('GET', '/push/vapid-public-key');
@@ -2092,11 +2188,9 @@
 
       const unlocked = dist <= 5;
       banner.dataset.state = unlocked ? 'unlocked' : 'near';
-      if (title) title.textContent = unlocked ? 'Registrering låst opp' : 'Jernhode i nærheten';
+      if (title) title.textContent = unlocked ? t('push.unlockedTitle') : t('push.nearTitle');
       badge.textContent = `${dist} m`;
-      text.textContent = unlocked
-        ? 'Du er på stedet (≤ 5 m)! Du kan registrere funnet nå.'
-        : 'Du er innenfor 30 m. Gå nærmere enn 5 m for å låse opp registrering.';
+      text.textContent = unlocked ? t('push.unlockedBody') : t('push.nearBody');
 
       banner.classList.add('visible');
       clearTimeout(banner._timer);
@@ -2150,10 +2244,10 @@
     }
 
     async function localNotification(kind, meters) {
-      const title = kind === 'unlock' ? 'Registrering låst opp' : 'Jernhode i nærheten';
+      const title = kind === 'unlock' ? t('push.unlockedTitle') : t('push.nearTitle');
       const body = kind === 'unlock'
-        ? `Du er på stedet (${meters} m). Du kan registrere funnet nå.`
-        : `Du er innenfor 30 m (${meters} m). Gå nærmere enn 5 m for å låse opp.`;
+        ? t('push.notifUnlockedBody', { meters })
+        : t('push.notifNearBody', { meters });
       try {
         const LocalNotifications = nativePlugin('LocalNotifications');
         if (LocalNotifications) {
@@ -2187,8 +2281,8 @@
           if (permission.display !== 'granted') await LocalNotifications.requestPermissions();
           await LocalNotifications.createChannel({
             id: 'jernhoder-proximity',
-            name: 'Jernhoder nærhet',
-            description: 'Varsler når du nærmer deg et jernhode',
+            name: t('push.channelName'),
+            description: t('push.channelDesc'),
             importance: 4,
             visibility: 1,
             vibration: true
@@ -2223,11 +2317,11 @@
         setIsland('Flekkefjord · 107', false);
       } else if (nearNow) {
         state.pushTriggered30m = true;
-        setIsland(`Nær hode · ${meters} m`, true);
+        setIsland(t('island.near', { meters }), true);
         triggerPushWarning(meters);
         if (!unlockNow) fireProximityAlert('near', meters);
       } else {
-        setIsland(meters <= PROXIMITY.unlock ? `Klar · ${meters} m` : `Nær hode · ${meters} m`, true);
+        setIsland(meters <= PROXIMITY.unlock ? t('island.ready', { meters }) : t('island.near', { meters }), true);
       }
 
       if (unlockNow) {
@@ -2344,7 +2438,7 @@
 
     function registerNewHead() {
       if (state.distanceMeters > 5) {
-        showToast(`For langt unna (${state.distanceMeters} m). Gå innenfor 5 m.`);
+        showToast(t('hike.tooFar', { meters: state.distanceMeters }));
         return;
       }
       const trail = getSelectedTrail();
@@ -2424,8 +2518,8 @@
       const status = document.getElementById('proximity-status');
       if (status) {
         status.textContent = canRegister
-          ? 'Du er på stedet (≤ 5 m)'
-          : nearZone ? 'Nær hodet (≤ 30 m) · Gå helt inntil' : 'Følg terrenget mot punktet';
+          ? t('hike.atSpot')
+          : nearZone ? t('hike.nearHead') : t('hike.followTerrain');
         status.style.color = canRegister ? 'var(--accent)' : 'var(--forest)';
       }
       const radar = document.getElementById('radar-overlay');
@@ -2433,7 +2527,7 @@
       const btn = document.getElementById('quick-checkin-btn');
       if (btn) {
         btn.disabled = !canRegister;
-        btn.innerHTML = `${icons.check} ${canRegister ? 'Sjekk inn ved hodet' : `Låst · Gå innenfor 5 m (${dist} m)`}`;
+        btn.innerHTML = `${icons.check} ${canRegister ? t('hike.checkIn') : t('hike.locked', { dist })}`;
         btn.classList.toggle('unlocked', state.unlockedPulse);
         if (state.unlockedPulse) state.unlockedPulse = false;
       }
@@ -2500,7 +2594,7 @@
     function syncGpsButton() {
       const btn = document.getElementById('gps-toggle');
       if (btn) {
-        btn.textContent = state.gpsActive ? 'GPS på' : 'Bruk GPS';
+        btn.textContent = state.gpsActive ? t('map.gpsOn') : t('map.useGps');
         btn.setAttribute('aria-pressed', String(state.gpsActive));
         btn.style.background = state.gpsActive ? 'var(--accent)' : 'var(--forest)';
       }
@@ -2512,11 +2606,11 @@
         } else {
           line.hidden = false;
           if (state.gpsAccuracy == null) {
-            line.textContent = 'Henter GPS-posisjon …';
+            line.textContent = t('map.gpsLocating');
           } else if (state.gpsAccuracy > GPS_WEAK_ACCURACY) {
-            line.textContent = `GPS ±${state.gpsAccuracy} m · svakt signal, gå ut i åpent terreng`;
+            line.textContent = t('map.gpsWeak', { accuracy: state.gpsAccuracy });
           } else {
-            line.textContent = `GPS ±${state.gpsAccuracy} m · oppdateres automatisk`;
+            line.textContent = t('map.gpsUpdating', { accuracy: state.gpsAccuracy });
           }
         }
       }
@@ -2544,7 +2638,7 @@
       }
       if (handle) GeoAdapter.clear(handle).catch(() => {});
       syncGpsButton();
-      if (!silent) showToast('GPS er slått av');
+      if (!silent) showToast(t('map.gpsOffTitle'));
     }
 
     function gpsError(error) {
@@ -2554,10 +2648,10 @@
       const denied = code === 1 || code === '1' || /denied|permission|avslag/i.test(message);
       const timedOut = code === 3 || code === '3' || /timeout|timed out|tidsavbrudd/i.test(message);
       showToast(denied
-        ? 'GPS ble avslått. Tillat posisjon for appen og prøv igjen.'
+        ? t('map.gpsDenied')
         : timedOut
-          ? 'GPS svarte ikke. Gå ut i åpent terreng og prøv igjen.'
-          : 'Kunne ikke hente GPS. Sjekk at posisjon er på, eller bruk simulatoren.');
+          ? t('map.gpsNoFix')
+          : t('map.gpsFailed'));
     }
 
     function onGpsFix(position) {
@@ -2590,7 +2684,7 @@
       const opts = options || {};
       if (gpsStarting) return;
       if (!GeoAdapter.isNative && !('geolocation' in navigator)) {
-        showToast('Nettleseren støtter ikke GPS. Bruk simulatoren.');
+        showToast(t('map.gpsUnsupported'));
         return;
       }
       gpsStarting = true;
@@ -2603,12 +2697,12 @@
         gpsRecent = [];
       }
       syncGpsButton();
-      if (opts.silent !== true) showToast('Slår på GPS …');
+      if (opts.silent !== true) showToast(t('map.gpsTurningOn'));
       try {
         const granted = await GeoAdapter.request();
         if (!granted) {
           stopGpsWatch(true);
-          showToast('GPS ble avslått. Tillat posisjon for appen.');
+          showToast(t('map.gpsDeniedShort'));
           return;
         }
         if (!state.gpsActive) return; // slått av mens tillatelsen ble hentet
@@ -2890,10 +2984,10 @@
     }
 
     function mapNotify(kind, meters, head) {
-      const title = kind === 'unlock' ? 'Du fant det!' : 'Jernhode i søkesonen';
+      const title = kind === 'unlock' ? t('map.foundIt') : t('map.searchZone');
       const body = kind === 'unlock'
         ? 'Registrer funnet i appen.'
-        : 'Se deg rundt — et jernhode gjemmer seg i nærheten (' + meters + ' m).';
+        : t('map.searchZoneBody', { meters });
       const send = () => {
         try {
           if ('Notification' in window && Notification.permission === 'granted') {
@@ -3015,10 +3109,10 @@
       stopMapGps(true);
       if (code === 1 || code === '1') {
         setMapGpsStatus(t('map.gpsDenied'), 'denied');
-        showToast('GPS ble avslått. Tillat posisjon for appen.');
+        showToast(t('map.gpsDeniedShort'));
       } else if (code === 3 || code === '3') {
         setMapGpsStatus(t('map.searchingGps'), 'searching');
-        showToast('GPS svarte ikke ennå. Prøv igjen utendørs.');
+        showToast(t('map.gpsNoFixYet'));
       } else {
         setMapGpsStatus('GPS utilgjengelig', 'denied');
       }
@@ -3045,7 +3139,7 @@
         btn.disabled = false;
         btn.setAttribute('aria-pressed', 'false');
       }
-      if (!silent) showToast('GPS er slått av');
+      if (!silent) showToast(t('map.gpsOffTitle'));
     }
 
     function requestMapNotificationPermission() {
@@ -3073,7 +3167,7 @@
       mapGpsNearArmed = true;
       mapGpsUnlockArmed = true;
       mapFoundArmed = true;
-      setMapGpsStatus('Søker GPS…', 'searching');
+      setMapGpsStatus(t('map.gpsSearching'), 'searching');
       syncSheetNearest();
       if (!options.silent) requestMapNotificationPermission();
       try {
@@ -3092,19 +3186,19 @@
       if (last) {
         renderMapGpsFix(last.lat, last.lng, last.accuracy, true);
         syncMapGpsFromLastFix();
-        showToast('Sentrert på din posisjon');
+        showToast(t('map.centered'));
         return;
       }
       if (mapGpsActive || state.gpsActive) {
         // Økten er allerede på, men første fiks har ikke kommet ennå.
         if (!mapGpsActive) startMapGps({ silent: true });
-        showToast('Venter på GPS-posisjon …');
+        showToast(t('map.gpsWaiting'));
         return;
       }
       // GPS av: start den globale økten; kartet sentreres ved første fiks.
       startMapGps();
       if (!state.gpsActive) startGpsWatch({ silent: true });
-      showToast('Slår på GPS …');
+      showToast(t('map.gpsTurningOn'));
     }
 
     // Diskret manuell avslåing på kartet. Hovedveien er fortsatt bryteren i
@@ -3712,7 +3806,7 @@
     let headInfoPreviousFocus = null;
     let headReviewRatings = { area: 3, difficulty: 3, accessibility: 3, distance: 3 };
     // Mismos ejes y etiquetas que la pantalla «Filtrer turer».
-    const HEAD_REVIEW_AXES = [['area', 'Område'], ['difficulty', 'Vanskelighetsgrad'], ['accessibility', 'Tilgjengelighet'], ['distance', 'Avstand']];
+    const HEAD_REVIEW_AXES = [['area', t('axis.area')], ['difficulty', t('axis.difficulty')], ['accessibility', t('axis.accessibility')], ['distance', t('axis.distance')]];
 
     function headInfoOverlay() {
       let overlay = document.getElementById('head-info');
@@ -4050,7 +4144,7 @@
         btn.innerHTML = saved ? `${icons.check} ${t('map.saved')}` : busy ? t('map.saving') : `${icons.download} ${t('map.saveOffline')}`;
       } else {
         const size = '4,2 MB';
-        btn.innerHTML = saved ? `${icons.check} Kart og høydeprofil er lagret (${size})` : busy ? 'Lagrer rutekartet …' : `${icons.download} Lagre rutekartet for turen (${size})`;
+        btn.innerHTML = saved ? `${icons.check} ${t('route.mapSavedSize', { size })}` : busy ? t('route.mapSaving') : `${icons.download} ${t('route.mapSaveTrail', { size })}`;
       }
     }
 
@@ -4059,14 +4153,14 @@
       if (list) {
         list.innerHTML = state.bucketlist.map(item => `
           <div class="bucket-item ${item.done ? 'done' : ''}">
-            <button class="bucket-check" data-toggle-bucket="${item.id}" aria-label="Marker som fullført">
+            <button class="bucket-check" data-toggle-bucket="${item.id}" aria-label="${t('bucket.markDone')}">
               ${item.done ? icons.check : ''}
             </button>
             <div style="flex:1;min-width:0;cursor:pointer" ${item.trailId ? `data-trail="${item.trailId}"` : ''}>
-              <b class="small" style="${item.done ? 'text-decoration:line-through' : ''}">${item.title}</b>
-              <p class="xs muted">${item.meta}</p>
+              <b class="small" style="${item.done ? 'text-decoration:line-through' : ''}">${item.titleKey ? t(item.titleKey) : item.title}</b>
+              <p class="xs muted">${item.metaKey ? t(item.metaKey) : item.meta}</p>
             </div>
-            <button class="xs muted" data-del-bucket="${item.id}" style="border:0;background:none;cursor:pointer;padding:4px" aria-label="Fjern">✕</button>
+            <button class="xs muted" data-del-bucket="${item.id}" style="border:0;background:none;cursor:pointer;padding:4px" aria-label="${t('bucket.remove')}">✕</button>
           </div>`).join('');
       }
       const done = state.bucketlist.filter(b => b.done).length;
@@ -4177,7 +4271,7 @@
                 <div class="row between">
                   <div>
                     <b style="font-size:14px;display:inline-flex;align-items:center;gap:6px">${icons.hiddenHead}Hodejakt i regionen</b>
-                    <p class="xs muted mt-2">Utforsk Knaben i Kvinesdal, Åseral og Rødløper</p>
+                    <p class="xs muted mt-2">${t('region.exploreLine')}</p>
                   </div>
                   ${icons.right}
                 </div>
@@ -4213,7 +4307,7 @@
                 </div>
               </div>
               <div class="bottom-sheet ${sheetModeClass(state.sheetMode)}" id="draggable-sheet" data-sheet-mode="${state.sheetMode}">
-                <div class="sheet-grabber" id="sheet-handle" title="Dra for å justere panelet" aria-hidden="true"></div>
+                <div class="sheet-grabber" id="sheet-handle" title="${t('common.sheetHandle')}" aria-hidden="true"></div>
                 <div class="row between" style="gap:8px">
                   <div class="sheet-collections" role="group" aria-label="${t('filter.title')}">
                     ${[['Alle', t('filter.all'), ''], ['jernhode', t('filter.ironHeads'), icons.jernhoder]]
@@ -4311,10 +4405,10 @@
               ${projectStoryHtml()}`;
           } else if (state.detailTab === 'Turen') {
             tabPanel = `
-              <p class="small muted">Område: <b>${trail.area}</b>. Tilrettelagt for: <b>${trail.accessibility.join(', ')}</b>.</p>
+              <p class="small muted">${t('trail.areaAccess', { area: trail.area, access: trail.accessibility.join(', ') })}</p>
               <div class="turvett-banner">
                 <span style="color:var(--forest);margin-top:2px">${icons.compass}</span>
-                <p class="xs muted"><b>Turvett:</b> Appen er et hjelpemiddel. Vurder vær, føre og lokale forhold, og hold trygg avstand til bratte skrenter og jernbanespor.</p>
+                <p class="xs muted">${t('trail.safety')}</p>
               </div>`;
           } else {
             tabPanel = `
@@ -4326,7 +4420,7 @@
                 <p class="xs muted mt-2">${consensus.summaryLine}</p>
 
                 <div class="consensus-bar-row">
-                  <div class="row between xs"><span>Tørt og fint underlag</span><b class="tabular">${consensus.dryPct} %</b></div>
+                  <div class="row between xs"><span>${t('review.drySurface')}</span><b class="tabular">${consensus.dryPct} %</b></div>
                   <div class="consensus-meter"><i style="width:${consensus.dryPct}%"></i></div>
                 </div>
 
@@ -4360,7 +4454,7 @@
               <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
               <span>Turdetaljer</span>
               <div class="row" style="gap:6px">
-                <button class="icon-btn" id="toggle-bucket-trail" aria-label="Lagre i ønskeliste">${icons.bookmark}</button>
+                <button class="icon-btn" id="toggle-bucket-trail" aria-label="${t('bucket.saveWishlist')}">${icons.bookmark}</button>
                 <button class="icon-btn" id="share-trail" aria-label="Del">${icons.share}</button>
               </div>
             </div>
@@ -4605,7 +4699,7 @@
                       const foundDate = formatFoundDate(state.foundHeadDates[head.id]);
                       const isSelected = state.selectedHead && state.selectedHead.id === head.id;
                       const sub = `${headCollection(head) === 'hidden_head' ? 'Hidden head · ' : ''}${escapeHtml(head.zone)}`;
-                      const rowLabel = `Vis ${escapeHtml(head.name)} (#${headNumber(head)}) på kartet, ${escapeHtml(head.zone)}`;
+                      const rowLabel = t('map.showOnMapAria', { name: escapeHtml(head.name), number: headNumber(head), zone: escapeHtml(head.zone) });
                       return `<div class="catalog-row${isSelected ? ' is-highlight' : ''}" id="col-head-${head.id}" role="button" tabindex="0" data-open-head="${escapeHtml(head.id)}" aria-label="${rowLabel}">
                         <div class="catalog-thumb">${headPhotoHtml(head, 52)}</div>
                         <div class="catalog-main"><b class="xs">#${headNumber(head)} · ${escapeHtml(head.name)}</b><span class="xs muted">${sub}</span></div>
@@ -4890,8 +4984,8 @@
                       ${item.done ? icons.check : ''}
                     </button>
                     <div style="flex:1;min-width:0;cursor:pointer" ${item.trailId ? `data-trail="${item.trailId}"` : ''}>
-                      <b class="small" style="${item.done ? 'text-decoration:line-through' : ''}">${item.title}</b>
-                      <p class="xs muted">${item.meta}</p>
+                      <b class="small" style="${item.done ? 'text-decoration:line-through' : ''}">${item.titleKey ? t(item.titleKey) : item.title}</b>
+                      <p class="xs muted">${item.metaKey ? t(item.metaKey) : item.meta}</p>
                     </div>
                     <button class="xs muted" data-del-bucket="${item.id}" style="border:0;background:none;cursor:pointer;padding:4px" aria-label="${t('bucket.remove')}">✕</button>
                   </div>
@@ -4993,7 +5087,7 @@
     function headCoordinates(head) {
       if (!fieldModeEnabled()) return '';
       if (typeof head.latitude !== 'number' || typeof head.longitude !== 'number') return '';
-      return `${head.latitude.toFixed(4)}° N, ${head.longitude.toFixed(4)}° Ø`;
+      return `${head.latitude.toFixed(4)}° N, ${head.longitude.toFixed(4)}° ${t('common.degE')}`;
     }
 
     // Punto de referencia del límite de distancia: manda el último fix GPS; sin
@@ -5964,7 +6058,7 @@
         <b class="new-head-card-title">${title}</b>
         ${body}
         <div class="new-head-card-actions">
-          <button class="btn btn-primary" type="button" id="new-head-open">Vis på kartet</button>
+          <button class="btn btn-primary" type="button" id="new-head-open">${t('map.showOnMap')}</button>
         </div>`;
     }
 
@@ -7051,7 +7145,7 @@
         if (hint) {
           hint.innerHTML = state.showHintInHike
             ? `<p class="small muted mt-3"><b>Hint:</b> ${getSelectedTrail().hint}</p>`
-            : `<p class="small muted mt-3">Når du er innenfor 30 meter får du et varsel. Registrering åpnes automatisk ved 5 meter.</p>`;
+            : `<p class="small muted mt-3">${t('hike.hintWhenNear')}</p>`;
         }
         return;
       }
@@ -7353,7 +7447,7 @@
             const data = await apiRequest('POST', '/transfer/create', buildPayload(true));
             transferNotice = { kind: 'code', code: data.code, display: data.display };
             refreshFromScreen('#account-card');
-            showToast('Overføringskode laget');
+            showToast(t('codes.created'));
           } catch (error) {
             transferNotice = { kind: 'error', message: error.message || 'Kunne ikke lage kode' };
             refreshFromScreen('#account-card');
@@ -7369,7 +7463,7 @@
             const data = await apiRequest('POST', '/transfer/claim', { code: code.trim() });
             applyTransferPayload(data && data.transfer);
             transferNotice = null;
-            showToast('Fremgangen er overført');
+            showToast(t('codes.claimed'));
             render('none');
           } catch (error) {
             transferNotice = { kind: 'error', message: error.message || 'Ugyldig kode' };
@@ -7411,10 +7505,10 @@
           const fill = document.getElementById('team-fill');
           if (fill) fill.style.width = `${Math.round((state.sharedChallenge / 5) * 100)}%`;
           const btn = e.target.closest('#add-team-find');
-          if (btn) btn.textContent = state.sharedChallenge < 5 ? '+ Registrer felles funn' : 'Felles mål fullført ✓';
+          if (btn) btn.textContent = state.sharedChallenge < 5 ? t('sammen.register') : t('sammen.met');
           showToast('Felles funn registrert');
         } else {
-          showToast('Felles helgemål allerede fullført');
+          showToast(t('sammen.alreadyDone'));
         }
       }
 
@@ -7473,7 +7567,7 @@
           sw.classList.toggle('on', state.user.autoHints);
           sw.setAttribute('aria-checked', String(state.user.autoHints));
         }
-        showToast(state.user.autoHints ? 'Automatiske hint på' : 'Automatiske hint av');
+        showToast(t(state.user.autoHints ? 'profile.autoHintsOn' : 'profile.autoHintsOff'));
       }
 
       if (e.target.closest('#toggle-contrast')) {
@@ -7485,7 +7579,7 @@
           sw.classList.toggle('on', state.user.highContrast);
           sw.setAttribute('aria-checked', String(state.user.highContrast));
         }
-        showToast(state.user.highContrast ? 'Høy kontrast aktivert' : 'Standard kontrast');
+        showToast(t(state.user.highContrast ? 'profile.contrastOn' : 'profile.contrastOff'));
       }
 
       if (e.target.closest('#toggle-alerts')) {
@@ -7508,9 +7602,9 @@
             done: false
           });
           AppStorage.save();
-          showToast('Lagt til i ønskelisten');
+          showToast(t('bucket.added'));
         } else {
-          showToast('Allerede i ønskelisten');
+          showToast(t('bucket.already'));
         }
       }
 
@@ -7539,25 +7633,25 @@
             id: 'b_' + Date.now(),
             trailId: null,
             title: val,
-            meta: 'Eget reisemål · Flekkefjord',
+            meta: t('bucket.customGoalMeta'),
             done: false
           });
           AppStorage.save();
           if (inp) inp.value = '';
           syncBucketUI();
-          showToast('Mål lagt til i ønskelisten');
+          showToast(t('bucket.addedGoal'));
         }
       }
 
       if (e.target.closest('#export-bucket-btn')) {
         const lines = state.bucketlist.map(b => `${b.done ? '[x]' : '[ ]'} ${b.title} (${b.meta})`).join('\n');
         const temp = document.createElement('textarea');
-        temp.value = `Min ønskeliste · Jernhoder Flekkefjord\n\n${lines}`;
+        temp.value = `${t('bucket.exportHeader')}\n\n${lines}`;
         document.body.appendChild(temp);
         temp.select();
         try { document.execCommand('copy'); } catch {}
         document.body.removeChild(temp);
-        showToast('Ønskeliste kopiert som tekst');
+        showToast(t('bucket.copied'));
       }
     });
 

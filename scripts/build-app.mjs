@@ -21,7 +21,16 @@ const OUT_HTML = 'app.html';
 const OUT_CSS = 'app.css';
 const OUT_JS = 'app-runtime.js';
 
-const html = fs.readFileSync(SRC_HTML, 'utf8');
+// F14: en src/ el diccionario se referencia como ../assets/i18n/en.js (para que
+// funcione también con file:// en los tests); en el app.html compilado, que vive
+// en la raíz junto a assets/, la ruta pasa a ./assets/i18n/en.js.
+const htmlSrc = fs.readFileSync(SRC_HTML, 'utf8');
+const html = htmlSrc
+  .replace('src="../assets/i18n/en.js"', 'src="./assets/i18n/en.js"')
+  .replace('src="./../assets/i18n/en.js"', 'src="./assets/i18n/en.js"');
+if (!html.includes('src="./assets/i18n/en.js"')) {
+  throw new Error('src/app.html must load the EN dictionary (assets/i18n/en.js) before app-runtime.js');
+}
 const cssRaw = fs.readFileSync(SRC_CSS, 'utf8');
 const jsRaw = fs.readFileSync(SRC_JS, 'utf8');
 
