@@ -2,14 +2,17 @@
 declare(strict_types=1);
 
 /**
- * Seed idempotente del panel: crea las cuentas locales de prueba (admin y
- * artist) para entrar en admin.html sin registrarse a mano.
+ * Seed idempotente del panel y del rol helper:
+ *   - admin  : control total del archivo maestro.
+ *   - artist : Christian; correcciones, moderación y publicación.
+ *   - helper : entusiasta del piloto; SOLO puede enviar propuestas (never
+ *              publica, edita ni borra: esas rutas responden 403).
  *
  *   php api/migrations/seed_admin.php
  *
- * El rol vive en `users.role` (ENUM visitor/artist/admin). Si la cuenta ya
- * existe, se re-sincroniza su rol y nombre visible (nunca la contraseña).
- * En producción estas cuentas deben crearse/renombrarse desde el hosting.
+ * El rol vive en `users.role`. Si la cuenta ya existe se re-sincronizan rol y
+ * nombre visible, nunca la contraseña. En producción estas cuentas se crean o
+ * renombran desde el hosting.
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -20,10 +23,11 @@ if (PHP_SAPI !== 'cli') {
 require_once __DIR__ . '/../lib/config.php';
 require_once __DIR__ . '/../lib/db.php';
 
-// Credenciales locales de prueba (documentadas en el resumen de F2).
+// Credenciales locales de prueba (documentadas en docs/F0-local.md).
 $accounts = [
     ['email' => 'admin@jernhoder.local', 'password' => 'jernhoder-admin', 'name' => 'Christian Sunde', 'role' => 'admin'],
     ['email' => 'artist@jernhoder.local', 'password' => 'jernhoder-artist', 'name' => 'Christian Sunde · artist', 'role' => 'artist'],
+    ['email' => 'helper@jernhoder.local', 'password' => 'jernhoder-helper', 'name' => 'Felthelper · pilot', 'role' => 'helper'],
 ];
 
 try {
@@ -54,7 +58,7 @@ try {
     }
 
     fwrite(STDOUT, sprintf(
-        "Seed admin OK · creadas: %d · actualizadas: %d\n  admin : admin@jernhoder.local / jernhoder-admin\n  artist: artist@jernhoder.local / jernhoder-artist\n",
+        "Seed admin OK · creadas: %d · actualizadas: %d\n  admin : admin@jernhoder.local / jernhoder-admin\n  artist: artist@jernhoder.local / jernhoder-artist\n  helper: helper@jernhoder.local / jernhoder-helper\n",
         $created,
         $updated
     ));

@@ -33,27 +33,29 @@ if (!is_array($catalog) || !isset($catalog['points']) || !is_array($catalog['poi
 }
 
 $regions = [
-    ['flekkefjord', 'Flekkefjord', 'flekkefjord', 'Jernhoder · Christian Sunde', null],
-    ['knaben', 'Knaben', 'knaben', 'Kvinesdal · Knabeheia og gruvehistorie', 'https://dqrsocial.com/visitknaben/hodejakt.html'],
-    ['aseral', 'Åseral', 'aseral', 'Fjell og seterdaler', 'https://dqrsocial.com/visitaseral/hodejakt.html'],
-    ['rodloper', 'Rødløper', 'rodloper', 'Tollbodplassen · byrommet', 'https://dqrsocial.com/visitflekkefjord/hodejakt.html'],
+    // slug, name, chapter, subtitle, external_url, status (F2.5: koleksjoner)
+    ['flekkefjord', 'Flekkefjord', 'flekkefjord', 'Jernhoder · Christian Sunde', null, 'closed'],
+    ['knaben', 'Knaben', 'knaben', 'Kvinesdal · Knabeheia og gruvehistorie', 'https://dqrsocial.com/visitknaben/hodejakt.html', 'open'],
+    ['aseral', 'Åseral', 'aseral', 'Fjell og seterdaler', 'https://dqrsocial.com/visitaseral/hodejakt.html', 'open'],
+    ['rodloper', 'Rødløper', 'rodloper', 'Tollbodplassen · byrommet', 'https://dqrsocial.com/visitflekkefjord/hodejakt.html', 'open'],
 ];
 
 $pdo = db();
 $pdo->beginTransaction();
 try {
-    foreach ($regions as [$slug, $name, $chapter, $subtitle, $externalUrl]) {
+    foreach ($regions as [$slug, $name, $chapter, $subtitle, $externalUrl, $status]) {
         db_exec(
-            'INSERT INTO regions (slug, name, chapter, subtitle, external_url, published)
-             VALUES (:slug, :name, :chapter, :subtitle, :external_url, 1)
+            'INSERT INTO regions (slug, name, chapter, subtitle, external_url, published, status)
+             VALUES (:slug, :name, :chapter, :subtitle, :external_url, 1, :status)
              ON DUPLICATE KEY UPDATE name = VALUES(name), subtitle = VALUES(subtitle),
-               external_url = VALUES(external_url), published = 1',
+               external_url = VALUES(external_url), published = 1, status = VALUES(status)',
             [
                 'slug' => $slug,
                 'name' => $name,
                 'chapter' => $chapter,
                 'subtitle' => $subtitle,
                 'external_url' => $externalUrl,
+                'status' => $status,
             ]
         );
     }

@@ -30,6 +30,8 @@ require_once __DIR__ . '/lib/db.php';
 require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/account.php';
 require_once __DIR__ . '/lib/admin.php';
+require_once __DIR__ . '/lib/proposals.php';
+require_once __DIR__ . '/lib/export.php';
 
 send_security_headers();
 $config = app_config();
@@ -90,7 +92,9 @@ try {
         $sql = 'SELECT h.id, h.serial, h.slug, h.name, h.zone, h.latitude, h.longitude,'
             . ' h.hint, h.description, h.image_path, h.updated_at, r.slug AS region'
             . ' FROM heads h JOIN regions r ON r.id = h.region_id'
-            . ' WHERE h.published = 1 AND (h.publish_at IS NULL OR h.publish_at <= UTC_TIMESTAMP())';
+            . ' WHERE h.published = 1 AND h.deleted_at IS NULL'
+            . ' AND h.latitude IS NOT NULL AND h.longitude IS NOT NULL'
+            . ' AND (h.publish_at IS NULL OR h.publish_at <= UTC_TIMESTAMP())';
         $params = [];
         if ($updatedSince !== '' && preg_match('/^\d{4}-\d{2}-\d{2}/', $updatedSince) === 1) {
             $sql .= ' AND h.updated_at >= :updated_since';
@@ -99,7 +103,11 @@ try {
         $sql .= ' ORDER BY h.serial ASC, h.id ASC LIMIT ' . $limit . ' OFFSET ' . $offset;
 
         $heads = db_all($sql, $params);
-        $totalRow = db_one('SELECT COUNT(*) AS total FROM heads WHERE published = 1 AND (publish_at IS NULL OR publish_at <= UTC_TIMESTAMP())');
+        $totalRow = db_one(
+            'SELECT COUNT(*) AS total FROM heads h WHERE h.published = 1 AND h.deleted_at IS NULL'
+            . ' AND h.latitude IS NOT NULL AND h.longitude IS NOT NULL'
+            . ' AND (h.publish_at IS NULL OR h.publish_at <= UTC_TIMESTAMP())'
+        );
         json_response([
             'ok' => true,
             'total' => (int) ($totalRow['total'] ?? 0),
@@ -119,7 +127,9 @@ try {
             . ' h.hint, h.description, h.image_path, h.published, h.publish_at, h.updated_at,'
             . ' r.slug AS region, r.name AS region_name'
             . ' FROM heads h JOIN regions r ON r.id = h.region_id'
-            . ' WHERE h.published = 1 AND (h.publish_at IS NULL OR h.publish_at <= UTC_TIMESTAMP())'
+            . ' WHERE h.published = 1 AND h.deleted_at IS NULL'
+            . ' AND h.latitude IS NOT NULL AND h.longitude IS NOT NULL'
+            . ' AND (h.publish_at IS NULL OR h.publish_at <= UTC_TIMESTAMP())'
             . ' AND (h.slug = :key_slug OR CAST(h.id AS CHAR) = :key_id OR CAST(h.serial AS CHAR) = :key_serial)'
             . ' LIMIT 1',
             ['key_slug' => $key, 'key_id' => $key, 'key_serial' => $key]
@@ -382,6 +392,150 @@ try {
     }
 
     // =========================================================================
+    // F2.5 · Colecciones (regiones) bajo Hiddenheads
+    // =========================================================================
+    if (count($segments) >= 2 && $segments[0] === 'admin' && $segments[1] === 'regions') {
+        $editor = require_role(['artist', 'admin']);
+        $regionId = isset($segments[2]) && $segments[2] !== '' ? (int) $segments[2] : 0;
+
+        // GET /admin/regions
+        if ($method === 'GET' && $regionId === 0) {
+            json_response(['ok' => true, 'regions' => admin_regions_list()]);
+        }
+
+        // POST /admin/regions (colecciones nuevas bajo Hiddenheads nacen abiertas)
+        if ($method === 'POST' && $regionId === 0) {
+            $validated = validate_region_input(json_input());
+            if ($validated['errors'] !== []) {
+                json_validation_error($validated['errors']);
+            }
+            $v = $validated['values'];
+            db_exec(
+                'INSERT INTO regions (slug, name, chapter, subtitle, external_url, status, published)
+                 VALUES (:slug, :name, :chapter, :subtitle, :external_url, :status, 1)',
+                [
+                    'slug' => $v['slug'],
+                    'name' => $v['name'],
+                    'chapter' => $v['chapter'],
+                    'subtitle' => $v['subtitle'],
+                    'external_url' => $v['external_url'],
+                    'status' => $v['status'],
+                ]
+            );
+            $newId = db_last_id();
+            audit((int) $editor['id'], 'region.create', 'region', $newId);
+            $rows = admin_regions_list();
+            $created = null;
+            foreach ($rows as $region) {
+                if ($region['id'] === $newId) {
+                    $created = $region;
+                }
+            }
+            json_response(['ok' => true, 'region' => $created], 201);
+        }
+
+        // PUT /admin/regions/{id} (incluye abrir/cerrar colección)
+        if ($method === 'PUT' && $regionId > 0) {
+            $existing = db_one('SELECT * FROM regions WHERE id = :id LIMIT 1', ['id' => $regionId]);
+            if ($existing === null) {
+                json_error(404, 'not_found', 'No existe esa colección.');
+            }
+            $validated = validate_region_input(json_input(), $existing);
+            if ($validated['errors'] !== []) {
+                json_validation_error($validated['errors']);
+            }
+            $v = $validated['values'];
+            db_exec(
+                'UPDATE regions SET name = :name, chapter = :chapter, subtitle = :subtitle,
+                    external_url = :external_url, status = :status WHERE id = :id',
+                [
+                    'name' => $v['name'],
+                    'chapter' => $v['chapter'],
+                    'subtitle' => $v['subtitle'],
+                    'external_url' => $v['external_url'],
+                    'status' => $v['status'],
+                    'id' => $regionId,
+                ]
+            );
+            audit((int) $editor['id'], 'region.update', 'region', $regionId);
+            $rows = admin_regions_list();
+            $updated = null;
+            foreach ($rows as $region) {
+                if ($region['id'] === $regionId) {
+                    $updated = $region;
+                }
+            }
+            json_response(['ok' => true, 'region' => $updated]);
+        }
+
+        json_error(404, 'not_found', 'Ruta de colecciones no encontrada.');
+    }
+
+    // =========================================================================
+    // F2.5 · Propuestas de helpers
+    // =========================================================================
+    if ($method === 'POST' && $path === '/helper/proposals') {
+        $proposer = require_role(['helper', 'artist', 'admin']);
+        $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
+        $input = str_contains($contentType, 'multipart/form-data') ? $_POST : json_input();
+        $proposal = proposal_create($proposer, $input, $_FILES);
+        json_response(['ok' => true, 'proposal' => $proposal], 201);
+    }
+
+    if (count($segments) >= 2 && $segments[0] === 'admin' && $segments[1] === 'proposals') {
+        $reviewer = require_role(['artist', 'admin']);
+        $proposalId = isset($segments[2]) && $segments[2] !== '' ? (int) $segments[2] : 0;
+        $action = (string) ($segments[3] ?? '');
+
+        // GET /admin/proposals?status=pending|approved|rejected|all
+        if ($method === 'GET' && $proposalId === 0) {
+            $status = strtolower(trim((string) ($_GET['status'] ?? 'pending')));
+            $sql = 'SELECT p.*, u.display_name AS author_name, u.email AS author_email,'
+                . ' h.name AS head_name, h.slug AS head_slug, r.name AS region_name,'
+                . ' r.slug AS region_slug, r.status AS region_status'
+                . ' FROM head_proposals p'
+                . ' JOIN users u ON u.id = p.proposed_by'
+                . ' JOIN regions r ON r.id = p.region_id'
+                . ' LEFT JOIN heads h ON h.id = p.head_id';
+            $params = [];
+            if (in_array($status, ['pending', 'approved', 'rejected'], true)) {
+                $sql .= ' WHERE p.status = :status';
+                $params['status'] = $status;
+            }
+            $sql .= ' ORDER BY p.created_at DESC, p.id DESC LIMIT 200';
+            $rows = db_all($sql, $params);
+            json_response([
+                'ok' => true,
+                'count' => count($rows),
+                'proposals' => array_map('proposal_to_json', $rows),
+            ]);
+        }
+
+        // POST /admin/proposals/{id}/approve | reject
+        if ($method === 'POST' && $proposalId > 0 && in_array($action, ['approve', 'reject'], true)) {
+            $proposal = proposal_review($proposalId, $action, $reviewer);
+            json_response(['ok' => true, 'proposal' => $proposal]);
+        }
+
+        json_error(404, 'not_found', 'Ruta de propuestas no encontrada.');
+    }
+
+    // =========================================================================
+    // F2.5 · Respaldo del archivo maestro
+    // =========================================================================
+    if ($method === 'GET' && $path === '/admin/export') {
+        require_role(['artist', 'admin']);
+        $format = strtolower(trim((string) ($_GET['format'] ?? 'csv')));
+        if ($format === 'geojson') {
+            export_geojson();
+        }
+        if ($format === 'csv') {
+            export_csv();
+        }
+        json_error(422, 'invalid_format', 'Formato no válido: usa csv o geojson.');
+    }
+
+    // =========================================================================
     // F2 · Panel del artista (/api/admin/*)
     // =========================================================================
     // GET /admin/audit: últimos cambios (sólo artist/admin) para el panel.
@@ -401,19 +555,35 @@ try {
         $headId = isset($segments[2]) && $segments[2] !== '' ? (int) $segments[2] : 0;
         $action = (string) ($segments[3] ?? '');
 
-        // ---------- GET /admin/heads (lista completa, incluidos borradores) ----------
+        // ---------- GET /admin/heads (lista completa; las 4 sin coordenadas incluidas) ----------
         if ($method === 'GET' && $headId === 0 && $action === '') {
-            $rows = db_all(admin_head_sql() . ' ORDER BY h.created_at DESC, h.id DESC');
+            $includeDeleted = filter_var($_GET['include_deleted'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $sql = admin_head_sql();
+            if (!$includeDeleted) {
+                $sql .= ' WHERE h.deleted_at IS NULL';
+            }
+            $rows = db_all($sql . ' ORDER BY h.created_at DESC, h.id DESC');
             json_response(['ok' => true, 'count' => count($rows), 'heads' => array_map('admin_head_to_json', $rows)]);
         }
 
-        // ---------- POST /admin/heads (crear) ----------
+        // ---------- POST /admin/heads (crear; bloqueado en colecciones cerradas) ----------
         if ($method === 'POST' && $headId === 0 && $action === '') {
             $validated = validate_head_input(json_input());
             if ($validated['errors'] !== []) {
                 json_validation_error($validated['errors']);
             }
             $v = $validated['values'];
+            $regionStatus = region_status_by_id((int) $v['region_id']);
+            if ($regionStatus === null) {
+                json_error(422, 'invalid_region', 'La colección no existe.');
+            }
+            if ($regionStatus !== 'open') {
+                json_error(
+                    409,
+                    'region_closed',
+                    'La colección Jernhoder Flekkefjord está cerrada a obras nuevas: usa una colección abierta o corrige una obra existente con PUT.'
+                );
+            }
             db_exec(
                 'INSERT INTO heads (region_id, serial, slug, name, zone, latitude, longitude, hint,
                     description, published, publish_at, created_by)
@@ -476,11 +646,14 @@ try {
                 json_response(['ok' => true, 'head' => admin_head_to_json(admin_head_fetch($headId))]);
             }
 
-            // ---------- DELETE /admin/heads/{id} ----------
+            // ---------- DELETE /admin/heads/{id} (soft delete) ----------
             if ($method === 'DELETE' && $action === '') {
-                db_exec('DELETE FROM heads WHERE id = :id', ['id' => $headId]);
+                db_exec(
+                    'UPDATE heads SET deleted_at = UTC_TIMESTAMP() WHERE id = :id AND deleted_at IS NULL',
+                    ['id' => $headId]
+                );
                 audit($editorId, 'head.delete', 'head', $headId);
-                json_response(['ok' => true, 'deleted' => true]);
+                json_response(['ok' => true, 'deleted' => true, 'soft' => true]);
             }
 
             // ---------- POST /admin/heads/{id}/publish (publicar ahora o programar) ----------

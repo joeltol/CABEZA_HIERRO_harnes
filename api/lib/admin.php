@@ -53,9 +53,92 @@ function region_id_by_slug(string $slug): ?int
     return $row === null ? null : (int) $row['id'];
 }
 
-/** Fila SQL del panel → JSON del panel (incluye métricas). */
+/** 'open' | 'closed' para una colección, o null si no existe. */
+function region_status_by_id(int $regionId): ?string
+{
+    $row = db_one('SELECT status FROM regions WHERE id = :id LIMIT 1', ['id' => $regionId]);
+    return $row === null ? null : (string) $row['status'];
+}
+
+/** Región → JSON del panel (con recuentos y estado). */
+function admin_region_to_json(array $row): array
+{
+    return [
+        'id' => (int) $row['id'],
+        'slug' => (string) $row['slug'],
+        'name' => (string) $row['name'],
+        'chapter' => (string) $row['chapter'],
+        'subtitle' => (string) ($row['subtitle'] ?? ''),
+        'external_url' => $row['external_url'],
+        'status' => (string) $row['status'],
+        'published' => (bool) $row['published'],
+        'heads_total' => (int) ($row['heads_total'] ?? 0),
+        'heads_missing_coords' => (int) ($row['heads_missing_coords'] ?? 0),
+        'heads_published' => (int) ($row['heads_published'] ?? 0),
+    ];
+}
+
+function admin_regions_list(): array
+{
+    $rows = db_all(
+        'SELECT r.id, r.slug, r.name, r.chapter, r.subtitle, r.external_url, r.status, r.published,'
+        . ' COUNT(h.id) AS heads_total,'
+        . ' SUM(CASE WHEN h.latitude IS NULL OR h.longitude IS NULL THEN 1 ELSE 0 END) AS heads_missing_coords,'
+        . ' SUM(CASE WHEN h.published = 1 AND h.deleted_at IS NULL THEN 1 ELSE 0 END) AS heads_published'
+        . ' FROM regions r LEFT JOIN heads h ON h.region_id = r.id AND h.deleted_at IS NULL'
+        . ' GROUP BY r.id ORDER BY r.id ASC'
+    );
+    return array_map('admin_region_to_json', $rows);
+}
+
+/** Valida y normaliza la entrada de una colección. */
+function validate_region_input(array $input, ?array $existing = null): array
+{
+    $errors = [];
+    $slug = strtolower(trim((string) ($input['slug'] ?? ($existing['slug'] ?? ''))));
+    if ($existing === null) {
+        if (!preg_match('/^[a-z0-9][a-z0-9-]{1,39}$/', $slug)) {
+            $errors[] = ['field' => 'slug', 'message' => 'El slug debe tener 2-40 caracteres [a-z0-9-].'];
+        } elseif (db_one('SELECT id FROM regions WHERE slug = :slug LIMIT 1', ['slug' => $slug]) !== null) {
+            $errors[] = ['field' => 'slug', 'message' => 'Ese slug ya existe.'];
+        }
+    }
+    $name = trim((string) ($input['name'] ?? ($existing['name'] ?? '')));
+    if ($name === '' || mb_strlen($name) > 80) {
+        $errors[] = ['field' => 'name', 'message' => 'El nombre es obligatorio (máx. 80).'];
+    }
+    $chapter = strtolower(trim((string) ($input['chapter'] ?? ($existing['chapter'] ?? 'flekkefjord'))));
+    if (!in_array($chapter, ['flekkefjord', 'knaben', 'aseral', 'rodloper'], true)) {
+        $errors[] = ['field' => 'chapter', 'message' => 'Capítulo no válido.'];
+    }
+    $status = strtolower(trim((string) ($input['status'] ?? ($existing['status'] ?? 'open'))));
+    if (!in_array($status, ['open', 'closed'], true)) {
+        $errors[] = ['field' => 'status', 'message' => 'Estado no válido.'];
+    }
+    $subtitle = trim((string) ($input['subtitle'] ?? ($existing['subtitle'] ?? '')));
+    $externalUrl = trim((string) ($input['external_url'] ?? ($existing['external_url'] ?? '')));
+    if ($externalUrl !== '' && !filter_var($externalUrl, FILTER_VALIDATE_URL)) {
+        $errors[] = ['field' => 'external_url', 'message' => 'La URL externa no es válida.'];
+    }
+
+    return [
+        'errors' => $errors,
+        'values' => [
+            'slug' => $slug,
+            'name' => $name,
+            'chapter' => $chapter,
+            'subtitle' => mb_substr($subtitle, 0, 160),
+            'external_url' => $externalUrl !== '' ? $externalUrl : null,
+            'status' => $status,
+        ],
+    ];
+}
+
+/** Fila SQL del panel → JSON del panel (incluye métricas y estado de colección). */
 function admin_head_to_json(array $row): array
 {
+    $lat = $row['latitude'] === null ? null : (float) $row['latitude'];
+    $lng = $row['longitude'] === null ? null : (float) $row['longitude'];
     return [
         'id' => (int) $row['id'],
         'slug' => (string) $row['slug'],
@@ -64,13 +147,16 @@ function admin_head_to_json(array $row): array
         'zone' => (string) $row['zone'],
         'region' => (string) $row['region'],
         'region_name' => (string) ($row['region_name'] ?? $row['region']),
-        'latitude' => (float) $row['latitude'],
-        'longitude' => (float) $row['longitude'],
+        'region_status' => (string) ($row['region_status'] ?? 'open'),
+        'latitude' => $lat,
+        'longitude' => $lng,
+        'missing_coords' => $lat === null || $lng === null,
         'hint' => $row['hint'],
         'description' => $row['description'],
-        'image_path' => $row['image_path'],
+        'image_path' => $row['image_path'] ?? ($row['latest_photo'] ?? null),
         'published' => (bool) $row['published'],
         'publish_at' => $row['publish_at'],
+        'deleted_at' => $row['deleted_at'] ?? null,
         'created_at' => (string) $row['created_at'],
         'updated_at' => (string) $row['updated_at'],
         'metrics' => [
@@ -87,8 +173,10 @@ function admin_head_sql(): string
 {
     return 'SELECT h.id, h.serial, h.slug, h.name, h.zone, h.latitude, h.longitude, h.hint,'
         . ' h.description, h.image_path, h.published, h.publish_at, h.created_at, h.updated_at,'
-        . ' r.slug AS region, r.name AS region_name,'
-        . ' m.views, m.found_count, m.shares, m.reviews_count'
+        . ' h.deleted_at, r.slug AS region, r.name AS region_name, r.status AS region_status,'
+        . ' m.views, m.found_count, m.shares, m.reviews_count,'
+        . ' (SELECT p.path FROM head_photos p WHERE p.head_id = h.id AND p.status = \'approved\''
+        . ' ORDER BY p.id DESC LIMIT 1) AS latest_photo'
         . ' FROM heads h JOIN regions r ON r.id = h.region_id'
         . ' LEFT JOIN head_metrics m ON m.head_id = h.id';
 }
@@ -160,13 +248,33 @@ function validate_head_input(array $input, array $existing = []): array
         $errors[] = ['field' => 'zone', 'message' => 'La zona supera 80 caracteres.'];
     }
 
-    $lat = filter_var($input['latitude'] ?? $input['lat'] ?? null, FILTER_VALIDATE_FLOAT);
-    if ($lat === false || $lat < -90 || $lat > 90) {
-        $errors[] = ['field' => 'latitude', 'message' => 'La latitud debe estar entre -90 y 90.'];
+    // F2.5: las 4 obras pendientes de coordenadas existen con lat/lng NULL. Solo
+    // se valida el rango cuando el valor viene informado; campo vacío = pendiente.
+    // Si la petición no trae las claves (PUT parcial), se conserva lo existente.
+    $hasLat = array_key_exists('latitude', $input) || array_key_exists('lat', $input);
+    $hasLng = array_key_exists('longitude', $input) || array_key_exists('lng', $input);
+    $latRaw = $hasLat ? ($input['latitude'] ?? $input['lat'] ?? null) : null;
+    $lngRaw = $hasLng ? ($input['longitude'] ?? $input['lng'] ?? null) : null;
+    $lat = (!$hasLat && isset($existing['latitude']) && $existing['latitude'] !== null) ? (float) $existing['latitude'] : null;
+    $lng = (!$hasLng && isset($existing['longitude']) && $existing['longitude'] !== null) ? (float) $existing['longitude'] : null;
+    if ($hasLat && $latRaw !== null && $latRaw !== '') {
+        $parsed = filter_var($latRaw, FILTER_VALIDATE_FLOAT);
+        if ($parsed === false || $parsed < -90 || $parsed > 90) {
+            $errors[] = ['field' => 'latitude', 'message' => 'La latitud debe estar entre -90 y 90.'];
+        } else {
+            $lat = (float) $parsed;
+        }
     }
-    $lng = filter_var($input['longitude'] ?? $input['lng'] ?? null, FILTER_VALIDATE_FLOAT);
-    if ($lng === false || $lng < -180 || $lng > 180) {
-        $errors[] = ['field' => 'longitude', 'message' => 'La longitud debe estar entre -180 y 180.'];
+    if ($hasLng && $lngRaw !== null && $lngRaw !== '') {
+        $parsed = filter_var($lngRaw, FILTER_VALIDATE_FLOAT);
+        if ($parsed === false || $parsed < -180 || $parsed > 180) {
+            $errors[] = ['field' => 'longitude', 'message' => 'La longitud debe estar entre -180 y 180.'];
+        } else {
+            $lng = (float) $parsed;
+        }
+    }
+    if (($lat === null) !== ($lng === null)) {
+        $errors[] = ['field' => 'latitude', 'message' => 'Informa latitud y longitud juntas, o deja ambas vacías.'];
     }
 
     $hint = trim((string) ($input['hint'] ?? ($existing['hint'] ?? '')));
@@ -200,8 +308,8 @@ function validate_head_input(array $input, array $existing = []): array
             'name' => $name,
             'region_id' => $regionId,
             'zone' => $zone,
-            'latitude' => $lat === false ? 0.0 : (float) $lat,
-            'longitude' => $lng === false ? 0.0 : (float) $lng,
+            'latitude' => $lat,
+            'longitude' => $lng,
             'hint' => $hint,
             'description' => $description,
             'published' => $published,
@@ -250,10 +358,13 @@ function ensure_uploads_dir(): string
 }
 
 /**
- * Valida (MIME real + tamaño) y guarda una foto, la registra en head_photos y
- * la deja como principal de la cabeza. Devuelve la fila de foto.
+ * Valida (MIME real + tamaño) y guarda el archivo, sin tocar la cabeza. Lo usan
+ * la subida directa del estudio y las propuestas de helper (foto pendiente de
+ * moderación).
+ *
+ * @return array{path:string,width:?int,height:?int}
  */
-function save_head_photo(int $headId, array $file, int $actorId): array
+function store_photo_file(array $file): array
 {
     if (!isset($file['error']) || is_array($file['error'])) {
         json_error(400, 'invalid_upload', 'Subida no válida.');
@@ -277,17 +388,23 @@ function save_head_photo(int $headId, array $file, int $actorId): array
     $ext = PHOTO_MIME[$mime]; // la extensión SIEMPRE la decide el MIME real
 
     $dir = ensure_uploads_dir();
-    $filename = 'head-' . $headId . '-' . bin2hex(random_bytes(8)) . '.' . $ext;
+    $filename = 'head-' . bin2hex(random_bytes(10)) . '.' . $ext;
     $target = rtrim($dir, '/\\') . '/' . $filename;
     if (!move_uploaded_file((string) $file['tmp_name'], $target)) {
         json_error(500, 'upload_failed', 'No se pudo guardar la foto.');
     }
 
     $info = @getimagesize($target);
-    $width = $info ? (int) $info[0] : null;
-    $height = $info ? (int) $info[1] : null;
-    $path = 'uploads/heads/' . $filename; // URL relativa servible desde public/
+    return [
+        'path' => 'uploads/heads/' . $filename,
+        'width' => $info ? (int) $info[0] : null,
+        'height' => $info ? (int) $info[1] : null,
+    ];
+}
 
+/** Adjunta una foto ya guardada a una cabeza (principal + historial). */
+function attach_head_photo(int $headId, string $path, ?int $width, ?int $height, int $actorId): int
+{
     db_exec(
         'INSERT INTO head_photos (head_id, path, width, height, status, uploaded_by)
          VALUES (:head_id, :path, :width, :height, :status, :uploaded_by)',
@@ -303,13 +420,24 @@ function save_head_photo(int $headId, array $file, int $actorId): array
     $photoId = db_last_id();
     db_exec('UPDATE heads SET image_path = :path WHERE id = :id', ['path' => $path, 'id' => $headId]);
     audit($actorId, 'head.photo', 'head', $headId);
+    return $photoId;
+}
+
+/**
+ * Valida (MIME real + tamaño) y guarda una foto, la registra en head_photos y
+ * la deja como principal de la cabeza. Devuelve la fila de foto.
+ */
+function save_head_photo(int $headId, array $file, int $actorId): array
+{
+    $stored = store_photo_file($file);
+    $photoId = attach_head_photo($headId, $stored['path'], $stored['width'], $stored['height'], $actorId);
 
     return [
         'id' => $photoId,
         'head_id' => $headId,
-        'path' => $path,
-        'width' => $width,
-        'height' => $height,
+        'path' => $stored['path'],
+        'width' => $stored['width'],
+        'height' => $stored['height'],
         'status' => 'approved',
     ];
 }

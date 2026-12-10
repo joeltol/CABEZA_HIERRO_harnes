@@ -30,6 +30,15 @@ if ($uri === '/admin.html') {
     return true;
 }
 
+// Documento vivo de alineación: interno, solo lectura, servido en local para el
+// enlace del panel. En producción no se publica.
+if ($uri === '/docs/PROSJEKTGRUNDLAG.md') {
+    header('Content-Type: text/markdown; charset=utf-8');
+    header('Cache-Control: no-store');
+    readfile($root . '/docs/PROSJEKTGRUNDLAG.md');
+    return true;
+}
+
 $publicDir = $root . '/public';
 $target = $publicDir . ($uri === '/' ? '/index.html' : $uri);
 $real = realpath($target);

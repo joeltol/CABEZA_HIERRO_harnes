@@ -2,10 +2,12 @@
 
 Web y app del proyecto artístico de **Christian Sunde**: 107 jernhoder (esculturas de hierro fundido) en el paisaje de Flekkefjord, con extensión a **Knaben** y **Åseral**.
 
+📘 **Documento vivo de alineación (producto y alcance):** **[docs/PROSJEKTGRUNDLAG.md](docs/PROSJEKTGRUNDLAG.md)**
+
 - **`index.html`** — landing original (intacta).
 - **`app.html`** — app móvil interactiva (proximidad GPS 30 m / desbloqueo 5 m, mapa Kartverket, radar, reiseliste).
 - **`web.html`** — planificador de escritorio con mapa a pantalla completa.
-- **`admin.html`** — estudio privado del artista (Supabase Auth, fotos, calendario de publicación, push).
+- **`admin.html`** — estudio privado del artista (login PHP/MySQL, fotos locales, calendario de publicación, modo campo offline y cola de propuestas de `helper`).
 - **`designs/`** — propuestas de diseño pendientes (pantalla bloqueada, widgets).
 - **`supabase/`** — esquema SQL, RLS y Edge Functions.
 
@@ -18,7 +20,7 @@ python -m http.server 8080
 - Landing: <http://localhost:8080/index.html>
 - App: <http://localhost:8080/app.html>
 - Planificador: <http://localhost:8080/web.html>
-- Estudio: <http://localhost:8080/admin.html> (demomodus si Supabase no está configurado)
+- Estudio: <http://localhost:8080/admin.html> (login PHP/MySQL con una cuenta `artist`/`admin`)
 
 ## Editar la app
 

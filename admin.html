@@ -339,6 +339,70 @@
       .row-2 { grid-template-columns: 1fr; }
     }
 
+    /* ---------- F2.5 · Modo campo, cola offline y helper ---------- */
+    .photo-box img[hidden] { display: none; }
+
+    .gps-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .gps-row .btn { flex: 1 1 180px; min-height: 48px; }
+    .gps-accuracy { font-size: 12px; font-weight: 700; color: var(--forest); background: rgba(36,61,49,0.08); border-radius: 999px; padding: 6px 10px; }
+
+    .queue-pill {
+      font-size: 11.5px; font-weight: 800; letter-spacing: 0.02em;
+      background: rgba(164,76,45,0.14); color: #7b331c; border-radius: 999px; padding: 5px 10px;
+    }
+    .queue-pill b { font-variant-numeric: tabular-nums; }
+
+    .mobile-tabs { display: none; }
+    .field-status { display: none; }
+    .helper-panel { display: none; grid-column: 3; padding: 16px 18px 28px; overflow-y: auto; border-left: 1px solid var(--line-soft); background: #fff; }
+    .helper-panel form { display: grid; gap: 12px; }
+    .helper-panel h2 { font-size: 16px; letter-spacing: -0.02em; }
+    .helper-panel p.help { font-size: 11.5px; color: var(--muted); }
+
+    .proposal-row {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+      padding: 12px 0; border-bottom: 1px solid var(--line-soft);
+    }
+    .proposal-row:last-child { border-bottom: 0; }
+    .proposal-row b { font-size: 13.5px; }
+    .proposal-row .auth-note { margin-top: 4px; }
+    .proposal-actions { display: flex; gap: 6px; flex: none; }
+    .grunnlag-list { margin: 12px 0 0 18px; padding: 0; font-size: 13px; color: var(--muted); display: grid; gap: 6px; }
+    .grunnlag-list b { color: var(--ink); }
+
+    body[data-role="helper"] .editor,
+    body[data-role="helper"] .admin-only { display: none !important; }
+    body[data-role="helper"] .helper-panel { display: block; }
+
+    @media (max-width: 900px) {
+      body { overflow: auto; }
+      .topbar { height: auto; min-height: 56px; padding: 8px 12px; flex-wrap: wrap; gap: 8px; }
+      .topbar-actions { flex-wrap: wrap; }
+      .topbar-actions .topbar-link { display: none; }
+      .app { display: block !important; height: auto; min-height: calc(100dvh - 56px); }
+      .mobile-tabs {
+        display: flex; position: sticky; top: 0; z-index: 30; gap: 6px;
+        padding: 8px 12px; background: rgba(245,243,237,0.96); backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--line-soft);
+      }
+      .mobile-tab {
+        flex: 1; font: inherit; font-size: 12.5px; font-weight: 750; min-height: 44px;
+        border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); cursor: pointer;
+      }
+      .mobile-tab[aria-pressed="true"] { background: var(--forest); border-color: var(--forest); color: #fff; }
+      .field-status {
+        display: flex; justify-content: space-between; align-items: center; gap: 8px;
+        padding: 8px 12px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line-soft);
+      }
+      .field-status-actions { display: flex; gap: 8px; align-items: center; }
+      .app .sidebar, .app .map-pane, .app .editor, .app .helper-panel { display: none; }
+      body[data-mobile-tab="liste"] .app .sidebar { display: flex; min-height: calc(100dvh - 160px); }
+      body[data-mobile-tab="kart"] .app .map-pane { display: block; height: 62vh; position: relative; }
+      body[data-mobile-tab="felt"] .app .editor,
+      body[data-role="helper"][data-mobile-tab="felt"] .app .helper-panel { display: block; }
+      .head-list { max-height: none; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
@@ -357,8 +421,14 @@
     </a>
     <span class="mode-pill" id="mode-pill" data-mode="php">Live</span>
     <div class="topbar-actions">
-      <button class="btn btn-quiet btn-sm" type="button" id="open-stats">Statistikk</button>
-      <a class="topbar-link" href="web.html">Turplanlegger</a>
+      <button class="btn btn-quiet btn-sm" type="button" id="open-grunnlag" hidden>Prosjektgrunnlag</button>
+      <button class="btn btn-quiet btn-sm admin-only" type="button" id="open-stats">Statistikk</button>
+      <button class="btn btn-quiet btn-sm" type="button" id="open-proposals" hidden>Forslag <span class="count" id="proposals-count">0</span></button>
+      <button class="btn btn-quiet btn-sm admin-only" type="button" id="export-csv">CSV</button>
+      <button class="btn btn-quiet btn-sm admin-only" type="button" id="export-geojson">GeoJSON</button>
+      <span class="queue-pill" id="queue-pill" hidden>Offline <b id="queue-count">0</b></span>
+      <button class="btn btn-secondary btn-sm" type="button" id="sync-btn" hidden>Synkroniser</button>
+      <a class="topbar-link admin-only" href="web.html">Oversikt</a>
       <a class="topbar-link" href="app.html">Mobilapp</a>
       <button class="btn btn-quiet btn-sm" type="button" id="logout-btn" hidden>Logg ut</button>
     </div>
@@ -388,9 +458,9 @@
       </form>
 
       <p class="auth-note" id="auth-note">
-        Bruk kontoen din med rolle <b>artist</b> eller <b>admin</b>. I lokalt miljø er
-        <code>admin@jernhoder.local</code> / <code>jernhoder-admin</code> klar etter
-        <code>local-env.ps1 all</code>.
+        Logg inn med rolle <b>artist</b> eller <b>admin</b> (arkivet) eller <b>helper</b> (bare forslag fra felt).
+        Lokalt: <code>admin@jernhoder.local</code> / <code>jernhoder-admin</code> og
+        <code>helper@jernhoder.local</code> / <code>jernhoder-helper</code>.
       </p>
 
       <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
@@ -401,6 +471,18 @@
 
   <!-- Studio -->
   <main class="app" id="studio" tabindex="-1" hidden>
+    <nav class="mobile-tabs" id="mobile-tabs" aria-label="Studioseksjoner">
+      <button class="mobile-tab" type="button" data-tab="felt" aria-pressed="true">Felt / Skjema</button>
+      <button class="mobile-tab" type="button" data-tab="kart" aria-pressed="false">Kart</button>
+      <button class="mobile-tab" type="button" data-tab="liste" aria-pressed="false">Liste</button>
+    </nav>
+    <div class="field-status" id="field-status">
+      <span id="field-status-text">Feltmodus: nye verk lagres som kladd.</span>
+      <span class="field-status-actions">
+        <span class="queue-pill" id="queue-pill-mobile" hidden>Offline <b id="queue-count-mobile">0</b></span>
+        <button class="btn btn-secondary btn-sm" type="button" id="sync-btn-mobile" hidden>Synkroniser</button>
+      </span>
+    </div>
     <aside class="sidebar" aria-label="Liste over jernhoder">
       <div class="sidebar-head">
         <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px">
@@ -481,18 +563,22 @@
 
         <div class="row-2">
           <div class="field">
-            <label for="lat">Breddegrad <span aria-hidden="true">*</span></label>
-            <input type="number" id="lat" name="lat" step="0.000001" min="-90" max="90" required inputmode="decimal">
+            <label for="lat">Breddegrad <span class="help">(tomt = mangler koordinater)</span></label>
+            <input type="number" id="lat" name="lat" step="0.000001" min="-90" max="90" inputmode="decimal">
           </div>
           <div class="field">
-            <label for="lng">Lengdegrad <span aria-hidden="true">*</span></label>
-            <input type="number" id="lng" name="lng" step="0.000001" min="-180" max="180" required inputmode="decimal">
+            <label for="lng">Lengdegrad <span class="help">(tomt = mangler koordinater)</span></label>
+            <input type="number" id="lng" name="lng" step="0.000001" min="-180" max="180" inputmode="decimal">
           </div>
         </div>
-        <p class="field help" style="margin-top:-6px">Tips: klikk på kartet, eller bruk «Bruk min posisjon» når du står ved hodet.</p>
+        <div class="gps-row">
+          <button class="btn btn-primary" type="button" id="gps-field-btn">Hent GPS-posisjon</button>
+          <span class="gps-accuracy tabular" id="gps-accuracy">± – m</span>
+        </div>
+        <p class="field help" style="margin-top:-6px">Tips: klikk på kartet eller hent GPS når du står ved verket. Uten koordinater lagres verket som «Mangler koordinater».</p>
 
         <div class="field">
-          <label for="hint">Pista <span class="help">(kort hint til turgåere)</span></label>
+          <label for="hint">Ledetråd <span class="help">(kort hint)</span></label>
           <textarea id="hint" name="hint" rows="2" placeholder="Se etter det lille ansiktet mellom steinene og mosen langs stien."></textarea>
         </div>
 
@@ -509,7 +595,7 @@
           </div>
           <div class="photo-actions">
             <label class="btn btn-secondary btn-sm" for="photo-input" style="cursor:pointer">Velg bilde</label>
-            <input class="visually-hidden" type="file" id="photo-input" accept="image/jpeg,image/png,image/webp,image/avif">
+            <input class="visually-hidden" type="file" id="photo-input" accept="image/*" capture="environment">
             <button class="btn btn-quiet btn-sm" type="button" id="remove-photo">Fjern bilde</button>
           </div>
         </div>
@@ -559,7 +645,85 @@
         </div>
       </form>
     </aside>
+
+    <section class="helper-panel" id="helper-panel" aria-label="Send forslag som felthelper">
+      <div class="editor-head">
+        <div>
+          <h2>Send forslag</h2>
+          <p>Som felthelper kan du foreslå, ikke publisere. Christian godkjenner.</p>
+        </div>
+      </div>
+      <form id="helper-form" novalidate>
+        <div class="field">
+          <label for="helper-type">Type forslag</label>
+          <select id="helper-type">
+            <option value="coords">Koordinater</option>
+            <option value="photo">Foto</option>
+            <option value="report">Rapport fra felt</option>
+            <option value="new">Nytt verk (åpen samling)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="helper-head">Verk</label>
+          <select id="helper-head"><option value="">– velg verk –</option></select>
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label for="helper-lat">Breddegrad</label>
+            <input type="number" id="helper-lat" step="0.000001" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="helper-lng">Lengdegrad</label>
+            <input type="number" id="helper-lng" step="0.000001" inputmode="decimal">
+          </div>
+        </div>
+        <div class="field">
+          <label for="helper-name">Navn på nytt verk</label>
+          <input type="text" id="helper-name" maxlength="120" placeholder="Bare for type «Nytt verk»">
+        </div>
+        <div class="field">
+          <label for="helper-note">Rapport / merknad</label>
+          <textarea id="helper-note" rows="2" placeholder="Hva så du i felt?"></textarea>
+        </div>
+        <div class="field">
+          <span class="label">Foto (valgfritt)</span>
+          <input type="file" id="helper-photo" accept="image/*" capture="environment">
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit" id="helper-save">Send forslag</button>
+        </div>
+      </form>
+    </section>
   </main>
+
+  <dialog class="confirm wide" id="proposals-dialog" aria-labelledby="proposals-title">
+    <div class="confirm-body">
+      <h2 id="proposals-title">Forslag fra felt</h2>
+      <p>Forslag som venter på godkjenning. Godkjenning bruker koordinater/foto direkte på verket; nytt verk opprettes som kladd.</p>
+      <div id="proposals-body"></div>
+    </div>
+    <div class="confirm-actions">
+      <button class="btn btn-secondary" type="button" id="proposals-close">Lukk</button>
+    </div>
+  </dialog>
+
+  <dialog class="confirm wide" id="grunnlag-dialog" aria-labelledby="grunnlag-title">
+    <div class="confirm-body">
+      <h2 id="grunnlag-title">Prosjektgrunnlag</h2>
+      <p>Dokumentet som låser produktbeslutningene: skulpturen er målet, ikke turen. Hiddenheads er plattformen; Jernhoder Flekkefjord er arkivet.</p>
+      <ul class="grunnlag-list">
+        <li><b>Prinsipp:</b> hodejakt, skulpturer, verk, funn, samling – ikke turplanlegging.</li>
+        <li><b>Arkiv:</b> Flekkefjord lukket (107 verk, 4 uten koordinater), korrigeringer tillatt.</li>
+        <li><b>Personvern:</b> alt nytt starter som kladd; offline-felt lagres i IndexedDB; soft delete.</li>
+        <li><b>Roller:</b> visitor → helper → artist → admin.</li>
+        <li><b>Kontrakt:</b> 189 000 kr · 15 punkter + 10 moduler (tilbudet er grensen).</li>
+      </ul>
+      <p class="auth-note">Aktuell versjon: <a href="docs/PROSJEKTGRUNDLAG.md" target="_blank" rel="noopener">docs/PROSJEKTGRUNDLAG.md</a> (internt, ikke publisert på nettsiden).</p>
+    </div>
+    <div class="confirm-actions">
+      <button class="btn btn-secondary" type="button" id="grunnlag-close">Lukk</button>
+    </div>
+  </dialog>
 
   <dialog class="confirm" id="confirm-dialog" aria-labelledby="confirm-title">
     <div class="confirm-body">
@@ -596,6 +760,8 @@
       var state = {
         user: null,
         heads: [],
+        regions: [],
+        proposals: [],
         editingId: null,
         region: 'Alle',
         query: '',
@@ -607,8 +773,22 @@
         pendingPreview: null,
         removePhoto: false,
         currentPhotoPath: null,
-        busy: false
+        busy: false,
+        mobileTab: 'felt',
+        queueCount: 0,
+        helperHeadId: null
       };
+
+      var IDB_NAME = 'jernhoder-felt';
+      var IDB_STORE = 'queue';
+
+      function isAdminRole() {
+        return Boolean(state.user) && (state.user.role === 'artist' || state.user.role === 'admin');
+      }
+
+      function isHelperRole() {
+        return Boolean(state.user) && state.user.role === 'helper';
+      }
 
       /* ---------- Utilities ---------- */
       function byId(id) { return document.getElementById(id); }
@@ -662,7 +842,7 @@
       }
 
       function hasStudioRole(user) {
-        return Boolean(user) && (user.role === 'artist' || user.role === 'admin');
+        return Boolean(user) && ['artist', 'admin', 'helper'].indexOf(user.role) !== -1;
       }
 
       /* ---------- Auth ---------- */
@@ -671,7 +851,7 @@
         var me = await apiRequest('GET', '/me');
         if (!hasStudioRole(me && me.user)) {
           try { await apiRequest('POST', '/auth/logout'); } catch (e) { /* ignore */ }
-          throw new Error('Kontoen mangler rollen artist/admin.');
+          throw new Error('Kontoen mangler rollen artist, admin eller helper.');
         }
         state.user = me.user;
         await enterStudio();
@@ -700,9 +880,46 @@
 
       /* ---------- Data access (API) ---------- */
       async function listHeads() {
-        var data = await apiRequest('GET', '/admin/heads');
+        var data = isHelperRole() ? await apiRequest('GET', '/heads?limit=1000') : await apiRequest('GET', '/admin/heads');
         state.heads = (data && data.heads) || [];
         drawHeads();
+        if (isHelperRole()) renderHelperHeadOptions();
+      }
+
+      async function loadRegions() {
+        if (!isAdminRole()) {
+          state.regions = [
+            { slug: 'knaben', name: 'Knaben', status: 'open' },
+            { slug: 'aseral', name: 'Åseral', status: 'open' }
+          ];
+          return;
+        }
+        var data = await apiRequest('GET', '/admin/regions');
+        state.regions = (data && data.regions) || [];
+        renderRegionSelect();
+        renderRegionFilter();
+      }
+
+      function renderRegionSelect() {
+        var select = byId('region');
+        var current = select.value;
+        select.innerHTML = state.regions.map(function (region) {
+          var closed = region.status === 'closed';
+          return '<option value="' + esc(region.slug) + '">' + esc(region.name) +
+            (closed ? ' · lukket' : '') + '</option>';
+        }).join('');
+        var exists = state.regions.some(function (region) { return region.slug === current; });
+        select.value = exists ? current : (state.regions[0] ? state.regions[0].slug : 'flekkefjord');
+      }
+
+      function renderRegionFilter() {
+        var box = byId('region-filter');
+        var current = state.region;
+        box.innerHTML = '<button class="chip" type="button" data-region="Alle" aria-pressed="' + String(current === 'Alle') + '">Alle</button>' +
+          state.regions.map(function (region) {
+            return '<button class="chip" type="button" data-region="' + esc(region.name) + '" aria-pressed="' +
+              String(current === region.name) + '">' + esc(region.name) + '</button>';
+          }).join('');
       }
 
       async function saveHead(payload) {
@@ -736,6 +953,195 @@
 
       async function deleteHead(headId) {
         await apiRequest('DELETE', '/admin/heads/' + headId);
+      }
+
+      /* ---------- Cola offline (IndexedDB) ---------- */
+      function idbOpen() {
+        return new Promise(function (resolve, reject) {
+          if (!window.indexedDB) { reject(new Error('IndexedDB no disponible')); return; }
+          var request = indexedDB.open(IDB_NAME, 1);
+          request.onupgradeneeded = function () {
+            var db = request.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              db.createObjectStore(IDB_STORE, { keyPath: 'id', autoIncrement: true });
+            }
+          };
+          request.onsuccess = function () { resolve(request.result); };
+          request.onerror = function () { reject(request.error); };
+        });
+      }
+
+      async function queueAll() {
+        var db = await idbOpen();
+        return new Promise(function (resolve, reject) {
+          var tx = db.transaction(IDB_STORE, 'readonly');
+          var req = tx.objectStore(IDB_STORE).getAll();
+          req.onsuccess = function () { resolve(req.result || []); };
+          req.onerror = function () { reject(req.error); };
+        });
+      }
+
+      async function queueAdd(record) {
+        var db = await idbOpen();
+        return new Promise(function (resolve, reject) {
+          var tx = db.transaction(IDB_STORE, 'readwrite');
+          var req = tx.objectStore(IDB_STORE).add(record);
+          req.onsuccess = function () { resolve(req.result); };
+          req.onerror = function () { reject(req.error); };
+        });
+      }
+
+      async function queueDelete(id) {
+        var db = await idbOpen();
+        return new Promise(function (resolve, reject) {
+          var tx = db.transaction(IDB_STORE, 'readwrite');
+          var req = tx.objectStore(IDB_STORE).delete(id);
+          req.onsuccess = function () { resolve(true); };
+          req.onerror = function () { reject(req.error); };
+        });
+      }
+
+      function paintQueue(count) {
+        state.queueCount = count;
+        ['queue-pill', 'queue-pill-mobile'].forEach(function (id) {
+          var pill = byId(id);
+          if (pill) pill.hidden = count === 0;
+        });
+        ['queue-count', 'queue-count-mobile'].forEach(function (id) {
+          var el = byId(id);
+          if (el) el.textContent = String(count);
+        });
+        ['sync-btn', 'sync-btn-mobile'].forEach(function (id) {
+          var btn = byId(id);
+          if (btn) btn.hidden = count === 0;
+        });
+      }
+
+      async function refreshQueue() {
+        try {
+          var items = await queueAll();
+          paintQueue(items.length);
+          return items;
+        } catch (error) {
+          paintQueue(0);
+          return [];
+        }
+      }
+
+      async function enqueue(type, payload, photoFile) {
+        try {
+          await queueAdd({
+            type: type,
+            payload: payload,
+            photo: photoFile || null,
+            createdAt: new Date().toISOString()
+          });
+          await refreshQueue();
+          return true;
+        } catch (error) {
+          toast('Kunne ikke lagre offline: ' + (error.message || 'IndexedDB feilet'));
+          return false;
+        }
+      }
+
+      async function sendProposal(payload, photoFile) {
+        if (photoFile) {
+          var form = new FormData();
+          Object.keys(payload).forEach(function (key) {
+            if (payload[key] !== null && payload[key] !== undefined) form.append(key, String(payload[key]));
+          });
+          form.append('photo', photoFile, photoFile.name || 'felt.jpg');
+          var response = await fetch(API + '/helper/proposals', { method: 'POST', body: form, credentials: 'same-origin' });
+          var data = null;
+          try { data = await response.json(); } catch (e) { data = null; }
+          if (!response.ok) throw new Error((data && data.error && data.error.message) || ('HTTP ' + response.status));
+          return data && data.proposal;
+        }
+        var json = await apiRequest('POST', '/helper/proposals', payload);
+        return json && json.proposal;
+      }
+
+      async function syncQueue() {
+        if (!navigator.onLine) {
+          toast('Fortsatt offline. Forslagene ligger trygt på enheten.');
+          return;
+        }
+        var items = await refreshQueue();
+        if (!items.length) { toast('Ingen ventende feltdata'); return; }
+        var synced = 0;
+        for (var i = 0; i < items.length; i++) {
+          var item = items[i];
+          try {
+            if (item.type === 'head') {
+              var head = await saveHead(item.payload);
+              if (item.photo) await uploadPhoto(head.id, item.photo);
+            } else {
+              await sendProposal(item.payload, item.photo || null);
+            }
+            await queueDelete(item.id);
+            synced++;
+          } catch (error) {
+            toast('Synk stopper: ' + (error.message || 'feil') + ' (' + (items.length - synced) + ' igjen)');
+            await refreshQueue();
+            return;
+          }
+        }
+        await refreshQueue();
+        await listHeads();
+        toast(synced + ' feltdata synkronisert');
+      }
+
+      /* ---------- Propuestas (artist/admin) ---------- */
+      async function loadProposals() {
+        if (!isAdminRole()) return;
+        var data = await apiRequest('GET', '/admin/proposals?status=pending');
+        state.proposals = (data && data.proposals) || [];
+        var btn = byId('open-proposals');
+        btn.hidden = false;
+        var count = byId('proposals-count');
+        if (count) count.textContent = String(state.proposals.length);
+        renderProposals();
+      }
+
+      function renderProposals() {
+        var body = byId('proposals-body');
+        if (!state.proposals.length) {
+          body.innerHTML = '<p class="auth-note">Ingen forslag venter nå.</p>';
+          return;
+        }
+        body.innerHTML = state.proposals.map(function (proposal) {
+          var target = proposal.head_name || proposal.payload.name || 'Nytt verk';
+          var info = proposal.type === 'coords'
+            ? 'Koordinater: ' + Number(proposal.payload.latitude).toFixed(6) + ', ' + Number(proposal.payload.longitude).toFixed(6)
+            : proposal.type === 'photo'
+              ? 'Nytt foto'
+              : proposal.type === 'new'
+                ? 'Nytt verk: ' + (proposal.payload.name || '') + ' · ' + (proposal.payload.zone || '')
+                : (proposal.payload.note || '');
+          return '<div class="proposal-row" data-proposal="' + proposal.id + '">' +
+            '<div><b>' + esc(target) + '</b> <span class="status-dot" data-published="false">' + esc(proposal.type) + '</span>' +
+            '<p class="auth-note">' + esc(proposal.region_name) + ' · ' + esc(proposal.author_name) + ' · ' + esc(info) + '</p></div>' +
+            '<div class="proposal-actions">' +
+              '<button class="btn btn-primary btn-sm" type="button" data-approve="' + proposal.id + '">Godkjenn</button>' +
+              '<button class="btn btn-danger btn-sm" type="button" data-reject="' + proposal.id + '">Avvis</button>' +
+            '</div></div>';
+        }).join('');
+      }
+
+      async function reviewProposal(id, action) {
+        try {
+          await apiRequest('POST', '/admin/proposals/' + id + '/' + action, {});
+          toast(action === 'approve' ? 'Forslag godkjent' : 'Forslag avvist');
+          await loadProposals();
+          await listHeads();
+        } catch (error) {
+          toast(error.message || 'Kunne ikke behandle forslaget');
+        }
+      }
+
+      function downloadExport(format) {
+        if (!isAdminRole()) return;
+        window.location.href = API + '/admin/export?format=' + encodeURIComponent(format);
       }
 
       /* ---------- Map ---------- */
@@ -773,6 +1179,7 @@
         }
         state.headsLayer = L.layerGroup().addTo(state.map);
         state.heads.forEach(function (head) {
+          if (head.latitude === null || head.longitude === null) return;
           if (!isFinite(head.latitude) || !isFinite(head.longitude)) return;
           L.circleMarker([head.latitude, head.longitude], {
             radius: 5, color: '#ffffff', weight: 1.4,
@@ -837,14 +1244,17 @@
         list.innerHTML = heads.map(function (h) {
           var url = photoUrl(h.image_path);
           var thumb = url
-            ? '<img class="head-thumb" src="' + esc(url) + '" alt="" width="54" height="44" loading="lazy">'
+            ? '<img class="head-thumb" src="' + esc(url) + '" alt="" width="54" height="44" loading="lazy" onerror="this.style.display=\'none\'">'
             : '<span class="head-thumb head-thumb--empty" aria-hidden="true">Ingen</span>';
+          var coords = h.missing_coords
+            ? 'Mangler koordinater'
+            : Number(h.latitude).toFixed(4) + ', ' + Number(h.longitude).toFixed(4);
           return '<li>' +
             '<button class="head-item" type="button" data-id="' + esc(h.id) + '" aria-current="' + String(h.id === state.editingId) + '">' +
               thumb +
               '<span class="head-body">' +
                 '<b>' + esc(h.name) + '</b>' +
-                '<span>' + esc(h.region_name || h.region) + ' · ' + Number(h.latitude).toFixed(4) + ', ' + Number(h.longitude).toFixed(4) + '</span>' +
+                '<span>' + esc(h.region_name || h.region) + ' · ' + coords + '</span>' +
               '</span>' +
               '<span class="status-dot" data-published="' + String(Boolean(h.published)) + '">' + statusLabel(h) + '</span>' +
             '</button>' +
@@ -923,8 +1333,9 @@
         byId('title').value = head ? head.name || '' : '';
         byId('region').value = head ? head.region || 'flekkefjord' : 'flekkefjord';
         byId('zone').value = head ? head.zone || '' : '';
-        byId('lat').value = head ? Number(head.latitude).toFixed(6) : '58.298900';
-        byId('lng').value = head ? Number(head.longitude).toFixed(6) : '6.660500';
+        var hasCoords = Boolean(head) && head.latitude !== null && head.longitude !== null;
+        byId('lat').value = hasCoords ? Number(head.latitude).toFixed(6) : '';
+        byId('lng').value = hasCoords ? Number(head.longitude).toFixed(6) : '';
         byId('hint').value = head ? head.hint || '' : '';
         byId('story').value = head ? head.description || '' : '';
         byId('published').checked = head ? Boolean(head.published) : false;
@@ -936,13 +1347,15 @@
         byId('photo-input').value = '';
 
         byId('editor-title').textContent = head ? 'Rediger jernhode' : 'Nytt jernhode';
-        byId('editor-sub').textContent = head ? 'Oppdater feltene og lagre.' : 'Fyll ut og publiser når det er klart.';
+        byId('editor-sub').textContent = head ? 'Oppdater feltene og lagre.' : 'Fyll ut. Nye verk lagres som kladd til du publiserer.';
         byId('delete-btn').hidden = !head;
         byId('form-error').hidden = true;
-        byId('map-coords').textContent = Number(byId('lat').value).toFixed(4) + ', ' + Number(byId('lng').value).toFixed(4);
+        byId('map-coords').textContent = hasCoords
+          ? Number(byId('lat').value).toFixed(4) + ', ' + Number(byId('lng').value).toFixed(4)
+          : 'Mangler koordinater';
 
         updatePhotoPreview();
-        setPoint(Number(byId('lat').value), Number(byId('lng').value), true);
+        if (hasCoords) setPoint(Number(byId('lat').value), Number(byId('lng').value), true);
         renderList();
         byId('title').focus();
       }
@@ -956,8 +1369,14 @@
         var errors = [];
         if (!values.name) errors.push({ field: 'title', message: 'Tittel må fylles ut.' });
         if (!values.region) errors.push({ field: 'region', message: 'Velg en region.' });
-        if (!isFinite(values.lat) || values.lat < -90 || values.lat > 90) errors.push({ field: 'lat', message: 'Breddegrad må være mellom -90 og 90.' });
-        if (!isFinite(values.lng) || values.lng < -180 || values.lng > 180) errors.push({ field: 'lng', message: 'Lengdegrad må være mellom -180 og 180.' });
+        var hasLat = values.lat !== null;
+        var hasLng = values.lng !== null;
+        if (hasLat !== hasLng) {
+          errors.push({ field: 'lat', message: 'Fyll ut både breddegrad og lengdegrad, eller la begge stå tomme.' });
+        } else if (hasLat) {
+          if (values.lat < -90 || values.lat > 90) errors.push({ field: 'lat', message: 'Breddegrad må være mellom -90 og 90.' });
+          if (values.lng < -180 || values.lng > 180) errors.push({ field: 'lng', message: 'Lengdegrad må være mellom -180 og 180.' });
+        }
         return errors;
       }
 
@@ -982,8 +1401,8 @@
           name: byId('title').value.trim(),
           region: byId('region').value,
           zone: byId('zone').value.trim(),
-          lat: Number(byId('lat').value),
-          lng: Number(byId('lng').value),
+          lat: byId('lat').value === '' ? null : Number(byId('lat').value),
+          lng: byId('lng').value === '' ? null : Number(byId('lng').value),
           hint: byId('hint').value.trim(),
           story: byId('story').value.trim(),
           published: byId('published').checked,
@@ -1001,6 +1420,27 @@
         showFormErrors(errors);
         if (errors.length) return;
 
+        var payload = {
+          name: values.name,
+          region: values.region,
+          zone: values.zone,
+          latitude: values.lat,
+          longitude: values.lng,
+          hint: values.hint,
+          description: values.story,
+          published: values.published,
+          publish_at: values.publish_at
+        };
+
+        // F2.5 · campo sin red: el borrador (y la foto) esperan en IndexedDB.
+        if (!navigator.onLine) {
+          if (await enqueue('head', payload, state.pendingFile)) {
+            toast('Lagret offline. Synkroniser når du har dekning.');
+            fillForm(null);
+          }
+          return;
+        }
+
         state.busy = true;
         var saveBtn = byId('save-btn');
         saveBtn.disabled = true;
@@ -1011,17 +1451,6 @@
         var wasPublished = Boolean(previous && previous.published);
 
         try {
-          var payload = {
-            name: values.name,
-            region: values.region,
-            zone: values.zone,
-            latitude: values.lat,
-            longitude: values.lng,
-            hint: values.hint,
-            description: values.story,
-            published: values.published,
-            publish_at: values.publish_at
-          };
           var head = await saveHead(payload);
 
           if (state.pendingFile) {
@@ -1039,6 +1468,14 @@
             toast('Publisert. Web Push aktiveres i F3.');
           }
         } catch (error) {
+          // Fallo de red (no error HTTP de validación): a la cola, no a la basura.
+          if (error instanceof TypeError || error.name === 'TypeError') {
+            if (await enqueue('head', payload, state.pendingFile)) {
+              toast('Uten kontakt med serveren: lagret offline.');
+              fillForm(null);
+            }
+            return;
+          }
           var details = error.details && error.details.length
             ? error.details.map(function (d) { return { field: 'title', message: d.message }; })
             : [{ field: 'title', message: error.message || 'Ukjent feil ved lagring.' }];
@@ -1076,18 +1513,111 @@
         }
       }
 
+      /* ---------- Helper: propuestas desde el campo ---------- */
+      function renderHelperHeadOptions() {
+        var select = byId('helper-head');
+        if (!select) return;
+        var current = select.value;
+        select.innerHTML = '<option value="">– velg verk –</option>' + state.heads.map(function (head) {
+          return '<option value="' + esc(head.id) + '">' + esc(head.name) + ' · ' + esc(head.zone || head.region || '') + '</option>';
+        }).join('');
+        if (state.helperHeadId) select.value = String(state.helperHeadId);
+        else if (current) select.value = current;
+      }
+
+      async function onHelperSubmit(event) {
+        event.preventDefault();
+        var type = byId('helper-type').value;
+        var headId = byId('helper-head').value;
+        var photo = byId('helper-photo').files && byId('helper-photo').files[0];
+        var payload = { type: type };
+        if (headId) payload.head_id = headId;
+
+        if (type === 'new') {
+          payload.region = 'knaben';
+          payload.name = byId('helper-name').value.trim();
+          if (!payload.name) { toast('Skriv navn på det nye verket'); return; }
+        }
+        if (type === 'coords' || type === 'new') {
+          var lat = byId('helper-lat').value;
+          var lng = byId('helper-lng').value;
+          if (lat !== '' && lng !== '') {
+            payload.latitude = Number(lat);
+            payload.longitude = Number(lng);
+          }
+        }
+        if (type === 'report') payload.note = byId('helper-note').value.trim();
+        if (type === 'photo' && !photo) { toast('Velg et bilde først'); return; }
+
+        if (!navigator.onLine) {
+          if (await enqueue('proposal', payload, photo || null)) {
+            toast('Forslaget ligger offline. Synkroniser når du har dekning.');
+            byId('helper-form').reset();
+          }
+          return;
+        }
+        var btn = byId('helper-save');
+        btn.disabled = true;
+        try {
+          await sendProposal(payload, photo || null);
+          byId('helper-form').reset();
+          toast('Forslag sendt til Christian');
+        } catch (error) {
+          if (error instanceof TypeError || error.name === 'TypeError') {
+            if (await enqueue('proposal', payload, photo || null)) {
+              toast('Uten kontakt: forslaget ligger offline.');
+              byId('helper-form').reset();
+            }
+          } else {
+            toast(error.message || 'Kunne ikke sende forslaget');
+          }
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      /* ---------- Campo: pestañas móviles ---------- */
+      function applyMobileTab(tab) {
+        state.mobileTab = tab;
+        document.body.setAttribute('data-mobile-tab', tab);
+        Array.prototype.forEach.call(byId('mobile-tabs').querySelectorAll('[data-tab]'), function (btn) {
+          btn.setAttribute('aria-pressed', String(btn.getAttribute('data-tab') === tab));
+        });
+        if (tab === 'kart' && state.map) setTimeout(function () { state.map.invalidateSize(); }, 60);
+      }
+
       /* ---------- Boot ---------- */
       async function enterStudio() {
         byId('auth-screen').hidden = true;
         byId('studio').hidden = false;
         byId('studio').focus();
         setMode();
+        var role = state.user ? state.user.role : 'visitor';
+        document.body.setAttribute('data-role', role);
         byId('logout-btn').hidden = false;
-        await listHeads();
+        byId('open-grunnlag').hidden = false;
+        byId('field-status-text').textContent = role === 'helper'
+          ? 'Feltmodus: forslag sendes til Christian for godkjenning.'
+          : 'Feltmodus: nye verk lagres som kladd; «Publisert» bestemmer når de vises.';
+        applyMobileTab('felt');
+
+        if (isAdminRole()) {
+          byId('open-stats').disabled = false;
+          await loadRegions();
+          await listHeads();
+          await loadProposals();
+        } else {
+          await listHeads();
+        }
         renderList();
-        fillForm(null);
+        if (isAdminRole()) {
+          fillForm(null);
+        } else {
+          renderHelperHeadOptions();
+        }
         if (!state.map) initMap();
         setTimeout(function () { if (state.map) state.map.invalidateSize(); }, 80);
+        await refreshQueue();
       }
 
       async function boot() {
@@ -1148,9 +1678,87 @@
 
       byId('head-list').addEventListener('click', function (e) {
         var item = e.target.closest('[data-id]');
-        if (item) openEditor(item.getAttribute('data-id'));
+        if (!item) return;
+        if (isHelperRole()) {
+          var id = item.getAttribute('data-id');
+          state.helperHeadId = id;
+          byId('helper-head').value = id;
+          toast('Verk valgt for forslag');
+          return;
+        }
+        openEditor(item.getAttribute('data-id'));
       });
 
+      /* ---------- F2.5 · eventos de campo ---------- */
+      byId('mobile-tabs').addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-tab]');
+        if (btn) applyMobileTab(btn.getAttribute('data-tab'));
+      });
+
+      function requestGpsFix(button, accuracyEl) {
+        if (!navigator.geolocation) {
+          toast('Nettleseren støtter ikke posisjon. Skriv koordinatene manuelt.');
+          return;
+        }
+        if (button) button.disabled = true;
+        var original = button ? button.textContent : '';
+        if (button) button.textContent = 'Henter GPS …';
+        navigator.geolocation.getCurrentPosition(function (position) {
+          setPoint(position.coords.latitude, position.coords.longitude, true);
+          var accuracy = Math.round(position.coords.accuracy);
+          if (accuracyEl) accuracyEl.textContent = '± ' + accuracy + ' m';
+          if (button) { button.disabled = false; button.textContent = original; }
+          toast('Posisjon hentet (± ' + accuracy + ' m)');
+        }, function (error) {
+          if (button) { button.disabled = false; button.textContent = original; }
+          var message = error.code === 1
+            ? 'Posisjon ble avslått. Tillat posisjon i nettleseren, eller skriv koordinatene manuelt.'
+            : 'Kunne ikke hente posisjon. Skriv koordinatene manuelt.';
+          toast(message);
+        }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+      }
+
+      byId('gps-field-btn').addEventListener('click', function () {
+        requestGpsFix(byId('gps-field-btn'), byId('gps-accuracy'));
+      });
+
+      byId('use-gps').addEventListener('click', function () {
+        requestGpsFix(byId('use-gps'), byId('gps-accuracy'));
+      });
+
+      byId('helper-form').addEventListener('submit', onHelperSubmit);
+
+      byId('open-proposals').addEventListener('click', function () {
+        renderProposals();
+        byId('proposals-dialog').showModal();
+      });
+      byId('proposals-close').addEventListener('click', function () { byId('proposals-dialog').close(); });
+      byId('proposals-body').addEventListener('click', function (e) {
+        var approve = e.target.closest('[data-approve]');
+        var reject = e.target.closest('[data-reject]');
+        if (approve) reviewProposal(approve.getAttribute('data-approve'), 'approve');
+        if (reject) reviewProposal(reject.getAttribute('data-reject'), 'reject');
+      });
+
+      byId('export-csv').addEventListener('click', function () { downloadExport('csv'); });
+      byId('export-geojson').addEventListener('click', function () { downloadExport('geojson'); });
+
+      byId('open-grunnlag').addEventListener('click', function () { byId('grunnlag-dialog').showModal(); });
+      byId('grunnlag-close').addEventListener('click', function () { byId('grunnlag-dialog').close(); });
+
+      ['sync-btn', 'sync-btn-mobile'].forEach(function (id) {
+        byId(id).addEventListener('click', syncQueue);
+      });
+
+      window.addEventListener('online', function () {
+        toast('Tilbake på nett: synkroniserer feltdata');
+        syncQueue();
+      });
+      window.addEventListener('offline', function () {
+        toast('Offline: nye verk lagres på enheten');
+      });
+
+      boot();
       byId('search').addEventListener('input', function (e) {
         state.query = e.target.value;
         renderList();
@@ -1208,32 +1816,8 @@
         setPoint(58.2989, 6.6605, true);
       });
 
-      byId('use-gps').addEventListener('click', function () {
-        var btn = byId('use-gps');
-        if (!navigator.geolocation) {
-          toast('Nettleseren støtter ikke posisjon. Skriv koordinatene manuelt.');
-          return;
-        }
-        btn.disabled = true;
-        var original = btn.textContent;
-        btn.textContent = 'Henter posisjon …';
-        navigator.geolocation.getCurrentPosition(function (position) {
-          setPoint(position.coords.latitude, position.coords.longitude, true);
-          btn.disabled = false;
-          btn.textContent = original;
-          toast('Posisjon hentet (' + Math.round(position.coords.accuracy) + ' m nøyaktighet)');
-        }, function (error) {
-          btn.disabled = false;
-          btn.textContent = original;
-          var message = error.code === 1
-            ? 'Posisjon ble avslått. Tillat posisjon i nettleseren, eller skriv koordinatene manuelt.'
-            : 'Kunne ikke hente posisjon. Skriv koordinatene manuelt.';
-          toast(message);
-        }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
-      });
-
-      boot();
     })();
   </script>
 </body>
 </html>
+

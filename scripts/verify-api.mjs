@@ -1,4 +1,4 @@
-// Verificación de la API (F0 + F1) contra el entorno local ya arrancado.
+// VerificaciÃ³n de la API (F0 + F1) contra el entorno local ya arrancado.
 // Uso: node scripts/verify-api.mjs   (requiere `scripts/local-env.ps1 start`)
 const BASE = process.env.API_BASE || 'http://127.0.0.1:8081';
 
@@ -18,7 +18,8 @@ async function request(method, path, { body, cookie, headers = {} } = {}) {
     text,
     json,
     type: response.headers.get('content-type') || '',
-    setCookie: response.headers.get('set-cookie') || ''
+    setCookie: response.headers.get('set-cookie') || '',
+    disposition: response.headers.get('content-disposition') || ''
   };
 }
 
@@ -43,7 +44,7 @@ function check(name, condition, detail) {
 }
 
 // ---------------------------------------------------------------------------
-// F0 · salud y catálogo
+// F0 Â· salud y catÃ¡logo
 // ---------------------------------------------------------------------------
 const health = await get('/api/health');
 check('health responde 200 JSON', health.status === 200 && health.json, { status: health.status, text: health.text.slice(0, 120) });
@@ -66,7 +67,7 @@ const nocors = await fetch(BASE + '/api/nope');
 check('ruta inexistente 404', nocors.status === 404);
 
 // ---------------------------------------------------------------------------
-// F1 · autenticación, sync, traspaso y GDPR
+// F1 Â· autenticaciÃ³n, sync, traspaso y GDPR
 // ---------------------------------------------------------------------------
 const runId = Date.now();
 const emailA = `f1-a-${runId}@example.com`;
@@ -78,7 +79,7 @@ check('hay al menos 3 cabezas para el test de sync', slugs.length === 3, slugs);
 const reg = await post('/api/auth/register', { email: emailA, password: passwordA, display_name: 'F1 Tester' });
 check('register crea la cuenta (201)', reg.status === 201 && reg.json?.ok === true, { status: reg.status, json: reg.json });
 check('register devuelve el usuario', reg.json?.user?.email === emailA && reg.json?.user?.display_name === 'F1 Tester', reg.json?.user);
-check('register deja sesión (cookie HttpOnly)', /jernhoder_session=/.test(reg.setCookie) && /HttpOnly/i.test(reg.setCookie), reg.setCookie);
+check('register deja sesiÃ³n (cookie HttpOnly)', /jernhoder_session=/.test(reg.setCookie) && /HttpOnly/i.test(reg.setCookie), reg.setCookie);
 const regCookie = sessionCookie(reg.setCookie);
 
 const regDup = await post('/api/auth/register', { email: emailA, password: passwordA });
@@ -98,24 +99,24 @@ check('GET /me devuelve perfil', me.status === 200 && me.json?.user?.email === e
 check('GET /me trae contadores', typeof me.json?.counts?.found === 'number' && typeof me.json?.counts?.total === 'number', me.json?.counts);
 
 const meNoAuth = await get('/api/me');
-check('GET /me sin sesión 401', meNoAuth.status === 401, meNoAuth.status);
+check('GET /me sin sesiÃ³n 401', meNoAuth.status === 401, meNoAuth.status);
 
 // --- PUT /me ---
 const upd = await put('/api/me', { display_name: 'F1 Renombrado', settings: { auto_hints: true, high_contrast: false } }, loginCookie);
 check('PUT /me actualiza nombre y preferencias', upd.status === 200 && upd.json?.user?.display_name === 'F1 Renombrado' && upd.json?.settings?.auto_hints === true, upd.json);
 
-// --- sync: merge idempotente sin pérdida ---
+// --- sync: merge idempotente sin pÃ©rdida ---
 const sync1 = await post('/api/sync', {
   visits: [
     { head_slug: slugs[0], found_at: '2026-12-10T00:00:00Z', source: 'gps' },
     { head_slug: slugs[1], found_at: '2026-12-10T00:05:00Z', source: 'manual' }
   ],
   user_settings: { auto_hints: true, high_contrast: false },
-  bucketlist: [{ client_id: 'b-sync-1', title: 'Test mål', meta: '3,4 km', done: false }]
+  bucketlist: [{ client_id: 'b-sync-1', title: 'Test mÃ¥l', meta: '3,4 km', done: false }]
 }, loginCookie);
 check('sync guarda 2 visitas', sync1.status === 200 && sync1.json?.visits?.length === 2, { status: sync1.status, json: sync1.json });
 check('sync devuelve preferencias fusionadas', sync1.json?.user_settings?.auto_hints === true, sync1.json?.user_settings);
-check('sync devuelve bucketlist', sync1.json?.bucketlist?.length === 1 && sync1.json?.bucketlist?.[0]?.title === 'Test mål', sync1.json?.bucketlist);
+check('sync devuelve bucketlist', sync1.json?.bucketlist?.length === 1 && sync1.json?.bucketlist?.[0]?.title === 'Test mÃ¥l', sync1.json?.bucketlist);
 
 const sync2 = await post('/api/sync', {
   visits: [
@@ -123,7 +124,7 @@ const sync2 = await post('/api/sync', {
     { head_slug: slugs[2], found_at: '2026-12-10T00:10:00Z' }
   ],
   user_settings: { auto_hints: true },
-  bucketlist: [{ client_id: 'b-sync-1', title: 'Test mål', meta: '3,4 km', done: true }]
+  bucketlist: [{ client_id: 'b-sync-1', title: 'Test mÃ¥l', meta: '3,4 km', done: true }]
 }, loginCookie);
 check('sync mergea sin perder cabezas (3)', sync2.status === 200 && sync2.json?.visits?.length === 3, { status: sync2.status, json: sync2.json });
 const syncedSlugs = (sync2.json?.visits || []).map(v => v.head_slug).sort();
@@ -134,21 +135,21 @@ check('sync de bucketlist es idempotente (1 item actualizado)', sync2.json?.buck
 // --- transfer: crear + reclamar (un solo uso) ---
 const tr = await post('/api/transfer/create', {
   visits: [{ head_slug: slugs[0], found_at: '2026-12-10T00:00:00Z' }],
-  bucketlist: [{ id: 'bx', title: 'Overført mål', meta: '', done: false }]
+  bucketlist: [{ id: 'bx', title: 'OverfÃ¸rt mÃ¥l', meta: '', done: false }]
 });
-check('transfer/create devuelve un código', tr.status === 201 && /^[A-Z2-9]{6}$/.test(tr.json?.code || ''), tr.json);
+check('transfer/create devuelve un cÃ³digo', tr.status === 201 && /^[A-Z2-9]{6}$/.test(tr.json?.code || ''), tr.json);
 check('transfer/create muestra formato FH-4829', /^[A-Z2-9]{2}-[A-Z2-9]{4}$/.test(tr.json?.display || ''), tr.json?.display);
 const code = tr.json?.code;
 
 const claim = await post('/api/transfer/claim', { code });
 check('transfer/claim devuelve el progreso', claim.status === 200 && claim.json?.transfer?.visits?.length === 1 && claim.json?.transfer?.visits?.[0]?.head_slug === slugs[0], claim.json);
-check('transfer/claim trae bucketlist', claim.json?.transfer?.bucketlist?.length === 1 && claim.json?.transfer?.bucketlist?.[0]?.title === 'Overført mål', claim.json?.transfer?.bucketlist);
+check('transfer/claim trae bucketlist', claim.json?.transfer?.bucketlist?.length === 1 && claim.json?.transfer?.bucketlist?.[0]?.title === 'OverfÃ¸rt mÃ¥l', claim.json?.transfer?.bucketlist);
 
 const claimAgain = await post('/api/transfer/claim', { code });
-check('transfer/claim es de un solo uso (2º claim 404)', claimAgain.status === 404 && claimAgain.json?.error?.code === 'invalid_code', claimAgain.status);
+check('transfer/claim es de un solo uso (2Âº claim 404)', claimAgain.status === 404 && claimAgain.json?.error?.code === 'invalid_code', claimAgain.status);
 
 const claimBad = await post('/api/transfer/claim', { code: 'ZZ-0000' });
-check('transfer/claim rechaza código inválido', claimBad.status === 404 && claimBad.json?.error?.code === 'invalid_code', claimBad.status);
+check('transfer/claim rechaza cÃ³digo invÃ¡lido', claimBad.status === 404 && claimBad.json?.error?.code === 'invalid_code', claimBad.status);
 
 // --- export GDPR ---
 const exp = await get('/api/me/export', loginCookie);
@@ -165,7 +166,7 @@ for (let i = 0; i < 5; i++) {
   if (attempt.status !== 401) { sixthStatus = attempt.status; break; }
 }
 const blocked = await post('/api/auth/login', { email: emailB, password: 'clave-falsa' });
-check('rate limit: 6º intento por email responde 429', blocked.status === 429 && blocked.json?.error?.code === 'rate_limited', { status: blocked.status, json: blocked.json });
+check('rate limit: 6Âº intento por email responde 429', blocked.status === 429 && blocked.json?.error?.code === 'rate_limited', { status: blocked.status, json: blocked.json });
 
 // --- logout ---
 const logout = await post('/api/auth/logout', {}, loginCookie);
@@ -175,7 +176,7 @@ const meAfterLogout = await get('/api/me', loginCookie);
 check('GET /me tras logout 401', meAfterLogout.status === 401, meAfterLogout.status);
 
 // --- borrado de cuenta (soft delete) ---
-// Login de nuevo (además limpia el rate limit de IP dejado por el test anterior).
+// Login de nuevo (ademÃ¡s limpia el rate limit de IP dejado por el test anterior).
 const loginAgain = await post('/api/auth/login', { email: emailA, password: passwordA });
 check('login de nuevo para borrar cuenta', loginAgain.status === 200, loginAgain.status);
 const delCookie = sessionCookie(loginAgain.setCookie);
@@ -187,45 +188,43 @@ const meAfterDelete = await get('/api/me', delCookie);
 check('GET /me tras borrar 401', meAfterDelete.status === 401, meAfterDelete.status);
 
 // ---------------------------------------------------------------------------
-// F2 · panel del artista: roles, CRUD, foto, audit_log y visibilidad
+// F2 Â· panel del artista: roles, CRUD, foto, audit_log y visibilidad
 // ---------------------------------------------------------------------------
 const adminLogin = await post('/api/auth/login', { email: 'admin@jernhoder.local', password: 'jernhoder-admin' });
 check('login admin (seed) con rol admin', adminLogin.status === 200 && adminLogin.json?.user?.role === 'admin', { status: adminLogin.status, user: adminLogin.json?.user });
 const adminCookie = sessionCookie(adminLogin.setCookie);
 
-// visitor: 403; sin sesión: 401
+const artistLogin = await post('/api/auth/login', { email: 'artist@jernhoder.local', password: 'jernhoder-artist' });
+const artistCookie = sessionCookie(artistLogin.setCookie);
+check('login artist (seed)', artistLogin.status === 200 && artistLogin.json?.user?.role === 'artist', artistLogin.status);
+
+// visitor: 403; sin sesiÃ³n: 401
 const visitorEmail = `f2-visitor-${runId}@example.com`;
 const visitorReg = await post('/api/auth/register', { email: visitorEmail, password: 'visitor-pass-1' });
 const visitorCookie = sessionCookie(visitorReg.setCookie);
 const visitorDenied = await get('/api/admin/heads', visitorCookie);
 check('visitor recibe 403 en /api/admin/heads', visitorDenied.status === 403 && visitorDenied.json?.error?.code === 'forbidden', visitorDenied.status);
 const noSession = await get('/api/admin/heads');
-check('sin sesión recibe 401 en /api/admin/heads', noSession.status === 401, noSession.status);
-
-// artist también entra
-const artistLogin = await post('/api/auth/login', { email: 'artist@jernhoder.local', password: 'jernhoder-artist' });
-const artistCookie = sessionCookie(artistLogin.setCookie);
-const artistList = await get('/api/admin/heads', artistCookie);
-check('login artist puede listar el panel', artistLogin.status === 200 && artistList.status === 200, { login: artistLogin.status, list: artistList.status });
+check('sin sesiÃ³n recibe 401 en /api/admin/heads', noSession.status === 401, noSession.status);
 
 // lista completa (incluye borradores)
 const adminList = await get('/api/admin/heads', adminCookie);
 check('GET /api/admin/heads lista completa', adminList.status === 200 && Array.isArray(adminList.json?.heads) && adminList.json.heads.length >= 103, adminList.status);
 
-// crear borrador
+// crear borrador en colecciÃ³n ABIERTA (Knaben); Flekkefjord estÃ¡ cerrado (F2.5)
 const draftName = `F2 test ${runId}`;
 const created = await post('/api/admin/heads', {
-  name: draftName, region: 'flekkefjord', zone: 'Sentrum',
+  name: draftName, region: 'knaben', zone: 'Knaben',
   latitude: 58.3001, longitude: 6.6601, hint: 'Testhint', description: 'Testhistorie', published: false
 }, adminCookie);
 const headId = created.json?.head?.id;
 const headSlug = created.json?.head?.slug;
-check('POST /api/admin/heads crea borrador (201)', created.status === 201 && created.json?.ok === true && Boolean(headId), { status: created.status, json: created.json });
+check('POST /api/admin/heads crea borrador en colecciÃ³n abierta (201)', created.status === 201 && created.json?.ok === true && Boolean(headId), { status: created.status, json: created.json });
 
 const badCreate = await post('/api/admin/heads', { name: '', region: 'nope', latitude: 999, longitude: 999 }, adminCookie);
 check('POST /api/admin/heads valida (422)', badCreate.status === 422 && badCreate.json?.error?.code === 'validation_failed', badCreate.status);
 
-// borrador fuera de la API pública
+// borrador fuera de la API pÃºblica
 const publicDraft = await get('/api/heads?limit=1000');
 check('borrador no visible en GET /api/heads', !(publicDraft.json?.heads || []).some(h => h.slug === headSlug), headSlug);
 
@@ -250,26 +249,154 @@ badForm.append('photo', new Blob([Buffer.from('<script>alert(1)</script>')], { t
 const badPhoto = await fetch(BASE + `/api/admin/heads/${headId}/photos`, { method: 'POST', headers: { Cookie: adminCookie }, body: badForm });
 check('rechaza subida que no es imagen (415)', badPhoto.status === 415, badPhoto.status);
 
-// publicar ahora → visible
+// publicar ahora â†’ visible
 const published = await post(`/api/admin/heads/${headId}/publish`, { published: true, publish_at: null }, adminCookie);
 const publicNow = await get('/api/heads?limit=1000');
 check('publicar ahora hace visible en GET /api/heads', published.status === 200 && (publicNow.json?.heads || []).some(h => h.slug === headSlug), { status: published.status, visible: (publicNow.json?.heads || []).some(h => h.slug === headSlug) });
 
-// programar en el futuro → aún no visible
+// programar en el futuro â†’ aÃºn no visible
 const future = new Date(Date.now() + 3600 * 1000).toISOString();
 const scheduled = await post(`/api/admin/heads/${headId}/publish`, { published: true, publish_at: future }, adminCookie);
 const publicScheduled = await get('/api/heads?limit=1000');
-check('programar en futuro no visible aún', scheduled.status === 200 && !(publicScheduled.json?.heads || []).some(h => h.slug === headSlug), { status: scheduled.status, visible: (publicScheduled.json?.heads || []).some(h => h.slug === headSlug) });
+check('programar en futuro no visible aÃºn', scheduled.status === 200 && !(publicScheduled.json?.heads || []).some(h => h.slug === headSlug), { status: scheduled.status, visible: (publicScheduled.json?.heads || []).some(h => h.slug === headSlug) });
 
 // audit_log
 const auditResp = await get('/api/admin/audit', adminCookie);
 const auditActions = (auditResp.json?.entries || []).map(e => e.action);
 check('audit_log registra create/update/photo/publish', auditResp.status === 200 && ['head.create', 'head.update', 'head.photo', 'head.publish'].every(a => auditActions.indexOf(a) !== -1), auditActions.slice(0, 8));
 
-// borrar
+// borrar (soft delete desde F2.5)
 const removed = await delReq(`/api/admin/heads/${headId}`, adminCookie);
 const afterDelete = await get('/api/heads?limit=1000');
-check('DELETE /api/admin/heads/{id} elimina', removed.status === 200 && !(afterDelete.json?.heads || []).some(h => h.slug === headSlug), { status: removed.status, visible: (afterDelete.json?.heads || []).some(h => h.slug === headSlug) });
+check('DELETE /api/admin/heads/{id} hace soft delete y sale del pÃºblico', removed.status === 200 && removed.json?.soft === true && !(afterDelete.json?.heads || []).some(h => h.slug === headSlug), { status: removed.status, json: removed.json });
+
+const adminAfterDelete = await get('/api/admin/heads', adminCookie);
+check('soft delete desaparece del panel por defecto', !(adminAfterDelete.json?.heads || []).some(h => h.id === headId), headId);
+const adminWithDeleted = await get(`/api/admin/heads?include_deleted=1`, adminCookie);
+check('include_deleted=1 recupera la fila borrada', (adminWithDeleted.json?.heads || []).some(h => h.id === headId && h.deleted_at), headId);
+
+// ---------------------------------------------------------------------------
+// F2.5 Â· Archivo maestro: colecciones cerradas, 107 obras, helpers y export
+// ---------------------------------------------------------------------------
+const regionsResp = await get('/api/admin/regions', adminCookie);
+const regions = regionsResp.json?.regions || [];
+const flekkefjord = regions.find(r => r.slug === 'flekkefjord');
+const knaben = regions.find(r => r.slug === 'knaben');
+check('GET /api/admin/regions lista colecciones', regionsResp.status === 200 && regions.length >= 4, regions.length);
+check('flekkefjord estÃ¡ cerrada', flekkefjord?.status === 'closed', flekkefjord);
+check('knaben estÃ¡ abierta', knaben?.status === 'open', knaben);
+
+const closedCreate = await post('/api/admin/heads', {
+  name: `Cerrada ${runId}`, region: 'flekkefjord', latitude: 58.3, longitude: 6.66
+}, adminCookie);
+check('crear en colecciÃ³n cerrada da 409', closedCreate.status === 409 && closedCreate.json?.error?.code === 'region_closed', { status: closedCreate.status, json: closedCreate.json });
+
+// corregir una obra existente de la colecciÃ³n cerrada SÃ se permite (PUT)
+const closedHead = (adminList.json?.heads || []).find(h => h.region === 'flekkefjord');
+const closedFix = await put(`/api/admin/heads/${closedHead.id}`, {
+  name: closedHead.name, zone: closedHead.zone,
+  latitude: closedHead.latitude, longitude: closedHead.longitude,
+  hint: closedHead.hint || 'Korrigert i test', description: closedHead.description || '', published: closedHead.published
+}, adminCookie);
+check('PUT en colecciÃ³n cerrada permite corregir', closedFix.status === 200, closedFix.status);
+
+// obra nueva ABIERTA sin coordenadas (pendiente de GPS): visible en panel, oculta al pÃºblico
+const pendingCreate = await post('/api/admin/heads', { name: `Pendiente ${runId}`, region: 'knaben', zone: 'Knaben', hint: '', description: '' }, adminCookie);
+const pendingId = pendingCreate.json?.head?.id;
+const pendingSlug = pendingCreate.json?.head?.slug;
+check('crear obra sin coordenadas en colecciÃ³n abierta (201)', pendingCreate.status === 201 && pendingCreate.json?.head?.missing_coords === true, { status: pendingCreate.status, head: pendingCreate.json?.head });
+const publicPending = await get('/api/heads?limit=1000');
+check('obra sin coordenadas no aparece en /api/heads', !(publicPending.json?.heads || []).some(h => h.slug === pendingSlug), pendingSlug);
+const adminPending = await get('/api/admin/heads', adminCookie);
+check('obra sin coordenadas sÃ­ aparece en /api/admin/heads', (adminPending.json?.heads || []).some(h => h.id === pendingId && h.missing_coords === true), pendingId);
+
+// helper: login y 403 en todas las rutas de ediciÃ³n directa
+const helperLogin = await post('/api/auth/login', { email: 'helper@jernhoder.local', password: 'jernhoder-helper' });
+const helperCookie = sessionCookie(helperLogin.setCookie);
+check('login helper (seed) con rol helper', helperLogin.status === 200 && helperLogin.json?.user?.role === 'helper', { status: helperLogin.status, user: helperLogin.json?.user });
+const helperAdmin = await get('/api/admin/heads', helperCookie);
+check('helper recibe 403 en /api/admin/heads', helperAdmin.status === 403 && helperAdmin.json?.error?.code === 'forbidden', helperAdmin.status);
+const helperCreate = await post('/api/admin/heads', { name: 'No permitido', region: 'knaben', latitude: 58.3, longitude: 6.6 }, helperCookie);
+check('helper recibe 403 al crear directamente', helperCreate.status === 403, helperCreate.status);
+const helperDelete = await delReq(`/api/admin/heads/${pendingId}`, helperCookie);
+check('helper recibe 403 al borrar', helperDelete.status === 403, helperDelete.status);
+const helperExport = await get('/api/admin/export?format=csv', helperCookie);
+check('helper recibe 403 en export', helperExport.status === 403, helperExport.status);
+
+// helper propone coordenadas â†’ artist aprueba â†’ se aplican a la obra
+const coordsProposal = await post('/api/helper/proposals', {
+  type: 'coords', head_id: pendingId, latitude: 58.310111, longitude: 6.670222
+}, helperCookie);
+const coordsProposalId = coordsProposal.json?.proposal?.id;
+check('helper crea propuesta de coordenadas (201)', coordsProposal.status === 201 && coordsProposal.json?.proposal?.status === 'pending', { status: coordsProposal.status, json: coordsProposal.json });
+const pendingList = await get('/api/admin/proposals?status=pending', adminCookie);
+check('artist/admin ve la propuesta pendiente', pendingList.status === 200 && (pendingList.json?.proposals || []).some(p => p.id === coordsProposalId), pendingList.status);
+const approved = await post(`/api/admin/proposals/${coordsProposalId}/approve`, {}, artistCookie);
+check('approve aplica la propuesta', approved.status === 200 && approved.json?.proposal?.status === 'approved', approved.status);
+const afterApprove = (await get('/api/admin/heads', adminCookie)).json?.heads?.find(h => h.id === pendingId);
+check('aprobar coordenadas actualiza la obra (lat/lng)', afterApprove && Math.abs(afterApprove.latitude - 58.310111) < 1e-6 && afterApprove.missing_coords === false, afterApprove);
+
+// helper propone foto â†’ admin aprueba â†’ image_path asignado
+const helperPhotoForm = new FormData();
+helperPhotoForm.append('type', 'photo');
+helperPhotoForm.append('head_id', String(pendingId));
+helperPhotoForm.append('photo', new Blob([png], { type: 'image/png' }), 'helper.png');
+const helperPhotoRes = await fetch(BASE + '/api/helper/proposals', { method: 'POST', headers: { Cookie: helperCookie }, body: helperPhotoForm });
+const helperPhotoJson = await helperPhotoRes.json().catch(() => null);
+const photoProposalId = helperPhotoJson?.proposal?.id;
+const photoApproved = await post(`/api/admin/proposals/${photoProposalId}/approve`, {}, adminCookie);
+check('flujo foto de helper aprobado', helperPhotoRes.status === 201 && photoApproved.status === 200, { create: helperPhotoRes.status, approve: photoApproved.status });
+const headWithPhoto = (await get('/api/admin/heads', adminCookie)).json?.heads?.find(h => h.id === pendingId);
+check('aprobar foto asigna image_path', Boolean(headWithPhoto?.image_path), headWithPhoto?.image_path);
+
+// helper propone obra nueva en colecciÃ³n abierta â†’ admin aprueba â†’ queda como Kladd (published=0)
+const newProposal = await post('/api/helper/proposals', {
+  type: 'new', region: 'knaben', name: `Helper verk ${runId}`, zone: 'Knaben', latitude: 58.32, longitude: 6.68
+}, helperCookie);
+const newProposalId = newProposal.json?.proposal?.id;
+check('helper propone obra nueva en colecciÃ³n abierta', newProposal.status === 201, newProposal.status);
+const newApproved = await post(`/api/admin/proposals/${newProposalId}/approve`, {}, adminCookie);
+check('admin aprueba obra nueva', newApproved.status === 200 && newApproved.json?.proposal?.status === 'approved', newApproved.status);
+const helperHeads = (await get('/api/admin/heads', adminCookie)).json?.heads || [];
+const helperHead = helperHeads.find(h => h.name === `Helper verk ${runId}`);
+check('obra nueva aprobada entra como Kladd (no publicada)', Boolean(helperHead) && helperHead.published === false, helperHead);
+
+// helper nueva propuesta en colecciÃ³n cerrada â†’ 409
+const closedNew = await post('/api/helper/proposals', {
+  type: 'new', region: 'flekkefjord', name: `Cerrada helper ${runId}`
+}, helperCookie);
+check('helper no puede proponer obra nueva en colecciÃ³n cerrada (409)', closedNew.status === 409 && closedNew.json?.error?.code === 'region_closed', closedNew.status);
+
+// rechazo de una propuesta
+const reportProposal = await post('/api/helper/proposals', { type: 'report', head_id: pendingId, note: 'Stien er gjengrodd.' }, helperCookie);
+const reportId = reportProposal.json?.proposal?.id;
+const rejected = await post(`/api/admin/proposals/${reportId}/reject`, {}, adminCookie);
+check('rechazar propuesta cambia estado', rejected.status === 200 && rejected.json?.proposal?.status === 'rejected', rejected.status);
+
+// audit_log registra las acciones F2.5
+const audit25 = await get('/api/admin/audit', adminCookie);
+const auditActions25 = (audit25.json?.entries || []).map(e => e.action);
+check('audit_log registra propuestas y borrado suave', ['proposal.create', 'proposal.approve', 'proposal.reject', 'head.delete'].every(a => auditActions25.indexOf(a) !== -1), auditActions25.slice(0, 10));
+
+// obra pendiente de coordenadas solo para verificar el export
+const exportPending = await post('/api/admin/heads', { name: `Export pending ${runId}`, region: 'knaben', zone: 'Knaben' }, adminCookie);
+const exportPendingId = exportPending.json?.head?.id;
+
+// export CSV + GeoJSON (incluye obras sin coordenadas, excluye borradas)
+const csvResp = await request('GET', '/api/admin/export?format=csv', { cookie: adminCookie });
+check('export CSV responde como descarga', csvResp.status === 200 && /text\/csv/i.test(csvResp.type) && /attachment/i.test(csvResp.disposition), { status: csvResp.status, type: csvResp.type, disposition: csvResp.disposition });
+check('export CSV incluye cabecera y una obra real', /breddegrad/.test(csvResp.text) && /Hommefjellet/.test(csvResp.text), csvResp.text.slice(0, 80));
+check('export CSV marca coordenadas pendientes', /mangler_koordinater/.test(csvResp.text) && csvResp.text.split(/\r?\n/).filter(line => line.split(';')[9] === '1').length >= 1, 'pending rows');
+
+const geoResp = await get('/api/admin/export?format=geojson', adminCookie);
+check('export GeoJSON responde FeatureCollection', geoResp.status === 200 && geoResp.json?.type === 'FeatureCollection' && (geoResp.json?.features || []).length >= 103, geoResp.status);
+check('GeoJSON conserva null geometry en obras sin coordenadas', (geoResp.json?.features || []).some(f => f.geometry === null), 'null geometry');
+check('export excluye la obra borrada', !(geoResp.json?.features || []).some(f => f.properties?.id === headId), headId);
+
+// limpieza: soft delete de lo creado en el test
+for (const id of [pendingId, helperHead?.id, exportPendingId].filter(Boolean)) {
+  await delReq(`/api/admin/heads/${id}`, adminCookie);
+}
 
 // limpieza del visitor de este test
 await delReq('/api/me', visitorCookie);
@@ -279,4 +406,6 @@ if (failures > 0) {
   console.error('\n' + failures + ' fallo(s) de la API');
   process.exit(1);
 }
-console.log('\nAPI OK · ' + BASE);
+console.log('\nAPI OK Â· ' + BASE);
+
+

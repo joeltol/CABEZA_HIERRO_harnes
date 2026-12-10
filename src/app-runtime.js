@@ -291,7 +291,7 @@
       },
       user: {
         name: 'Utforsker i Flekkefjord',
-        role: 'Lokal turgåer · Familie',
+        role: 'Lokal hodejeger · Familie',
         autoHints: true,
         highContrast: false,
         newHeadAlerts: false,
@@ -1237,7 +1237,7 @@
       { id: 'utforsk', num: '02', name: 'Utforsk', tab: 'utforsk' },
       { id: 'kart', num: '03', name: 'Topografisk kart', tab: 'kart' },
       { id: 'filtre', num: '04', name: 'Søk og filtre', tab: 'utforsk', hideBar: true },
-      { id: 'detaljer', num: '05', name: 'Kunstverk og tur', tab: 'utforsk', hideBar: true },
+      { id: 'detaljer', num: '05', name: 'Kunstverk og funn', tab: 'utforsk', hideBar: true },
       { id: 'profil_rute', num: '06', name: 'Høydeprofil', tab: 'utforsk', hideBar: true },
       { id: 'underveis', num: '07', name: 'Underveis', tab: 'kart', hideBar: true },
       { id: 'funnet', num: '08', name: 'Funnet og deling', tab: 'samling', hideBar: true },
@@ -3214,7 +3214,7 @@
                 <div class="welcome-wordmark">Jernhoder</div>
               </div>
               <div class="welcome-bottom">
-                <h1 class="welcome-title">Ut på tur,<br>oppdag kunsten.</h1>
+                <h1 class="welcome-title">Ut på hodejakt,<br>oppdag kunsten.</h1>
                 <p class="welcome-sub">107 jernhoder av Christian Sunde er gjemt i stein, skog og byrom rundt Flekkefjord — hvert hode med sitt eget uttrykk.</p>
                 <button class="btn welcome-btn" data-nav="utforsk">Begynn å utforske →</button>
                 <button class="guest-link" data-nav="utforsk">Utforsk uten innlogging</button>
@@ -3415,7 +3415,7 @@
             tabPanel = `
               <div class="consensus-card">
                 <div class="row between">
-                  <b style="font-size:13.5px">Oppsummering fra turgåere</b>
+                  <b style="font-size:13.5px">Oppsummering fra hodejegere</b>
                   <span class="pill-badge tabular">${consensus.total} svar</span>
                 </div>
                 <p class="xs muted mt-2">${consensus.summaryLine}</p>
@@ -3729,7 +3729,7 @@
               <div class="card mt-4">
                 <div style="border-radius:12px;overflow:hidden">${sculptureArtwork(1, 130)}</div>
                 <div class="row between mt-3">
-                  <b style="font-size:15px">Familiens helgetur</b>
+                  <b style="font-size:15px">Familiens hodejakt</b>
                   <span class="pill-badge tabular" id="team-pill">${state.sharedChallenge} av 5</span>
                 </div>
                 <div class="progress-track"><div class="progress-fill" id="team-fill" style="width:${sharedPct}%"></div></div>
@@ -3741,7 +3741,7 @@
               <h2 class="section-label">Minner fra turene</h2>
               <div class="trail-grid" style="grid-template-columns:repeat(3,1fr)">
                 <div class="card" style="text-align:center;padding:12px 6px">${icons.compass}<div class="xs mt-2"><b>Første funn</b></div></div>
-                <div class="card" style="text-align:center;padding:12px 6px">${icons.mountain}<div class="xs mt-2"><b>Ut på tur</b></div></div>
+                <div class="card" style="text-align:center;padding:12px 6px">${icons.mountain}<div class="xs mt-2"><b>Ut på hodejakt</b></div></div>
                 <div class="card" style="text-align:center;padding:12px 6px">${icons.users}<div class="xs mt-2"><b>Sammen</b></div></div>
               </div>
             </div>`;
@@ -3825,13 +3825,13 @@
               </div>
 
               <div class="row between mt-4">
-                <h2 class="section-label tabular" style="margin:0">Mine turvurderinger (${userReviews.length})</h2>
+                <h2 class="section-label tabular" style="margin:0">Mine vurderinger (${userReviews.length})</h2>
                 <button class="xs" data-nav="detaljer" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">+ Ny vurdering</button>
               </div>
 
               ${userReviews.length === 0 ? `
                 <div class="card mt-2">
-                  <p class="xs muted">Du har ikke lagt inn egne turvurderinger ennå. Åpne en tur og del hvordan føret og stien var for å hjelpe andre.</p>
+                  <p class="xs muted">Du har ikke lagt inn egne vurderinger ennå. Åpne et verk og del hvordan det var for å hjelpe andre.</p>
                 </div>
               ` : `
                 <div class="mt-2">
@@ -3880,7 +3880,7 @@
               <div class="card">
                 <div class="row between">
                   <div>
-                    <b class="small">Vis hint automatisk på tur</b>
+                    <b class="small">Vis hint automatisk på hodejakt</b>
                     <p class="xs muted">Viser ledetråd når turvisning starter</p>
                   </div>
                   <button class="ios-switch ${state.user.autoHints ? 'on' : ''}" id="toggle-auto-hints" role="switch" aria-checked="${state.user.autoHints}"></button>
@@ -3949,7 +3949,7 @@
               </div>
 
               <div class="search-box mt-4">
-                <input type="text" id="new-bucket-input" placeholder="Legg til tur eller mål (f.eks. Hidra) …" aria-label="Nytt reisemål">
+                <input type="text" id="new-bucket-input" placeholder="Legg til mål eller sted (f.eks. Hidra) …" aria-label="Nytt reisemål">
                 <button class="icon-btn" id="add-bucket-btn" aria-label="Legg til" style="width:30px;height:30px;background:var(--forest);color:#fff">${icons.plus}</button>
               </div>
 
@@ -5677,7 +5677,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v20';
+    const APP_VERSION_FALLBACK = 'jernhoder-v22';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {

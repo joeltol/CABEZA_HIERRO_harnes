@@ -1,7 +1,7 @@
-// Service worker mínimo de Jernhoder.
-// Navegación, código y datos: red primero (la app nunca se queda vieja) y caché como
-// respaldo sin conexión. Las imágenes siguen saliendo del caché para ahorrar datos.
-const CACHE = 'jernhoder-v20';
+// Service worker m??nimo de Jernhoder.
+// Navegaci??n, c??digo y datos: red primero (la app nunca se queda vieja) y cach?? como
+// respaldo sin conexi??n. Las im??genes siguen saliendo del cach?? para ahorrar datos.
+const CACHE = 'jernhoder-v22';
 // Una red lenta no debe dejar la app en blanco ni congelar la carga: pasado este
 // tiempo se responde con la copia guardada.
 const NETWORK_TIMEOUT = 4500;
@@ -15,7 +15,7 @@ const SHELL = [
   './assets/placeholder-heads.webp',
   './data/jernhoder-verified.json',
   // v18: Leaflet e Inter vendorizados. Al estar en el shell, la app funciona sin
-  // conexión desde la primera instalación (antes dependía de unpkg/Google Fonts).
+  // conexi??n desde la primera instalaci??n (antes depend??a de unpkg/Google Fonts).
   './vendor/leaflet.js',
   './vendor/leaflet.css',
   './vendor/inter.css',
@@ -45,7 +45,7 @@ self.addEventListener('activate', event => {
   );
 });
 
-// Carrera entre la red y el reloj: si la red no contesta a tiempo, se usa el caché.
+// Carrera entre la red y el reloj: si la red no contesta a tiempo, se usa el cach??.
 function fetchWithTimeout(request) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('network-timeout')), NETWORK_TIMEOUT);
@@ -62,7 +62,7 @@ function fetchWithTimeout(request) {
   });
 }
 
-// Guarda la respuesta buena como copia sin conexión (nunca bloquea la respuesta).
+// Guarda la respuesta buena como copia sin conexi??n (nunca bloquea la respuesta).
 function remember(request, response) {
   if (!response || !response.ok) return;
   const copy = response.clone();
@@ -77,8 +77,8 @@ self.addEventListener('fetch', event => {
   if (url.origin !== location.origin) return;
 
   if (request.mode === 'navigate') {
-    // Red primero. Sin red se sirve la propia URL pedida y, sólo si no hay copia,
-    // el shell de la app (así un enlace profundo ya cacheado no acaba en app.html).
+    // Red primero. Sin red se sirve la propia URL pedida y, s??lo si no hay copia,
+    // el shell de la app (as?? un enlace profundo ya cacheado no acaba en app.html).
     event.respondWith((async () => {
       try {
         const response = await fetchWithTimeout(request);
@@ -95,8 +95,8 @@ self.addEventListener('fetch', event => {
   }
 
   // CSS, JS y datos JSON (incluido data/jernhoder-verified.json): la red manda, para
-  // que un archivo nuevo se vea en la siguiente carga sin limpiar la caché; el caché
-  // sólo cubre el fallo o la lentitud de la red.
+  // que un archivo nuevo se vea en la siguiente carga sin limpiar la cach??; el cach??
+  // s??lo cubre el fallo o la lentitud de la red.
   const freshFirst =
     request.destination === 'style' ||
     request.destination === 'script' ||
@@ -119,7 +119,7 @@ self.addEventListener('fetch', event => {
       }
     }
 
-    // Imágenes y resto de estáticos: caché primero, con relleno para la próxima vez.
+    // Im??genes y resto de est??ticos: cach?? primero, con relleno para la pr??xima vez.
     if (cached) return cached;
     try {
       const response = await fetch(request);
@@ -130,3 +130,4 @@ self.addEventListener('fetch', event => {
     }
   })());
 });
+
