@@ -2582,6 +2582,85 @@ try {
     'the distance must never be ellipsized while the zone can shrink, got ' + JSON.stringify(results.v17eDistance));
   await browser.evaluate(`window.__testMap?.closePopup(); true`);
 
+  // 12b. F15 · La cámara se mueve de verdad al filtrar y buscar (getBounds/getCenter).
+  await browser.evaluate(`(() => {
+    ['[data-map-collection="Alle"]', '[data-map-zone="Alle"]', '[data-status="Alle"]', '[data-access="Alle"]']
+      .forEach(sel => document.querySelector(sel)?.click());
+    return true;
+  })()`);
+  const sentrum = data.points.find(point => point.zone === 'Sentrum' && Number.isFinite(Number(point.latitude)));
+  const gylandPoints = data.points
+    .filter(point => point.zone === 'Gyland' && Number.isFinite(Number(point.latitude)) && Number.isFinite(Number(point.longitude)))
+    .map(point => ({ lat: Number(point.latitude), lng: Number(point.longitude) }));
+  await browser.evaluate(`window.__testMap.setView([${Number(sentrum.latitude)}, ${Number(sentrum.longitude)}], 13, { animate: false }); true`);
+  await browser.evaluate(`document.querySelector('[data-map-zone="Gyland"]').click(), true`);
+  const filterCameraReady = await browser.waitFor(`(() => {
+    const map = window.__testMap; if (!map) return false;
+    const b = map.getBounds();
+    return ${JSON.stringify(gylandPoints)}.every(p => b.contains([p.lat, p.lng]));
+  })()`, 8000);
+  results.filterCamera = await browser.evaluate(`(() => {
+    const map = window.__testMap; const b = map.getBounds(); const c = map.getCenter();
+    const pts = ${JSON.stringify(gylandPoints)};
+    return { inside: pts.filter(p => b.contains([p.lat, p.lng])).length, total: pts.length, lat: c.lat, lng: c.lng, zoom: map.getZoom() };
+  })()`);
+  expect(filterCameraReady && results.filterCamera.inside > 0,
+    'the Gyland filter should actually move the camera, got ' + JSON.stringify(results.filterCamera));
+  expect(Math.abs(results.filterCamera.lat - Number(sentrum.latitude)) > 0.01
+    || Math.abs(results.filterCamera.lng - Number(sentrum.longitude)) > 0.01,
+    'the camera should leave Sentrum after filtering Gyland, got ' + JSON.stringify(results.filterCamera));
+
+  // Buscar en Utforsk y saltar al mapa: encuadra las coincidencias.
+  await browser.evaluate(`document.getElementById('map-focus-clear')?.click(), true`);
+  await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
+  await sleep(500);
+  await browser.evaluate(`(() => {
+    const input = document.getElementById('search-input');
+    input.value = ${JSON.stringify(SEARCH_TERM)};
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await waitHeadCount(SEARCH_COUNT);
+  await browser.evaluate(`document.getElementById('search-map-btn').click(), true`);
+  const searchCameraReady = await browser.waitFor(`(() => {
+    if (!window.__testMap || !document.querySelector('.map-screen')) return false;
+    const b = window.__testMap.getBounds();
+    return ${JSON.stringify(gylandPoints)}.every(p => b.contains([p.lat, p.lng]));
+  })()`, 10000);
+  results.searchCamera = await browser.evaluate(`(() => {
+    const map = window.__testMap; const b = map.getBounds(); const pts = ${JSON.stringify(gylandPoints)};
+    return { inside: pts.filter(p => b.contains([p.lat, p.lng])).length, total: pts.length, highlighted: document.querySelectorAll('.search-zone-glyph.is-highlighted').length };
+  })()`);
+  expect(searchCameraReady && results.searchCamera.inside > 0 && results.searchCamera.highlighted > 0,
+    'Utforsk search + jump to map should frame the matching heads, got ' + JSON.stringify(results.searchCamera));
+
+  // Tocar una tarjeta de Utforsk: mapa centrado en su coordenada real + popup.
+  await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
+  await sleep(500);
+  const cardHeadId = await browser.evaluate(`(document.querySelector('#head-grid [data-head]')?.dataset.head) || ''`);
+  const cardTarget = headById.get(String(cardHeadId));
+  expect(Boolean(cardTarget), 'Utforsk should render a head card to tap, got ' + cardHeadId);
+  await browser.evaluate(`document.querySelector('#head-grid [data-head]').click(), true`);
+  const cardCameraReady = await browser.waitFor(`(() => {
+    if (!window.__testMap || !document.querySelector('.head-popup-card')) return false;
+    const map = window.__testMap; const c = map.getCenter();
+    return map.getZoom() >= 15
+      && Math.abs(c.lat - ${cardTarget.lat}) < ${HEAD_TOLERANCE}
+      && Math.abs(c.lng - ${cardTarget.lng}) < ${HEAD_TOLERANCE};
+  })()`, 12000);
+  results.cardTap = await browser.evaluate(`(() => {
+    const map = window.__testMap; const c = map.getCenter();
+    let open = null;
+    Object.values(map._layers).forEach(layer => { if (layer && typeof layer.isPopupOpen === 'function' && layer.isPopupOpen()) open = layer; });
+    return { zoom: map.getZoom(), lat: c.lat, lng: c.lng, open: !!open };
+  })()`);
+  expect(cardCameraReady && results.cardTap.open,
+    'tapping a Utforsk card should open its map popup, got ' + JSON.stringify(results.cardTap));
+  expect(Math.abs(results.cardTap.lat - cardTarget.lat) < HEAD_TOLERANCE
+    && Math.abs(results.cardTap.lng - cardTarget.lng) < HEAD_TOLERANCE && results.cardTap.zoom >= 15,
+    'tapping a card should center the map on its real coordinates, got ' + JSON.stringify(results.cardTap) + ' vs ' + cardTarget.lat + ',' + cardTarget.lng);
+  await browser.evaluate(`document.querySelector('[data-jump="kart"]').click(), true`);
+
   photoVariantHeadId = null;
   await browser.send('Browser.resetPermissions');
   await browser.send('Emulation.clearGeolocationOverride');

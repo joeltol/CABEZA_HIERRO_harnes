@@ -295,6 +295,7 @@
         'utforsk.showAll': 'Vis alle Hidden Heads',
         'utforsk.matching': 'Hidden Heads som passer ({count})',
         'utforsk.empty': 'Ingen Hidden Heads matcher valget akkurat nå.',
+        'utforsk.showMap': 'Vis treff på kartet',
         'tab.utforsk': 'Utforsk',
         'tab.kart': 'Kart',
         'tab.samling': 'Samling',
@@ -4231,6 +4232,7 @@
               <div class="search-box">
                 ${icons.search}
                 <input type="search" id="search-input" value="${escapeHtml(state.searchQuery)}" placeholder="${t('utforsk.search')}" aria-label="${t('utforsk.search')}">
+                <button class="icon-btn" id="search-map-btn" type="button" aria-label="${t('utforsk.showMap')}" title="${t('utforsk.showMap')}" style="width:30px;height:30px;background:var(--forest);color:#fff">${icons.pin}</button>
                 <button class="xs muted" id="clear-search" style="border:0;background:none;cursor:pointer;font-weight:700" ${state.searchQuery ? '' : 'hidden'}>✕</button>
               </div>
 
@@ -5151,10 +5153,17 @@
         || (state.mapCollection && state.mapCollection !== 'Alle')
         || (state.statusFilter && state.statusFilter !== 'Alle')
         || (state.accessFilter && state.accessFilter !== 'Alle')
-        || state.nearMe);
+        || state.nearMe
+        || searchFocusQuery());
+    }
+
+    function searchFocusQuery() {
+      return normalizeHeadQuery(state.searchQuery).trim();
     }
 
     function headFocusMatch(head) {
+      const search = searchFocusQuery();
+      if (search && !normalizeHeadQuery(head.name + ' ' + head.zone).includes(search)) return false;
       if (state.mapZone && state.mapZone !== 'Alle' && head.zone !== state.mapZone) return false;
       if (state.mapCollection && state.mapCollection !== 'Alle' && headCollection(head) !== state.mapCollection) return false;
       if (state.statusFilter === 'Funnet' && !isHeadFound(head)) return false;
@@ -5172,8 +5181,46 @@
       return verifiedHeads.filter(headFocusMatch);
     }
 
+    // F15: único encuadre de cámara para búsqueda/filtros. Nunca mueve a (0,0):
+    // sólo cabezas con lat/lng válidas; 1 -> setView(15), 2+ -> fitBounds con
+    // margen inferior según el cajón (destacadas sin quedar tapadas). Espera a
+    // que el mapa exista/sea visible cuando se llega desde otra pestaña.
+    function focusHeadsOnMap(heads, opts) {
+      const o = opts || {};
+      const list = (heads || []).filter(head => head && isFiniteNumber(head.latitude) && isFiniteNumber(head.longitude));
+      if (!list.length) return false;
+      const run = () => {
+        try { leafletMap.invalidateSize({ animate: false, pan: false }); } catch {}
+        const reduce = prefersReducedMotion();
+        if (list.length === 1) {
+          const head = list[0];
+          leafletMap.setView([head.latitude, head.longitude], 15, { animate: !reduce });
+          return;
+        }
+        const bottomPad = state.sheetMode === 'compact' ? 150 : 330;
+        leafletMap.fitBounds(L.latLngBounds(list.map(head => [head.latitude, head.longitude])), {
+          paddingTopLeft: [28, 72], paddingBottomRight: [28, bottomPad], maxZoom: 15, animate: !reduce
+        });
+      };
+      let tries = 0;
+      const attempt = () => {
+        if (leafletMap && state.screen === 'kart') { run(); return; }
+        if (tries++ < 40) setTimeout(attempt, 80);
+      };
+      if (o.fromTab) requestAnimationFrame(() => setTimeout(attempt, 60));
+      else attempt();
+      return true;
+    }
+
+    function focusSearchOnMap() {
+      navigate('kart', 'push');
+      focusHeadsOnMap(focusHeads(), { fromTab: true });
+    }
+
     function focusLabel() {
       const parts = [];
+      const search = searchFocusQuery();
+      if (search) parts.push('"' + search + '"');
       if (state.mapZone && state.mapZone !== 'Alle') parts.push(state.mapZone);
       if (state.mapCollection && state.mapCollection !== 'Alle') {
         parts.push(state.mapCollection === 'hidden_head' ? t('filter.hiddenHeads') : t('filter.ironHeads'));
@@ -5200,10 +5247,14 @@
     function refreshMapFocus() {
       syncFocusPill();
       updateFilterCount();
-      if (leafletMap && state.screen === 'kart') drawVerifiedHeads(false);
+      if (leafletMap && state.screen === 'kart') {
+        drawVerifiedHeads(false);
+        if (hasActiveFocus()) focusHeadsOnMap(focusHeads());
+      }
     }
 
     function clearFocus() {
+      state.searchQuery = '';
       state.mapZone = 'Alle';
       state.mapCollection = 'Alle';
       state.statusFilter = 'Alle';
@@ -5234,13 +5285,6 @@
       });
     }
 
-    function focusZoneView() {
-      if (!leafletMap || state.screen !== 'kart' || state.mapZone === 'Alle') return;
-      const zoneHeads = verifiedHeads.filter(head => head.zone === state.mapZone);
-      if (!zoneHeads.length) return;
-      leafletMap.fitBounds(L.latLngBounds(zoneHeads.map(head => [head.latitude, head.longitude])), { padding: [30, 30], maxZoom: 14 });
-    }
-
     function toggleNearMe() {
       if (state.nearMe) {
         state.nearMe = false;
@@ -5257,10 +5301,6 @@
       }
       state.nearMe = true;
       applyChipStates();
-      const nearby = verifiedHeads.filter(head => haversineMeters(ref.lat, ref.lng, head.latitude, head.longitude) <= NEAR_ME_MAX_METERS);
-      if (leafletMap && state.screen === 'kart' && nearby.length) {
-        leafletMap.fitBounds(L.latLngBounds(nearby.map(head => [head.latitude, head.longitude])), { padding: [26, 26], maxZoom: 15 });
-      }
       refreshMapFocus();
     }
 
@@ -6245,7 +6285,13 @@
         return true;
       }
       navigate('kart', 'push');
-      requestAnimationFrame(() => requestAnimationFrame(() => focusHeadOnMap(head)));
+      // F15: espera a que el mapa exista y sea visible antes de volar.
+      let tries = 0;
+      const go = () => {
+        if (leafletMap && state.screen === 'kart') { focusHeadOnMap(head); return; }
+        if (tries++ < 40) setTimeout(go, 80);
+      };
+      requestAnimationFrame(() => setTimeout(go, 60));
       return true;
     }
 
@@ -6861,7 +6907,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v34';
+    const APP_VERSION_FALLBACK = 'jernhoder-v35';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -7006,6 +7052,13 @@
       card.click();
     });
 
+    // F15: Enter en la búsqueda de Utforsk -> mapa encuadrado en los resultados.
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.target.id !== 'search-input') return;
+      event.preventDefault();
+      focusSearchOnMap();
+    });
+
     document.addEventListener('click', e => {
       // v16: la tarjeta protagonista de Utforsk abre su pieza centrada en Kart,
       // dentro de la app (sin pestaña nueva ni salto a Underveis).
@@ -7033,7 +7086,14 @@
       }
 
       const navBtn = e.target.closest('[data-nav]');
-      if (navBtn) return navigate(navBtn.dataset.nav, 'push');
+      if (navBtn) {
+        if (navBtn.id === 'filter-count-btn') {
+          navigate('kart', 'push');
+          focusHeadsOnMap(focusHeads(), { fromTab: true });
+          return;
+        }
+        return navigate(navBtn.dataset.nav, 'push');
+      }
 
       const jumpBtn = e.target.closest('[data-jump]');
       if (jumpBtn) return navigate(jumpBtn.dataset.jump, 'push');
@@ -7262,7 +7322,6 @@
       if (zoneButton) {
         state.mapZone = zoneButton.dataset.mapZone;
         applyChipStates();
-        focusZoneView();
         refreshMapFocus();
         return;
       }
@@ -7280,6 +7339,11 @@
         state.accessFilter = accessButton.dataset.access;
         applyChipStates();
         refreshMapFocus();
+        return;
+      }
+
+      if (e.target.closest('#search-map-btn')) {
+        focusSearchOnMap();
         return;
       }
 

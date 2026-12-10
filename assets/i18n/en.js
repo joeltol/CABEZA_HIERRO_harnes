@@ -78,6 +78,7 @@ window.__HH_I18N_EN = {
         'utforsk.showAll': 'Show all Hidden Heads',
         'utforsk.matching': 'Matching Hidden Heads ({count})',
         'utforsk.empty': 'No Hidden Heads match the selection right now.',
+        'utforsk.showMap': 'Show results on map',
         'tab.utforsk': 'Explore',
         'tab.kart': 'Map',
         'tab.samling': 'Collection',
