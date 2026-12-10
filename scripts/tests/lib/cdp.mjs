@@ -53,11 +53,12 @@ function killProcessTree(pid) {
   } catch {}
 }
 
-export async function openBrowser({ url, port, stub = '', readySelector = '[data-jump="underveis"]' }) {
+export async function openBrowser({ url, port, stub = '', readySelector = '[data-jump="underveis"]', lang = 'nb-NO' }) {
   const browser = resolveBrowser();
   const profile = mkdtempSync(join(tmpdir(), 'jernhoder-test-'));
   const child = spawn(browser, [
     '--headless=new',
+    `--lang=${lang}`,
     `--remote-debugging-port=${port}`,
     `--user-data-dir=${profile}`,
     '--no-first-run',
@@ -181,7 +182,13 @@ export async function openBrowser({ url, port, stub = '', readySelector = '[data
     await send('Page.enable');
     await send('Runtime.enable');
     await send('Network.enable');
-    if (stub) await send('Page.addScriptToEvaluateOnNewDocument', { source: stub });
+    // El idioma del navegador headless manda en la autodetección de la app:
+    // se fija explícitamente (nb-NO por defecto; en-US para probar el inglés).
+    const localeStub = `(function () { try {
+      Object.defineProperty(navigator, 'language', { configurable: true, get: function () { return ${JSON.stringify(lang)}; } });
+      Object.defineProperty(navigator, 'languages', { configurable: true, get: function () { return [${JSON.stringify(lang)}]; } });
+    } catch (error) {} })();`;
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: localeStub + '\n' + (stub || '') });
     await send('Page.navigate', { url });
     await waitLoad();
     const booted = await waitFor(`!!document.querySelector(${JSON.stringify(readySelector)})`, 15000);

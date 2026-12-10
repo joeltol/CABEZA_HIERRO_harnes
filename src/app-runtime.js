@@ -264,6 +264,54 @@
         'focus.clear': 'Fjern filter',
         'focus.gpsNeeded': 'Slå på posisjon for å bruke Nær meg.',
         'focus.cleared': 'Filtre nullstilt',
+        'welcome.title': 'Ut på hodejakt, oppdag kunsten.',
+        'welcome.sub': '107 jernhoder av Christian Sunde er gjemt i stein, skog og byrom rundt Flekkefjord — hvert hode med sitt eget uttrykk.',
+        'welcome.accountCta': 'Opprett konto / Logg inn',
+        'welcome.accountBenefit': 'Ta vare på funnene dine på tvers av enheter.',
+        'install.title': 'Legg til på hjemskjermen',
+        'install.subtitle': 'Åpne som app uten å søke i nettleseren.',
+        'install.iosTitle': 'Legg til på Hjem-skjermen',
+        'install.iosStep1': 'Trykk på Del-ikonet nederst (firkant med pil opp).',
+        'install.iosStep2': 'Velg «Legg til på Hjem-skjermen».',
+        'install.androidTitle': 'Legg til på startskjermen',
+        'install.androidStep1': 'Trykk på ⋮-menyen øverst til høyre.',
+        'install.androidStep2': 'Velg «Legg til på startskjermen» eller «Installer app».',
+        'install.gotIt': 'Skjønner',
+        'account.keepTitle': 'Ta vare på samlingen din',
+        'account.keepText': 'Opprett en konto for å ta vare på funnene dine på tvers av enheter.',
+        'account.dismiss': 'Lukk',
+        'funnet.title': 'Du fant det!',
+        'funnet.sub': '{found} av {total} jernhoder er nå i samlingen din.',
+        'funnet.hint': 'Hint',
+        'funnet.share': 'Del funnet (#finnhodet #hiddenheads)',
+        'funnet.details': 'Se verket i detaljer',
+        'funnet.collection': 'Gå til samlingen min',
+        'funnet.saveAccount': 'Ta vare på progresjonen med en konto',
+        'utforsk.title': 'Ut på oppdagelse?',
+        'utforsk.sub': '107 jernhoder gjemt i stein, skog og byrom rundt Flekkefjord.',
+        'utforsk.search': 'Søk etter sted eller Hidden Head …',
+        'utforsk.found': '{found} av {total} funnet',
+        'tab.utforsk': 'Utforsk',
+        'tab.kart': 'Kart',
+        'tab.samling': 'Samling',
+        'tab.profil': 'Min profil',
+        'tab.navLabel': 'Hovednavigasjon',
+        'map.gpsOff': 'GPS av',
+        'map.turnOff': 'Slå av',
+        'map.myPosition': 'Min posisjon',
+        'map.saveOffline': 'Lagre kart uten nett',
+        'map.saved': 'Kartet er lagret',
+        'map.saving': 'Lagrer kartet …',
+        'account.transferTitle': 'Overfør fremgang',
+        'account.transferText': 'Flytt funn og reiseliste til appen med en kode.',
+        'account.transferCreate': 'Lag overføringskode',
+        'account.transferClaim': 'Skriv inn kode',
+        'account.syncText': 'Synkroniser mellom enheter, eller overfør fremgang til appen — uten krav om konto.',
+        'account.dataTitle': 'Dine data (GDPR)',
+        'account.dataText': 'Last ned dataene dine, eller slett kontoen.',
+        'account.transferCodeTitle': 'Din overføringskode',
+        'account.transferValid': 'Gyldig i 15 min.',
+        'account.transferCopy': 'Kopier kode',
         'ficha.ratings': 'Vurderinger',
         'ficha.send': 'Send vurdering',
         'ficha.saved': 'Takk! Vurderingen er lagret.',
@@ -379,6 +427,54 @@
         'focus.clear': 'Clear filter',
         'focus.gpsNeeded': 'Turn on location to use Near me.',
         'focus.cleared': 'Filters cleared',
+        'welcome.title': 'Out on a head hunt, discover the art.',
+        'welcome.sub': '107 iron heads by Christian Sunde are hidden in stone, forest and town spaces around Flekkefjord — each head with its own expression.',
+        'welcome.accountCta': 'Create account / Sign in',
+        'welcome.accountBenefit': 'Keep your finds safe across devices.',
+        'install.title': 'Add to Home Screen',
+        'install.subtitle': 'Open like an app — no browser needed.',
+        'install.iosTitle': 'Add to Home Screen',
+        'install.iosStep1': 'Tap the Share icon at the bottom (square with an arrow up).',
+        'install.iosStep2': 'Choose "Add to Home Screen".',
+        'install.androidTitle': 'Add to Home Screen',
+        'install.androidStep1': 'Tap the ⋮ menu at the top right.',
+        'install.androidStep2': 'Choose "Add to Home screen" or "Install app".',
+        'install.gotIt': 'Got it',
+        'account.keepTitle': 'Keep your collection safe',
+        'account.keepText': 'Create an account to keep your finds across devices.',
+        'account.dismiss': 'Close',
+        'funnet.title': 'You found it!',
+        'funnet.sub': '{found} of {total} iron heads are now in your collection.',
+        'funnet.hint': 'Hint',
+        'funnet.share': 'Share the find (#findthehead #hiddenheads)',
+        'funnet.details': 'See the artwork in detail',
+        'funnet.collection': 'Go to my collection',
+        'funnet.saveAccount': 'Save your progress with an account',
+        'utforsk.title': 'Out exploring?',
+        'utforsk.sub': '107 iron heads hidden in stone, forest and town spaces around Flekkefjord.',
+        'utforsk.search': 'Search for a place or Hidden Head …',
+        'utforsk.found': '{found} of {total} found',
+        'tab.utforsk': 'Explore',
+        'tab.kart': 'Map',
+        'tab.samling': 'Collection',
+        'tab.profil': 'Profile',
+        'tab.navLabel': 'Main navigation',
+        'map.gpsOff': 'GPS off',
+        'map.turnOff': 'Turn off',
+        'map.myPosition': 'My position',
+        'map.saveOffline': 'Save map offline',
+        'map.saved': 'Map saved',
+        'map.saving': 'Saving map …',
+        'account.transferTitle': 'Transfer progress',
+        'account.transferText': 'Move finds and trip list to the app with a code.',
+        'account.transferCreate': 'Create transfer code',
+        'account.transferClaim': 'Enter code',
+        'account.syncText': 'Sync across devices, or transfer progress to the app — no account required.',
+        'account.dataTitle': 'Your data (GDPR)',
+        'account.dataText': 'Download your data, or delete the account.',
+        'account.transferCodeTitle': 'Your transfer code',
+        'account.transferValid': 'Valid for 15 minutes.',
+        'account.transferCopy': 'Copy code',
         'ficha.ratings': 'Ratings',
         'ficha.send': 'Send rating',
         'ficha.saved': 'Thanks! Your rating was saved.',
@@ -460,7 +556,13 @@
         const stored = localStorage.getItem(LANG_KEY);
         if (stored === 'en' || stored === 'no') return stored;
       } catch {}
-      return 'no';
+      // Primera visita sin elección guardada: idioma del navegador/teléfono.
+      // Noruego (nb/nn/no) -> 'no'; cualquier otro idioma -> 'en'.
+      const raw = (typeof navigator !== 'undefined' && (navigator.languages || [navigator.language])) || [];
+      const list = Array.isArray(raw) ? raw : [raw];
+      const primary = String(list[0] || '').toLowerCase();
+      if (/^(nb|nn|no)(-|$)/.test(primary)) return 'no';
+      return 'en';
     }
     ACTIVE_LANG = initialLang();
 
@@ -480,6 +582,18 @@
     function applyLangToDom() {
       if (typeof document === 'undefined') return;
       document.documentElement.lang = ACTIVE_LANG === 'en' ? 'en' : 'nb-NO';
+      applyStaticI18n();
+    }
+
+    // Textos estáticos del HTML (barra de navegación) sin repintar la pantalla.
+    function applyStaticI18n() {
+      if (typeof document === 'undefined') return;
+      document.querySelectorAll('[data-i18n]').forEach(node => {
+        node.textContent = t(node.getAttribute('data-i18n'));
+      });
+      document.querySelectorAll('[data-i18n-aria]').forEach(node => {
+        node.setAttribute('aria-label', t(node.getAttribute('data-i18n-aria')));
+      });
     }
 
     function setLanguage(lang, opts) {
@@ -509,6 +623,7 @@
         const table = await response.json();
         if (table && typeof table === 'object') {
           I18N.en = Object.assign({}, I18N.en, table);
+          applyStaticI18n();
           if (ACTIVE_LANG === 'en') {
             try { render(); } catch {}
           }
@@ -591,6 +706,79 @@
       }
     }
 
+    // ---------- F10 · Instalar en pantalla de inicio + CTA de cuenta ----------
+    let deferredInstallPrompt = null;
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeinstallprompt', event => {
+        event.preventDefault();
+        deferredInstallPrompt = event;
+      });
+    }
+    function isStandalone() {
+      try {
+        return window.matchMedia('(display-mode: standalone)').matches
+          || window.navigator.standalone === true;
+      } catch { return false; }
+    }
+    function isIos() {
+      return /iPad|iPhone|iPod/.test(navigator.userAgent)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+    function installCtaHtml(id) {
+      if (isStandalone()) return '';
+      return `<button class="install-cta" id="${id}-install" type="button">
+        <span class="install-cta-icon" aria-hidden="true">＋</span>
+        <span class="install-cta-text"><b>${t('install.title')}</b><span>${t('install.subtitle')}</span></span>
+      </button>`;
+    }
+    async function installApp() {
+      if (isStandalone()) return;
+      if (deferredInstallPrompt && typeof deferredInstallPrompt.prompt === 'function') {
+        try {
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+        } catch {}
+        deferredInstallPrompt = null;
+        return;
+      }
+      openInstallSheet();
+    }
+    function openInstallSheet() {
+      let overlay = document.getElementById('install-sheet');
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'install-sheet';
+        overlay.className = 'install-sheet-overlay';
+        overlay.hidden = true;
+        document.body.appendChild(overlay);
+        overlay.addEventListener('click', event => { if (event.target === overlay) closeInstallSheet(); });
+      }
+      const ios = isIos();
+      overlay.innerHTML = `<div class="install-sheet-card" role="dialog" aria-modal="true" aria-labelledby="install-sheet-title">
+        <button class="head-info-close" type="button" id="install-sheet-close" aria-label="${t('infoClose')}">×</button>
+        <p class="install-sheet-kicker">Jernhoder</p>
+        <h2 class="install-sheet-title" id="install-sheet-title">${ios ? t('install.iosTitle') : t('install.androidTitle')}</h2>
+        <ol class="install-steps">
+          ${ios ? `<li>${t('install.iosStep1')}</li><li>${t('install.iosStep2')}</li>`
+                : `<li>${t('install.androidStep1')}</li><li>${t('install.androidStep2')}</li>`}
+        </ol>
+        <button class="btn btn-secondary mt-3" type="button" id="install-sheet-ok">${t('install.gotIt')}</button>
+      </div>`;
+      overlay.querySelector('#install-sheet-close').addEventListener('click', closeInstallSheet);
+      overlay.querySelector('#install-sheet-ok').addEventListener('click', closeInstallSheet);
+      overlay.hidden = false;
+      document.body.classList.add('install-sheet-open');
+    }
+    function closeInstallSheet() {
+      const overlay = document.getElementById('install-sheet');
+      if (overlay) overlay.hidden = true;
+      document.body.classList.remove('install-sheet-open');
+    }
+    function openAccountForm() {
+      accountForm = 'register';
+      navigate('profil', 'push');
+    }
+
     const state = {
       screen: 'velkommen',
       lang: ACTIVE_LANG,
@@ -636,6 +824,7 @@
       statusFilter: 'Alle',
       accessFilter: 'Alle',
       nearMe: false,
+      accountReminderDismissed: false,
       pushTriggered30m: false,
       unlockedAlerted: false,
       unlockedPulse: false,
@@ -1396,8 +1585,8 @@
               <button class="btn btn-secondary" id="account-logout">${t('account.logout')}</button>
             </div>
             <div class="account-divider">
-              <b class="xs">Dine data (GDPR)</b>
-              <p class="xs muted mt-2">Last ned dataene dine, eller slett kontoen.</p>
+              <b class="xs">${t('account.dataTitle')}</b>
+              <p class="xs muted mt-2">${t('account.dataText')}</p>
               <div class="account-actions" style="margin-top:8px">
                 <button class="btn btn-secondary" id="account-export">${t('account.export')}</button>
                 <button class="btn btn-secondary" style="color:var(--accent)" id="account-delete">${t('account.delete')}</button>
@@ -1413,17 +1602,17 @@
       return `
         <div class="card mt-3" id="account-card">
           <div class="row between"><b class="small">${t('account.syncCard')}</b><span class="pill-badge">${t('account.optional')}</span></div>
-          <p class="xs muted mt-2">Synkroniser mellom enheter, eller overfør fremgang til appen — uten krav om konto.</p>
+          <p class="xs muted mt-2">${t('account.syncText')}</p>
           <div class="account-actions">
             <button class="btn btn-secondary" id="account-login-open">${t('account.signIn')}</button>
             <button class="btn btn-primary" id="account-register-open">${t('account.signUp')}</button>
           </div>
           <div class="account-divider">
-            <b class="xs">Overfør fremgang</b>
-            <p class="xs muted mt-2">Flytt funn og reiseliste til appen med en kode.</p>
+            <b class="xs">${t('account.transferTitle')}</b>
+            <p class="xs muted mt-2">${t('account.transferText')}</p>
             <div class="account-actions" style="margin-top:8px">
-              <button class="btn btn-secondary" id="transfer-create">Lag overføringskode</button>
-              <button class="btn btn-secondary" id="transfer-claim">Skriv inn kode</button>
+              <button class="btn btn-secondary" id="transfer-create">${t('account.transferCreate')}</button>
+              <button class="btn btn-secondary" id="transfer-claim">${t('account.transferClaim')}</button>
             </div>
             ${transfer}
           </div>
@@ -1774,20 +1963,20 @@
     }
 
     const screenMeta = [
-      { id: 'velkommen', num: '01', name: t('nav.velkommen'), tab: null, darkStatus: true, hideBar: true },
-      { id: 'utforsk', num: '02', name: t('nav.utforsk'), tab: 'utforsk' },
-      { id: 'kart', num: '03', name: t('nav.kart'), tab: 'kart' },
-      { id: 'filtre', num: '04', name: t('nav.filtre'), tab: 'utforsk', hideBar: true },
-      { id: 'detaljer', num: '05', name: t('nav.detaljer'), tab: 'utforsk', hideBar: true },
-      { id: 'profil_rute', num: '06', name: t('nav.profil_rute'), tab: 'utforsk', hideBar: true },
-      { id: 'underveis', num: '07', name: t('nav.underveis'), tab: 'kart', hideBar: true },
-      { id: 'funnet', num: '08', name: t('nav.funnet'), tab: 'samling', hideBar: true },
-      { id: 'samling', num: '09', name: t('nav.samling'), tab: 'samling' },
-      { id: 'sammen', num: '10', name: t('nav.sammen'), tab: 'profil' },
-      { id: 'region', num: '11', name: t('nav.region'), tab: 'profil' },
-      { id: 'sponsor', num: '12', name: t('nav.sponsor'), tab: 'profil' },
-      { id: 'profil', num: '13', name: t('nav.profil'), tab: 'profil' },
-      { id: 'bucketlist', num: '14', name: t('nav.bucketlist'), tab: 'profil' }
+      { id: 'velkommen', num: '01', name: 'nav.velkommen', tab: null, darkStatus: true, hideBar: true },
+      { id: 'utforsk', num: '02', name: 'nav.utforsk', tab: 'utforsk' },
+      { id: 'kart', num: '03', name: 'nav.kart', tab: 'kart' },
+      { id: 'filtre', num: '04', name: 'nav.filtre', tab: 'utforsk', hideBar: true },
+      { id: 'detaljer', num: '05', name: 'nav.detaljer', tab: 'utforsk', hideBar: true },
+      { id: 'profil_rute', num: '06', name: 'nav.profil_rute', tab: 'utforsk', hideBar: true },
+      { id: 'underveis', num: '07', name: 'nav.underveis', tab: 'kart', hideBar: true },
+      { id: 'funnet', num: '08', name: 'nav.funnet', tab: 'samling', hideBar: true },
+      { id: 'samling', num: '09', name: 'nav.samling', tab: 'samling' },
+      { id: 'sammen', num: '10', name: 'nav.sammen', tab: 'profil' },
+      { id: 'region', num: '11', name: 'nav.region', tab: 'profil' },
+      { id: 'sponsor', num: '12', name: 'nav.sponsor', tab: 'profil' },
+      { id: 'profil', num: '13', name: 'nav.profil', tab: 'profil' },
+      { id: 'bucketlist', num: '14', name: 'nav.bucketlist', tab: 'profil' }
     ];
 
     function computeConsensus(trail) {
@@ -3896,7 +4085,7 @@
       const busy = state.downloadingMapId === key;
       if (key === 'flekkefjord-area') {
         // Sin MB ni párrafos técnicos: el tamaño no ayuda a decidir aquí.
-        btn.innerHTML = saved ? `${icons.check} Kartet er lagret` : busy ? 'Lagrer kartet …' : `${icons.download} Lagre kart uten nett`;
+        btn.innerHTML = saved ? `${icons.check} ${t('map.saved')}` : busy ? t('map.saving') : `${icons.download} ${t('map.saveOffline')}`;
       } else {
         const size = '4,2 MB';
         btn.innerHTML = saved ? `${icons.check} Kart og høydeprofil er lagret (${size})` : busy ? 'Lagrer rutekartet …' : `${icons.download} Lagre rutekartet for turen (${size})`;
@@ -3938,12 +4127,21 @@
               <div class="welcome-art">${sculptureArtwork(5, 560)}</div>
               <div class="welcome-top">
                 <div class="welcome-wordmark">Jernhoder</div>
+                ${featureEnabled('i18n') ? `<div class="lang-switch welcome-lang" role="group" aria-label="${t('profile.language')}">
+                  <button type="button" class="lang-btn${ACTIVE_LANG === 'no' ? ' active' : ''}" data-set-lang="no">NO</button>
+                  <button type="button" class="lang-btn${ACTIVE_LANG === 'en' ? ' active' : ''}" data-set-lang="en">EN</button>
+                </div>` : ''}
               </div>
               <div class="welcome-bottom">
-                <h1 class="welcome-title">Ut på hodejakt,<br>oppdag kunsten.</h1>
-                <p class="welcome-sub">107 jernhoder av Christian Sunde er gjemt i stein, skog og byrom rundt Flekkefjord — hvert hode med sitt eget uttrykk.</p>
+                <h1 class="welcome-title">${t('welcome.title')}</h1>
+                <p class="welcome-sub">${t('welcome.sub')}</p>
                 <button class="btn welcome-btn" data-nav="utforsk">${t('welcome.start')}</button>
                 <button class="guest-link" data-nav="utforsk">${t('welcome.guest')}</button>
+                ${!state.account.loggedIn ? `<button class="welcome-account" id="welcome-account" type="button">
+                  <b>${t('welcome.accountCta')}</b>
+                  <span>${t('welcome.accountBenefit')}</span>
+                </button>` : ''}
+                ${installCtaHtml('welcome')}
               </div>
             </div>`;
 
@@ -3964,11 +4162,11 @@
               <div class="row between">
                 <div>
                   <p class="xs muted" style="font-weight:700;letter-spacing:.08em">FLEKKEFJORD</p>
-                  <h1 class="screen-title">Ut på oppdagelse?</h1>
+                  <h1 class="screen-title">${t('utforsk.title')}</h1>
                 </div>
-                <button class="icon-btn" data-nav="filtre" aria-label="Åpne filtre">${icons.sliders}</button>
+                <button class="icon-btn" data-nav="filtre" aria-label="${t('filter.title')}">${icons.sliders}</button>
               </div>
-              <p class="small muted mt-2">107 jernhoder gjemt i stein, skog og byrom rundt Flekkefjord.</p>
+              <p class="small muted mt-2">${t('utforsk.sub')}</p>
               <div class="row wrap mt-2" style="gap:6px">
                 <span class="weather-pill" id="weather-utforsk" hidden></span>
               </div>
@@ -3976,13 +4174,13 @@
 
               <div class="search-box">
                 ${icons.search}
-                <input type="search" id="search-input" value="${escapeHtml(state.searchQuery)}" placeholder="Søk etter sted eller Hidden Head …" aria-label="Søk">
+                <input type="search" id="search-input" value="${escapeHtml(state.searchQuery)}" placeholder="${t('utforsk.search')}" aria-label="${t('utforsk.search')}">
                 <button class="xs muted" id="clear-search" style="border:0;background:none;cursor:pointer;font-weight:700" ${state.searchQuery ? '' : 'hidden'}>✕</button>
               </div>
 
-              <div class="row wrap mt-3" role="group" aria-label="Filtrer etter samling">
-                ${[['Alle', 'Alle'], ['jernhode', 'Jernhoder']]
-                  .concat(previewModeEnabled() ? [['hidden_head', 'Hidden heads']] : [])
+              <div class="row wrap mt-3" role="group" aria-label="${t('filter.ironHeads')}">
+                ${[['Alle', t('filter.all')], ['jernhode', t('filter.ironHeads')]]
+                  .concat(previewModeEnabled() ? [['hidden_head', t('filter.hiddenHeads')]] : [])
                   .map(([value, label]) =>
                     `<button class="chip ${state.mapCollection === value ? 'active' : ''}" type="button" data-map-collection="${value}" aria-pressed="${state.mapCollection === value}">${label}</button>`
                   ).join('')}
@@ -3990,7 +4188,7 @@
 
               <div class="card card-interactive mt-4" data-nav="samling">
                 <div class="row between">
-                  <b class="tabular" style="font-size:14px">${state.foundCount} av ${state.totalHeads} funnet</b>
+                  <b class="tabular" style="font-size:14px">${t('utforsk.found', { found: state.foundCount, total: state.totalHeads })}</b>
                   <span class="xs tabular" style="color:var(--accent);font-weight:800">${pct} %</span>
                 </div>
                 <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
@@ -4047,9 +4245,9 @@
                   <button class="map-near-close" type="button" id="map-near-close" aria-label="${t('nearBarClose')}" title="${t('nearBarClose')}">×</button>
                 </div>
                 <div class="map-gps-controls">
-                  <span class="map-gps-state" id="map-gps-status" role="status" aria-live="polite" data-state="off" title="GPS er slått av" aria-label="GPS av">GPS av</span>
-                  <button class="map-pill map-gps-btn" type="button" id="map-gps-btn" aria-pressed="false">${icons.pin} Min posisjon</button>
-                  <button class="map-pill map-gps-off" type="button" id="map-gps-off" hidden>Slå av</button>
+                  <span class="map-gps-state" id="map-gps-status" role="status" aria-live="polite" data-state="off" title="${t('map.gpsOff')}" aria-label="${t('map.gpsOff')}">${t('map.gpsOff')}</span>
+                  <button class="map-pill map-gps-btn" type="button" id="map-gps-btn" aria-pressed="false">${icons.pin} ${t('map.myPosition')}</button>
+                  <button class="map-pill map-gps-off" type="button" id="map-gps-off" hidden>${t('map.turnOff')}</button>
                 </div>
               </div>
               <div class="bottom-sheet ${sheetModeClass(state.sheetMode)}" id="draggable-sheet" data-sheet-mode="${state.sheetMode}">
@@ -4090,10 +4288,10 @@
                   </div>
                   <button class="btn btn-secondary mt-3" data-download-map="flekkefjord-area">
                     ${state.offlineMaps['flekkefjord-area']
-                      ? `${icons.check} Kartet er lagret`
+                      ? `${icons.check} ${t('map.saved')}`
                       : state.downloadingMapId === 'flekkefjord-area'
-                        ? 'Lagrer kartet …'
-                        : `${icons.download} Lagre kart uten nett`}
+                        ? t('map.saving')
+                        : `${icons.download} ${t('map.saveOffline')}`}
                   </button>
                 </div>
               </div>
@@ -4373,8 +4571,8 @@
                   <path d="M20 6 9 17l-5-5"/>
                 </svg>
               </div>
-              <h1 class="screen-title">Du fant det!</h1>
-              <p class="small muted mt-2 tabular">${state.foundCount} av ${state.totalHeads} jernhoder er nå i samlingen din.</p>
+              <h1 class="screen-title">${t('funnet.title')}</h1>
+              <p class="small muted mt-2 tabular">${t('funnet.sub', { found: state.foundCount, total: state.totalHeads })}</p>
 
               <div class="card mt-4" style="padding:0;overflow:hidden">
                 ${sculptureArtwork(trail.artVariant, 175)}
@@ -4386,13 +4584,14 @@
 
               <div class="card mt-3" style="text-align:left">
                 <b class="small">${escapeHtml(foundName)}</b>
-                <p class="xs muted mt-2"><b>Hint:</b> ${trail.hint}</p>
+                <p class="xs muted mt-2"><b>${t('funnet.hint')}:</b> ${trail.hint}</p>
               </div>
               <div style="text-align:left">${projectStoryHtml()}</div>
 
-              <button class="btn btn-primary mt-3" id="share-card-btn">${icons.share} Del funnet (#finnhodet #hiddenheads)</button>
-              <button class="btn btn-secondary mt-2" data-nav="detaljer">Se verket i detaljer</button>
-              <button class="btn btn-secondary mt-2" data-nav="samling">Gå til samlingen min</button>
+              <button class="btn btn-primary mt-3" id="share-card-btn">${icons.share} ${t('funnet.share')}</button>
+              <button class="btn btn-secondary mt-2" data-nav="detaljer">${t('funnet.details')}</button>
+              <button class="btn btn-secondary mt-2" data-nav="samling">${t('funnet.collection')}</button>
+              ${!state.account.loggedIn ? `<button class="btn btn-secondary mt-2" id="reveal-account" type="button">${t('funnet.saveAccount')}</button>` : ''}
             </div>`;
         }
 
@@ -4407,6 +4606,14 @@
 
           return `
             <div class="pad">
+              ${(!state.account.loggedIn && state.foundCount >= 1 && !state.accountReminderDismissed) ? `<div class="card samling-account-card" id="samling-account">
+                <div class="row between">
+                  <b class="small">${t('account.keepTitle')}</b>
+                  <button class="xs" id="samling-account-close" type="button" aria-label="${t('account.dismiss')}" style="border:0;background:none;color:var(--muted);font-weight:700;cursor:pointer">✕</button>
+                </div>
+                <p class="xs muted mt-2">${t('account.keepText')}</p>
+                <button class="btn btn-primary btn-sm mt-2" id="samling-account-create" type="button">${t('welcome.accountCta')}</button>
+              </div>` : ''}
               <h1 class="screen-title">${t('collection.title')}</h1>
               <div class="ring-progress" style="background:conic-gradient(var(--accent) 0deg ${deg}deg, #e2e5dc ${deg}deg 360deg)">
                 <div class="ring-inner">
@@ -4570,6 +4777,8 @@
                   </div>
                 </div>
               </div>
+
+              ${installCtaHtml('profil')}
 
               ${featureEnabled('i18n') ? `<div class="card mt-3">
                 <div class="row between">
@@ -6589,7 +6798,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v31';
+    const APP_VERSION_FALLBACK = 'jernhoder-v32';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -6655,7 +6864,7 @@
       });
 
       document.getElementById('nav-badge').textContent = state.foundCount;
-      document.getElementById('current-screen-label').textContent = `${meta.num} / ${meta.name}`;
+      document.getElementById('current-screen-label').textContent = `${meta.num} / ${t(meta.name)}`;
 
       const animClass = direction === 'push' ? 'anim-push' : direction === 'pop' ? 'anim-pop' : 'anim-fade';
       const bleedClass = ['velkommen', 'kart', 'underveis'].includes(meta.id) ? ' full-bleed' : '';
@@ -6690,7 +6899,7 @@
       const wrap = document.getElementById('inspector-pills');
       if (!wrap) return;
       wrap.innerHTML = screenMeta.map(s =>
-        `<button class="insp-btn ${s.id === state.screen ? 'active' : ''}" data-jump="${s.id}">${s.num} ${s.name}</button>`
+        `<button class="insp-btn ${s.id === state.screen ? 'active' : ''}" data-jump="${s.id}">${s.num} ${t(s.name)}</button>`
       ).join('');
 
       const gpsTester = document.getElementById('gps-tester');
@@ -6777,6 +6986,21 @@
 
       if (e.target.closest('#pilot-unlock')) {
         unlockPilot();
+        return;
+      }
+
+      if (e.target.closest('#welcome-install') || e.target.closest('#profil-install')) {
+        installApp();
+        return;
+      }
+      if (e.target.closest('#welcome-account') || e.target.closest('#samling-account-create') || e.target.closest('#reveal-account')) {
+        openAccountForm();
+        return;
+      }
+      if (e.target.closest('#samling-account-close')) {
+        state.accountReminderDismissed = true;
+        AppStorage.save();
+        render();
         return;
       }
 
@@ -7169,7 +7393,7 @@
         return;
       }
       if (e.target.closest('#transfer-claim')) {
-        const code = window.prompt('Overføringskode (f.eks. FH-4829):');
+        const code = window.prompt(t('codes.transferPrompt'));
         if (!code || !code.trim()) return;
         (async () => {
           try {

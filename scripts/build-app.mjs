@@ -80,11 +80,14 @@ const gzipTotal = require('node:zlib').gzipSync(Buffer.from(everything)).length;
 // F8: puerta de piloto (pantalla de desbloqueo) + configuración de módulos
 // (`GET /api/config` con caché offline) añaden ~3 KB reales. El tope de JS
 // sube a 182 KB y el total a 252.000 B; CSS se mantiene en 48 KB.
+// F10: onboarding (auto-idioma, selector NO|EN en bienvenida, CTA de instalar
+// en pantalla de inicio y CTA de cuenta) añade ~6 KB reales. Topes: JS 196 KB,
+// CSS 52 KB y total 265.000 B; las traducciones largas viven en en.json.
 const BUDGET = {
   html: 120 * 1024,
-  css: 48 * 1024,
-  js: 182 * 1024,
-  total: 252000
+  css: 52 * 1024,
+  js: 196 * 1024,
+  total: 265000
 };
 
 console.log(JSON.stringify({
