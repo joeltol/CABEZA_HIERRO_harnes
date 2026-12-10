@@ -35,6 +35,7 @@ require_once __DIR__ . '/lib/export.php';
 require_once __DIR__ . '/lib/webpush.php';
 require_once __DIR__ . '/lib/push.php';
 require_once __DIR__ . '/lib/reviews.php';
+require_once __DIR__ . '/lib/achievements.php';
 
 send_security_headers();
 $config = app_config();
@@ -98,7 +99,7 @@ try {
         $updatedSince = trim((string) ($_GET['updated_since'] ?? ''));
 
         $sql = 'SELECT h.id, h.serial, h.slug, h.name, h.zone, h.latitude, h.longitude,'
-            . ' h.hint, h.description, h.image_path, h.updated_at, r.slug AS region'
+            . ' h.hint, h.description, h.image_path, h.updated_at, r.slug AS region, r.name AS region_name'
             . ' FROM heads h JOIN regions r ON r.id = h.region_id'
             . ' WHERE h.published = 1 AND h.deleted_at IS NULL'
             . ' AND h.latitude IS NOT NULL AND h.longitude IS NOT NULL'
@@ -326,6 +327,21 @@ try {
     // F1 · Sincronización idempotente
     // =========================================================================
 
+    // ---------- GET /achievements ----------
+    if ($method === 'GET' && $path === '/achievements') {
+        $user = session_user();
+        if ($user !== null) {
+            json_response(['ok' => true] + achievement_state((int) $user['id']));
+        }
+        json_response([
+            'ok' => true,
+            'achievements' => achievement_catalog_public(),
+            'found_count' => 0,
+            'total_heads' => 0,
+            'regions' => [],
+        ]);
+    }
+
     // ---------- POST /sync ----------
     if ($method === 'POST' && $path === '/sync') {
         $user = require_user();
@@ -333,12 +349,14 @@ try {
         $visits = sync_merge_visits((int) $user['id'], $input['visits'] ?? null);
         $settings = user_settings_merge((int) $user['id'], $input['user_settings'] ?? null);
         $bucketlist = sync_merge_bucketlist((int) $user['id'], $input['bucketlist'] ?? null);
+        $newlyUnlocked = achievement_evaluate((int) $user['id']);
         json_response([
             'ok' => true,
             'visits' => $visits,
             'user_settings' => $settings,
             'bucketlist' => $bucketlist,
             'counts' => user_counts((int) $user['id']),
+            'newly_unlocked' => $newlyUnlocked,
         ]);
     }
 

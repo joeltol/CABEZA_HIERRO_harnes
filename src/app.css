@@ -2104,6 +2104,15 @@
     #head-review-locked { margin-top: 8px; }
     #head-review-locked[hidden] { display: none !important; }
     .review-slider { width: 100%; min-height: 44px; margin: 2px 0 0; accent-color: var(--accent); }
+
+    /* F5 · Hitos sobrios (progreso por colección) */
+    .achievement-list { display: grid; gap: 8px; }
+    .achievement-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+    .achievement-row:last-child { border-bottom: 0; }
+    .achievement-row > div { display: grid; gap: 2px; }
+    .achievement-dot { flex: none; width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: var(--line-soft); }
+    .achievement-row.is-done .achievement-dot { background: var(--accent); }
+    .achievement-row b { font-size: 13px; }
     body.head-info-open { overflow: hidden; }
 
     /* La hoja de Leaflet pinta los enlaces en azul con `.leaflet-container a`

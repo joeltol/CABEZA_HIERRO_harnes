@@ -481,7 +481,9 @@ check('reviews públicas vacías al inicio', emptyReviews.status === 200 && empt
 
 // Sliders por eje (Område, Vanskelighetsgrad, Tilgjengelighet, Avstand) → approved.
 const sliders = { area: 5, difficulty: 3, accessibility: 4, distance: 2 };
-const sliderReview = await request('POST', '/api/reviews', { body: { head_slug: reviewSlug, ratings: sliders }, headers: { 'X-Forwarded-For': '203.0.113.10' } });
+const sliderIp = `203.0.113.${(runId % 90) + 10}`;
+const textIp = `203.0.113.${(runId % 90) + 110}`;
+const sliderReview = await request('POST', '/api/reviews', { body: { head_slug: reviewSlug, ratings: sliders }, headers: { 'X-Forwarded-For': sliderIp } });
 check('POST /api/reviews con sliders se aprueba al instante', sliderReview.status === 201 && sliderReview.json?.review?.status === 'approved', sliderReview.status);
 const sliderId = sliderReview.json?.review?.id;
 const afterSlider = await get(`/api/heads/${reviewSlug}/reviews`);
@@ -495,7 +497,7 @@ check('la reseña guarda los 4 ejes', Boolean(sliderItem) && sliderItem.ratings?
 check('promedio global = media redondeada', Number(afterSlider.json?.average) === Math.round((5 + 3 + 4 + 2) / 4), afterSlider.json?.average);
 
 // Texto libre ignorado sin moderador → sigue siendo una valoración por sliders.
-const textReview = await request('POST', '/api/reviews', { body: { head_slug: reviewSlug, ratings: { area: 2, difficulty: 2, accessibility: 2, distance: 2 }, note: 'Texto libre que no debe guardarse' }, headers: { 'X-Forwarded-For': '203.0.113.11' } });
+const textReview = await request('POST', '/api/reviews', { body: { head_slug: reviewSlug, ratings: { area: 2, difficulty: 2, accessibility: 2, distance: 2 }, note: 'Texto libre que no debe guardarse' }, headers: { 'X-Forwarded-For': textIp } });
 check('texto libre sin moderador se ignora (approved)', textReview.status === 201 && textReview.json?.review?.status === 'approved', textReview.status);
 const textId = textReview.json?.review?.id;
 const afterText = await get(`/api/heads/${reviewSlug}/reviews`);
@@ -543,6 +545,53 @@ check('reviews aplica rate limit por ip_hash (429)', rateBlocked === 429 && rate
 // limpieza: soft delete de la cabeza de prueba (sus reseñas dejan de ser públicas)
 await delReq(`/api/admin/heads/${reviewHeadId}`, adminCookie);
 await delReq('/api/me', f4VisitorCookie);
+
+// ---------------------------------------------------------------------------
+// F5 · Hitos sobrios (achievements) + desbloqueo automático en POST /api/sync
+// ---------------------------------------------------------------------------
+const anonymousAchievements = await get('/api/achievements');
+const anonCodes = (anonymousAchievements.json?.achievements || []).map(a => a.code);
+check('achievements responde 200 con catálogo', anonymousAchievements.status === 200, anonymousAchievements.status);
+check('catálogo incluye los hitos de obra', ['first-find', 'explorer-10', 'region-flekkefjord', 'region-knaben', 'region-aseral', 'region-rodloper', 'found-50'].every(code => anonCodes.includes(code)), anonCodes);
+
+const f5User = await post('/api/auth/register', { email: `f5-${runId}@example.com`, password: 'f5-pass-1' });
+const f5Cookie = sessionCookie(f5User.setCookie);
+check('cuenta F5 registrada', f5User.status === 201 && Boolean(f5Cookie), f5User.status);
+
+const initialAchievements = await get('/api/achievements', f5Cookie);
+check('achievements con sesión: progreso a cero', initialAchievements.status === 200 && initialAchievements.json?.found_count === 0
+  && (initialAchievements.json?.achievements || []).every(a => !a.unlocked_at), initialAchievements.json?.found_count);
+
+const someHead = (heads.json?.heads || [])[0];
+check('hay cabeza para el hallazgo', Boolean(someHead?.slug), someHead);
+
+const firstSync = await post('/api/sync', { visits: [{ head_slug: someHead.slug, found_at: new Date().toISOString() }] }, f5Cookie);
+const firstNewly = (firstSync.json?.newly_unlocked || []).map(a => a.code);
+check('POST /api/sync devuelve newly_unlocked', firstSync.status === 200 && firstNewly.includes('first-find'), firstSync.json);
+
+const afterFirst = await get('/api/achievements', f5Cookie);
+const firstFind = (afterFirst.json?.achievements || []).find(a => a.code === 'first-find');
+check('primer hallazgo desbloqueado con fecha', afterFirst.json?.found_count === 1 && Boolean(firstFind?.unlocked_at) && firstFind?.completed === true, firstFind);
+
+const secondSync = await post('/api/sync', { visits: [{ head_slug: someHead.slug }] }, f5Cookie);
+check('segundo sync no duplica logros', secondSync.status === 200 && (secondSync.json?.newly_unlocked || []).length === 0 && (secondSync.json?.visits || []).length === 1, secondSync.json);
+
+// Región completa: una cabeza publicada en Knaben (región con 0 publicadas).
+const knabenHead = await post('/api/admin/heads', { name: `F5 knaben ${runId}`, region: 'knaben', latitude: 58.65, longitude: 7.06, published: true }, adminCookie);
+const knabenId = knabenHead.json?.head?.id;
+const knabenSlug = knabenHead.json?.head?.slug;
+check('cabeza de prueba en Knaben creada', knabenHead.status === 201 && Boolean(knabenSlug), knabenHead.status);
+const regionSync = await post('/api/sync', { visits: [{ head_slug: knabenSlug }] }, f5Cookie);
+const regionNewly = (regionSync.json?.newly_unlocked || []).map(a => a.code);
+check('región completa desbloquea region-knaben', regionNewly.includes('region-knaben'), regionNewly);
+
+const afterRegion = await get('/api/achievements', f5Cookie);
+const knabenRegion = (afterRegion.json?.regions || []).find(r => r.slug === 'knaben');
+check('progreso por región visible', Boolean(knabenRegion) && knabenRegion.found === 1 && knabenRegion.total === 1, knabenRegion);
+
+// limpieza
+await delReq(`/api/admin/heads/${knabenId}`, adminCookie);
+await delReq('/api/me', f5Cookie);
 
 // --- resumen ---
 if (failures > 0) {

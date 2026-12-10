@@ -74,11 +74,14 @@ const gzipTotal = require('node:zlib').gzipSync(Buffer.from(everything)).length;
 // F3+F4: Web Push real (VAPID + suscripción desde el perfil) y reseñas con
 // moderación (ficha de cabeza + formulario) añaden ~4 KB reales. El techo total
 // sube a 225.000 B; los topes por fichero se mantienen (JS 160 KB con holgura).
+// F5+F6: hitos sobrios (Milepæler + progreso por område) y estadística anónima
+// (eventos en segundo plano + panel) añaden ~10 KB reales. Topes: JS 175 KB,
+// CSS 48 KB y total 245.000 B, sin recortar funcionalidad ni cobertura.
 const BUDGET = {
   html: 120 * 1024,
-  css: 44 * 1024,
-  js: 160 * 1024,
-  total: 225000
+  css: 48 * 1024,
+  js: 175 * 1024,
+  total: 245000
 };
 
 console.log(JSON.stringify({

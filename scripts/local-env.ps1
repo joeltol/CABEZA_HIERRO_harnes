@@ -273,6 +273,10 @@ function Invoke-Seed {
     $seed = Join-Path $Root 'api/migrations/seed_heads.php'
     & $PhpExe -c $PhpIni $seed
     if ($LASTEXITCODE -ne 0) { throw "El seed fallo ($LASTEXITCODE)" }
+    Write-Step 'Sembrando hitos sobrios (achievements)'
+    $achievementsSeed = Join-Path $Root 'api/migrations/seed_achievements.php'
+    & $PhpExe -c $PhpIni $achievementsSeed
+    if ($LASTEXITCODE -ne 0) { throw "El seed de hitos fallo ($LASTEXITCODE)" }
 }
 
 function Invoke-SeedAdmin {

@@ -278,6 +278,7 @@
       verifiedMeta: null,
       foundHeadIds: [],
       foundHeadDates: {},
+      achievements: { catalog: [], unlocked: {}, regions: [] },
       mapZone: 'Alle',
       pushTriggered30m: false,
       unlockedAlerted: false,
@@ -602,6 +603,9 @@
           state.trails = JSON.parse(JSON.stringify(initialTrails));
         }
         if (!Array.isArray(state.foundHeadIds)) state.foundHeadIds = [];
+        if (!state.achievements || typeof state.achievements !== 'object') {
+          state.achievements = { catalog: [], unlocked: {}, regions: [] };
+        }
         if (typeof state.mapZone !== 'string') state.mapZone = 'Alle';
         if (!state.trails.some(trail => trail.id === state.selectedTrailId)) {
           state.selectedTrailId = state.trails[0].id;
@@ -764,6 +768,17 @@
           done: !!item.done
         }));
       }
+      if (Array.isArray(data.newly_unlocked) && data.newly_unlocked.length) {
+        if (!state.achievements || typeof state.achievements !== 'object') {
+          state.achievements = { catalog: [], unlocked: {}, regions: [] };
+        }
+        data.newly_unlocked.forEach(item => {
+          if (item && item.code) state.achievements.unlocked[item.code] = item.unlocked_at || new Date().toISOString();
+        });
+        const first = data.newly_unlocked[0] || {};
+        showToast('Ny milepæl: ' + (first.title || first.code || 'Hito'));
+        refreshAchievementsDom();
+      }
       AppStorage.save();
     }
 
@@ -817,6 +832,127 @@
       const el = document.getElementById('account-sync-status');
       if (el) el.textContent = accountStatusLabel();
     }
+
+    // ---------- F5 · Hitos sobrios (offline-first) ----------
+    // Catálogo de respaldo para funcionar sin red la primera vez; cuando hay
+    // sesión y API se sustituye por el catálogo y las fechas reales.
+    const LOCAL_ACHIEVEMENTS = [
+      { code: 'first-find', title: 'Første hode', description: 'Du fant ditt første jernhode.', rule: { type: 'found', count: 1 } },
+      { code: 'explorer-10', title: 'Utforsker', description: 'Ti jernhoder funnet.', rule: { type: 'found', count: 10 } },
+      { code: 'region-flekkefjord', title: 'Flekkefjord komplett', description: 'Alle jernhodene i Flekkefjord funnet.', rule: { type: 'region', region: 'flekkefjord' } },
+      { code: 'region-knaben', title: 'Knaben komplett', description: 'Alle jernhodene på Knaben funnet.', rule: { type: 'region', region: 'knaben' } },
+      { code: 'region-aseral', title: 'Åseral komplett', description: 'Alle jernhodene i Åseral funnet.', rule: { type: 'region', region: 'aseral' } },
+      { code: 'region-rodloper', title: 'Rødløper komplett', description: 'Alle jernhodene på Rødløper funnet.', rule: { type: 'region', region: 'rodloper' } },
+      { code: 'found-50', title: 'Femti hoder', description: 'Femti jernhoder funnet.', rule: { type: 'found', count: 50 } }
+    ];
+    const LOCAL_REGIONS = [['flekkefjord', 'Flekkefjord'], ['knaben', 'Knaben'], ['aseral', 'Åseral'], ['rodloper', 'Rødløper']];
+
+    function localAchievementMetrics() {
+      const found = new Set(Array.isArray(state.foundHeadIds) ? state.foundHeadIds : []);
+      const regions = {};
+      verifiedHeads.forEach(head => {
+        if (headCollection(head) === 'hidden_head' || !head.region) return;
+        if (!regions[head.region]) regions[head.region] = { slug: head.region, name: head.regionName || head.region, found: 0, total: 0 };
+        regions[head.region].total += 1;
+        if (found.has(head.id)) regions[head.region].found += 1;
+      });
+      return { foundCount: found.size, regions };
+    }
+
+    async function fetchAchievements() {
+      if (!isOnline()) return;
+      try {
+        const data = await apiRequest('GET', '/achievements');
+        if (!data || !Array.isArray(data.achievements)) return;
+        const unlocked = {};
+        data.achievements.forEach(item => { if (item.unlocked_at) unlocked[item.code] = item.unlocked_at; });
+        state.achievements = {
+          catalog: data.achievements.map(item => ({ code: item.code, title: item.title, description: item.description, rule: item.rule })),
+          unlocked,
+          regions: Array.isArray(data.regions) ? data.regions : []
+        };
+        AppStorage.save();
+        refreshAchievementsDom();
+      } catch { /* sin red o sin API: se mantiene el progreso local */ }
+    }
+
+    function refreshAchievementsDom() {
+      if (state.screen === 'profil' || state.screen === 'samling') render();
+    }
+
+    function achievementView() {
+      const stored = state.achievements && Array.isArray(state.achievements.catalog) && state.achievements.catalog.length
+        ? state.achievements
+        : { catalog: LOCAL_ACHIEVEMENTS, unlocked: {}, regions: [] };
+      const local = localAchievementMetrics();
+      const serverRegions = {};
+      (stored.regions || []).forEach(region => { if (region && region.slug) serverRegions[region.slug] = region; });
+      const items = stored.catalog.map(ach => {
+        const rule = ach.rule || {};
+        let current = 0;
+        let target = 0;
+        if (rule.type === 'found') {
+          current = local.foundCount;
+          target = Number(rule.count) || 0;
+        } else if (rule.type === 'region') {
+          const region = local.regions[String(rule.region || '')] || serverRegions[String(rule.region || '')];
+          if (region) { current = Number(region.found) || 0; target = Number(region.total) || 0; }
+        }
+        return {
+          code: ach.code, title: ach.title, description: ach.description,
+          current, target, completed: target > 0 && current >= target,
+          unlockedAt: (stored.unlocked && stored.unlocked[ach.code]) || null
+        };
+      });
+      const regions = LOCAL_REGIONS.map(([slug, name]) => {
+        const localRegion = local.regions[slug] || serverRegions[slug] || {};
+        return { slug, name, found: Number(localRegion.found) || 0, total: Number(localRegion.total) || 0 };
+      });
+      return { items, regions, unlockedCount: items.filter(item => item.completed || item.unlockedAt).length };
+    }
+
+    function achievementsCardHtml() {
+      const view = achievementView();
+      return `<div class="card mt-3">
+        <div class="row between">
+          <b class="small">Milepæler</b>
+          <span class="pill-badge tabular">${view.unlockedCount} / ${view.items.length}</span>
+        </div>
+        <p class="xs muted mt-2">Sobri oversikt over hva du har funnet — ingen rangering.</p>
+        <div class="achievement-list mt-2">
+          ${view.items.map(item => `
+            <div class="achievement-row${item.completed ? ' is-done' : ''}">
+              <span class="achievement-dot" aria-hidden="true"></span>
+              <div style="flex:1;min-width:0">
+                <b class="xs">${escapeHtml(item.title)}</b>
+                <span class="xs muted">${escapeHtml(item.description)}</span>
+                ${item.completed
+                  ? `<span class="xs muted">${item.unlockedAt ? formatFoundDate(item.unlockedAt) : 'Oppnådd'}</span>`
+                  : (item.target > 0 ? `<div class="review-bar"><span style="width:${Math.round((item.current / item.target) * 100)}%"></span></div><span class="xs muted tabular">${item.current} / ${item.target}</span>` : '')}
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>`;
+    }
+
+    function regionProgressCardHtml() {
+      const view = achievementView();
+      return `<div class="card mt-3">
+        <div class="row between">
+          <b class="small">Fremgang per område</b>
+          <span class="pill-badge tabular">${state.foundCount} / ${state.totalHeads}</span>
+        </div>
+        ${view.regions.map(region => `
+          <div class="head-review-axis">
+            <div class="row between">
+              <span class="xs muted">${escapeHtml(region.name)}</span>
+              <b class="tabular">${region.total ? `${region.found} / ${region.total}` : '–'}</b>
+            </div>
+            <div class="review-bar"><span style="width:${region.total ? Math.round((region.found / region.total) * 100) : 0}%"></span></div>
+          </div>`).join('')}
+      </div>`;
+    }
+
 
     function accountInitials() {
       const name = state.account.displayName || 'Utforsker';
@@ -3583,7 +3719,7 @@
           return `
             <div class="nav-top">
               <button class="icon-btn" data-back aria-label="Tilbake">${icons.back}</button>
-              <span>Filtrer turer</span>
+              <span>Filtrer hoder</span>
               <button class="xs" id="reset-filters" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">Nullstill</button>
             </div>
             <div class="pad">
@@ -3892,6 +4028,8 @@
                 </div>
               </div>
 
+              ${regionProgressCardHtml()}
+
               <div class="segmented-control">
                 ${['Alle', 'Funnet', 'Mangler'].map(t =>
                   `<button class="seg-btn ${state.collectionTab === t ? 'active' : ''}" data-ctab="${t}">${t}</button>`
@@ -4045,6 +4183,8 @@
                   </div>
                 </div>
               </div>
+
+              ${achievementsCardHtml()}
 
               <div class="row between mt-4">
                 <h2 class="section-label tabular" style="margin:0">Mine vurderinger (${userReviews.length})</h2>
@@ -4253,7 +4393,9 @@
         longitude: isFinite(longitude) ? longitude : null,
         image: typeof head.image === 'string' && head.image ? head.image : null,
         collection: head.collection === 'hidden_head' ? 'hidden_head' : 'jernhode',
-        isPreview: head.isPreview === true
+        isPreview: head.isPreview === true,
+        region: String(head.region || ''),
+        regionName: String(head.region_name || head.regionName || '')
       };
     }
 
@@ -4597,7 +4739,9 @@
         longitude: isFinite(longitude) ? longitude : null,
         image,
         collection: 'jernhode',
-        isPreview: false
+        isPreview: false,
+        region: String(row.region || ''),
+        regionName: String(row.region_name || '')
       };
     }
 
@@ -5899,7 +6043,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v26';
+    const APP_VERSION_FALLBACK = 'jernhoder-v27';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -6740,5 +6884,6 @@
       refreshWeather();
       // F1: rehidrata la cuenta desde la cookie HttpOnly (silencioso, sin muro).
       refreshAccount();
+      fetchAchievements();
     };
   
