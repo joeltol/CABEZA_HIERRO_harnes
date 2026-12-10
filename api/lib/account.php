@@ -18,6 +18,7 @@ function public_user(array $u): array
         'display_name' => (string) $u['display_name'],
         'role' => (string) $u['role'],
         'locale' => (string) $u['locale'],
+        'preferred_lang' => (string) ($u['preferred_lang'] ?? 'no'),
         'push_optin' => (bool) $u['push_optin'],
         'analytics_optin' => (bool) $u['analytics_optin'],
         'created_at' => (string) $u['created_at'],

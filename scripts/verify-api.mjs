@@ -74,6 +74,9 @@ check('ruta inexistente 404', nocors.status === 404);
 // F1 · autenticación, sync, traspaso y GDPR
 // ---------------------------------------------------------------------------
 const runId = Date.now();
+// IP de prueba aleatoria por ejecución: evita agotar el rate limit de
+// reseñas/eventos al repetir la suite varias veces en la misma hora.
+const ipSeed = Math.floor(Math.random() * 200);
 const emailA = `f1-a-${runId}@example.com`;
 const passwordA = 'jernhoder-f1-test';
 const slugs = (heads.json?.heads || []).slice(0, 3).map(h => h.slug);
@@ -481,8 +484,8 @@ check('reviews públicas vacías al inicio', emptyReviews.status === 200 && empt
 
 // Sliders por eje (Område, Vanskelighetsgrad, Tilgjengelighet, Avstand) → approved.
 const sliders = { area: 5, difficulty: 3, accessibility: 4, distance: 2 };
-const sliderIp = `203.0.113.${(runId % 90) + 10}`;
-const textIp = `203.0.113.${(runId % 90) + 110}`;
+const sliderIp = `203.0.${ipSeed}.10`;
+const textIp = `203.0.${ipSeed}.11`;
 const sliderReview = await request('POST', '/api/reviews', { body: { head_slug: reviewSlug, ratings: sliders }, headers: { 'X-Forwarded-For': sliderIp } });
 check('POST /api/reviews con sliders se aprueba al instante', sliderReview.status === 201 && sliderReview.json?.review?.status === 'approved', sliderReview.status);
 const sliderId = sliderReview.json?.review?.id;
@@ -596,7 +599,7 @@ await delReq('/api/me', f5Cookie);
 // ---------------------------------------------------------------------------
 // F6 · Estadística anónima real + panel «Statistikk»
 // ---------------------------------------------------------------------------
-const eventsIp = `198.18.${runId % 200}.7`;
+const eventsIp = `198.18.${ipSeed}.7`;
 const eventsRes = await request('POST', '/api/events', {
   body: {
     events: [
@@ -626,7 +629,7 @@ const statsIngest = await request('POST', '/api/events', {
       { event: 'share_card', head_slug: statsHeadSlug }
     ]
   },
-  headers: { 'X-Forwarded-For': `198.18.${runId % 200}.8` }
+  headers: { 'X-Forwarded-For': `198.18.${ipSeed}.8` }
 });
 check('eventos de la cabeza de prueba aceptados', statsIngest.status === 200 && statsIngest.json?.accepted === 5, statsIngest.json);
 
@@ -652,7 +655,7 @@ const topHead = (statsAdmin.json?.top_visited || []).find(head => head.slug === 
 check('stats muestra la cabeza más visitada', Boolean(topHead) && topHead.views >= 3 && topHead.qr_scans >= 1, topHead);
 
 // Rate limit de ingesta (120 eventos / 10 min por ip_hash).
-const eventsRateIp = `198.18.${(runId + 1) % 200}.9`;
+const eventsRateIp = `198.18.${ipSeed}.9`;
 let eventsRateLimited = false;
 for (let i = 0; i < 8; i++) {
   const res = await request('POST', '/api/events', {
@@ -666,6 +669,58 @@ check('POST /api/events aplica rate limit (429)', eventsRateLimited, eventsRateL
 // limpieza
 await delReq(`/api/admin/heads/${statsHeadId}`, adminCookie);
 await delReq('/api/me', f6VisitorCookie);
+
+// ---------------------------------------------------------------------------
+// F7 · Estructura multilingüe NO / EN (fallback limpio)
+// ---------------------------------------------------------------------------
+const i18nHead = await post('/api/admin/heads', {
+  name: `F7 i18n ${runId}`, region: 'knaben', latitude: 58.67, longitude: 7.08, published: true,
+  hint: 'Norsk hint', description: 'Norsk historie', hint_en: 'English hint', story_en: 'English story'
+}, adminCookie);
+const i18nHeadId = i18nHead.json?.head?.id;
+const i18nSlug = i18nHead.json?.head?.slug;
+check('admin guarda hint_en/story_en', i18nHead.status === 201 && i18nHead.json?.head?.hint_en === 'English hint' && i18nHead.json?.head?.story_en === 'English story', i18nHead.json?.head);
+
+const enList = await get('/api/heads?lang=en&limit=1000');
+const enHead = (enList.json?.heads || []).find(head => head.slug === i18nSlug);
+check('GET /api/heads?lang=en devuelve la traducción', Boolean(enHead) && enHead.hint === 'English hint' && enHead.story === 'English story' && enHead.description === 'English story', enHead);
+check('heads público no expone columnas _en', Boolean(enHead) && !('hint_en' in enHead) && !('story_en' in enHead), enHead && Object.keys(enHead));
+
+const noList = await get('/api/heads?limit=1000');
+const noHead = (noList.json?.heads || []).find(head => head.slug === i18nSlug);
+check('GET /api/heads sin lang devuelve noruego', Boolean(noHead) && noHead.hint === 'Norsk hint' && noHead.story === 'Norsk historie', noHead);
+
+const enOne = await get(`/api/heads/${i18nSlug}?lang=en`);
+check('GET /api/heads/{slug}?lang=en traduce', enOne.status === 200 && enOne.json?.head?.hint === 'English hint' && enOne.json?.head?.story === 'English story', enOne.json?.head);
+
+const plainHead = await post('/api/admin/heads', { name: `F7 plain ${runId}`, region: 'knaben', latitude: 58.68, longitude: 7.09, published: true, hint: 'Bare norsk', description: 'Bare norsk historie' }, adminCookie);
+const plainId = plainHead.json?.head?.id;
+const plainSlug = plainHead.json?.head?.slug;
+const plainEn = await get(`/api/heads/${plainSlug}?lang=en`);
+check('fallback automático a noruego sin traducción', plainEn.status === 200 && plainEn.json?.head?.hint === 'Bare norsk' && plainEn.json?.head?.story === 'Bare norsk historie', plainEn.json?.head);
+
+const adminHeads = await get('/api/admin/heads', adminCookie);
+const adminI18n = (adminHeads.json?.heads || []).find(head => head.id === i18nHeadId);
+check('admin muestra hint_en/story_en', Boolean(adminI18n) && adminI18n.hint_en === 'English hint' && adminI18n.story_en === 'English story', adminI18n);
+
+// Preferencia de idioma del usuario.
+const f7User = await post('/api/auth/register', { email: `f7-${runId}@example.com`, password: 'f7-pass-1' });
+const f7Cookie = sessionCookie(f7User.setCookie);
+const pref = await post('/api/auth/preferences', { preferred_lang: 'en' }, f7Cookie);
+check('POST /auth/preferences guarda en', pref.status === 200 && pref.json?.preferred_lang === 'en', pref.json);
+const mePref = await get('/api/me', f7Cookie);
+check('GET /me devuelve preferred_lang', mePref.status === 200 && mePref.json?.user?.preferred_lang === 'en', mePref.json?.user?.preferred_lang);
+const badPref = await post('/api/auth/preferences', { preferred_lang: 'xx' }, f7Cookie);
+check('preferences valida idioma (422)', badPref.status === 422, badPref.status);
+const prefNoAuth = await post('/api/auth/preferences', { preferred_lang: 'en' });
+check('preferences sin sesión 401', prefNoAuth.status === 401, prefNoAuth.status);
+const noPref = await post('/api/auth/preferences', { preferred_lang: 'no' }, f7Cookie);
+check('preferences vuelve a no', noPref.status === 200 && noPref.json?.preferred_lang === 'no', noPref.json);
+
+// limpieza
+await delReq(`/api/admin/heads/${i18nHeadId}`, adminCookie);
+await delReq(`/api/admin/heads/${plainId}`, adminCookie);
+await delReq('/api/me', f7Cookie);
 
 // --- resumen ---
 if (failures > 0) {

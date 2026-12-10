@@ -224,14 +224,216 @@
         shareShared: 'Delt',
         shareDownloaded: 'Bildet er lastet ned',
         shareFailed: 'Kunne ikke dele bildet. Prøv «Last ned».',
-        shareClose: 'Lukk'
+        shareClose: 'Lukk',
+        'nav.velkommen': 'Velkommen',
+        'nav.utforsk': 'Utforsk',
+        'nav.kart': 'Topografisk kart',
+        'nav.filtre': 'Søk og filtre',
+        'nav.detaljer': 'Kunstverk og funn',
+        'nav.profil_rute': 'Høydeprofil',
+        'nav.underveis': 'Underveis',
+        'nav.funnet': 'Funnet og deling',
+        'nav.samling': 'Min samling',
+        'nav.sammen': 'Oppdag sammen',
+        'nav.region': 'Hodejakt i regionen',
+        'nav.sponsor': 'Støttespillere',
+        'nav.profil': 'Min profil',
+        'nav.bucketlist': 'Reiseliste',
+        'filter.title': 'Filtrer hoder',
+        'filter.area': 'Område',
+        'filter.difficulty': 'Vanskelighetsgrad',
+        'filter.accessibility': 'Tilgjengelighet',
+        'filter.maxDistance': 'Maks avstand',
+        'filter.all': 'Alle',
+        'filter.mountain': 'Fjell',
+        'filter.seaside': 'Ved sjøen',
+        'filter.easy': 'Lett',
+        'filter.medium': 'Middels',
+        'filter.child': 'Barnevennlig',
+        'filter.stroller': 'Barnevogn',
+        'filter.wheelchair': 'Rullestol',
+        'filter.show': 'Vis {count} hoder som passer',
+        'filter.trailCount': 'Turer som passer ({count})',
+        'ficha.ratings': 'Vurderinger',
+        'ficha.send': 'Send vurdering',
+        'ficha.saved': 'Takk! Vurderingen er lagret.',
+        'ficha.findFirst': 'Finn hodet først for å dele din vurdering',
+        'ficha.offline': 'Vurderinger er ikke tilgjengelig uten nett',
+        'ficha.server': 'Vurderinger krever tilkobling til server',
+        'ficha.count': '{count} vurderinger',
+        'ficha.countOne': '1 vurdering',
+        'ficha.offlineShort': 'Offline',
+        'ficha.unavailable': 'Ikke tilgjengelig',
+        'ficha.loading': 'Laster vurderinger …',
+        'ficha.listOffline': 'Vurderinger er ikke tilgjengelig uten nett.',
+        'ficha.listServer': 'Vurderinger krever tilkobling til server.',
+        'ficha.pick': 'Velg 1–5 på alle aksene.',
+        'axis.area': 'Område',
+        'axis.difficulty': 'Vanskelighetsgrad',
+        'axis.accessibility': 'Tilgjengelighet',
+        'axis.distance': 'Avstand',
+        'ach.milestones': 'Milepæler',
+        'ach.progressByArea': 'Fremgang per område',
+        'ach.done': 'Oppnådd',
+        'ach.lead': 'Sobri oversikt over hva du har funnet — ingen rangering.',
+        'ach.first-find': 'Første hode',
+        'ach.explorer-10': 'Utforsker',
+        'ach.region-flekkefjord': 'Flekkefjord komplett',
+        'ach.region-knaben': 'Knaben komplett',
+        'ach.region-aseral': 'Åseral komplett',
+        'ach.region-rodloper': 'Rødløper komplett',
+        'ach.found-50': 'Femti hoder',
+        'collection.title': 'Min samling',
+        'collection.all': 'Alle',
+        'collection.found': 'Funnet',
+        'collection.missing': 'Mangler',
+        'collection.inCollection': 'Jernhoder i samlingen',
+        'collection.foundOnMap': 'Funnet på kartet og underveis på turen.',
+        'collection.none': 'Ingen jernhoder i samlingen ennå — åpne kartet og følg en rød ring.',
+        'collection.foundTag': 'Funnet',
+        'collection.more': '+{count} flere i samlingen',
+        'profile.title': 'Min profil',
+        'profile.private': 'Privat oversikt',
+        'profile.ironHeads': 'Jernhoder',
+        'profile.walking': 'Til fots',
+        'profile.elevation': 'Stigning',
+        'profile.myRatings': 'Mine vurderinger ({count})',
+        'profile.newRating': '+ Ny vurdering',
+        'profile.noRatings': 'Du har ikke lagt inn egne vurderinger ennå. Åpne et verk og del hvordan det var for å hjelpe andre.',
+        'profile.language': 'Språk',
+        'account.signIn': 'Logg inn',
+        'account.signUp': 'Opprett konto',
+        'account.optional': 'Valgfritt',
+        'account.name': 'Visningsnavn (valgfritt)',
+        'account.email': 'E-post',
+        'account.password': 'Passord (minst 8 tegn)',
+        'account.cancel': 'Avbryt',
+        'account.syncCard': 'Konto og synkronisering',
+        'account.syncNow': 'Synkroniser nå',
+        'account.logout': 'Logg ut',
+        'account.export': 'Eksporter data',
+        'account.delete': 'Slett konto',
+        'welcome.start': 'Begynn å utforske →',
+        'welcome.guest': 'Utforsk uten innlogging',
+        'status.found': 'Funnet',
+        'codes.transferPrompt': 'Overføringskode (f.eks. FH-4829):'
+      },
+      en: {
+        locale: 'en',
+        'nav.velkommen': 'Welcome',
+        'nav.utforsk': 'Explore',
+        'nav.kart': 'Topographic map',
+        'nav.filtre': 'Search and filters',
+        'nav.detaljer': 'Artwork and finds',
+        'nav.profil_rute': 'Elevation profile',
+        'nav.underveis': 'On the way',
+        'nav.funnet': 'Found and sharing',
+        'nav.samling': 'My collection',
+        'nav.sammen': 'Discover together',
+        'nav.region': 'Head hunt in the region',
+        'nav.sponsor': 'Supporters',
+        'nav.profil': 'My profile',
+        'nav.bucketlist': 'Trip list',
+        'filter.title': 'Filter heads',
+        'filter.area': 'Area',
+        'filter.difficulty': 'Difficulty',
+        'filter.accessibility': 'Accessibility',
+        'filter.maxDistance': 'Max distance',
+        'filter.all': 'All',
+        'filter.mountain': 'Mountain',
+        'filter.seaside': 'By the sea',
+        'filter.easy': 'Easy',
+        'filter.medium': 'Medium',
+        'filter.child': 'Child friendly',
+        'filter.stroller': 'Stroller',
+        'filter.wheelchair': 'Wheelchair',
+        'filter.show': 'Show {count} matching heads',
+        'filter.trailCount': 'Matching trails ({count})',
+        'ficha.ratings': 'Ratings',
+        'ficha.send': 'Send rating',
+        'ficha.saved': 'Thanks! Your rating was saved.',
+        'ficha.findFirst': 'Find the head first to share your rating',
+        'ficha.offline': 'Ratings are not available offline',
+        'ficha.server': 'Ratings require a server connection',
+        'ficha.count': '{count} ratings',
+        'ficha.countOne': '1 rating',
+        'ficha.offlineShort': 'Offline',
+        'ficha.unavailable': 'Not available',
+        'ficha.loading': 'Loading ratings …',
+        'ficha.listOffline': 'Ratings are not available offline.',
+        'ficha.listServer': 'Ratings require a server connection.',
+        'ficha.pick': 'Pick 1–5 on every axis.',
+        'axis.area': 'Area',
+        'axis.difficulty': 'Difficulty',
+        'axis.accessibility': 'Accessibility',
+        'axis.distance': 'Distance',
+        'ach.milestones': 'Milestones',
+        'ach.progressByArea': 'Progress by area',
+        'ach.done': 'Achieved',
+        'ach.lead': 'A sober overview of what you have found — no ranking.',
+        'ach.first-find': 'First head',
+        'ach.explorer-10': 'Explorer',
+        'ach.region-flekkefjord': 'Flekkefjord complete',
+        'ach.region-knaben': 'Knaben complete',
+        'ach.region-aseral': 'Åseral complete',
+        'ach.region-rodloper': 'Rødløper complete',
+        'ach.found-50': 'Fifty heads',
+        'collection.title': 'My collection',
+        'collection.all': 'All',
+        'collection.found': 'Found',
+        'collection.missing': 'Missing',
+        'collection.inCollection': 'Iron heads in the collection',
+        'collection.foundOnMap': 'Found on the map and along the way.',
+        'collection.none': 'No iron heads in your collection yet — open the map and follow a red ring.',
+        'collection.foundTag': 'Found',
+        'collection.more': '+{count} more in the collection',
+        'profile.title': 'My profile',
+        'profile.private': 'Private overview',
+        'profile.ironHeads': 'Iron heads',
+        'profile.walking': 'On foot',
+        'profile.elevation': 'Elevation',
+        'profile.myRatings': 'My ratings ({count})',
+        'profile.newRating': '+ New rating',
+        'profile.noRatings': "You haven't added your own ratings yet. Open a piece and share how it was to help others.",
+        'profile.language': 'Language',
+        'account.signIn': 'Sign in',
+        'account.signUp': 'Create account',
+        'account.optional': 'Optional',
+        'account.name': 'Display name (optional)',
+        'account.email': 'Email',
+        'account.password': 'Password (at least 8 characters)',
+        'account.cancel': 'Cancel',
+        'account.syncCard': 'Account and sync',
+        'account.syncNow': 'Sync now',
+        'account.logout': 'Sign out',
+        'account.export': 'Export data',
+        'account.delete': 'Delete account',
+        'welcome.start': 'Start exploring →',
+        'welcome.guest': 'Explore without signing in',
+        'status.found': 'Found',
+        'codes.transferPrompt': 'Transfer code (e.g. FH-4829):'
       }
     };
 
+    // Idioma activo de la interfaz (no por defecto). `t()` cae siempre al
+    // noruego si falta la clave, así una traducción incompleta nunca rompe.
+    let ACTIVE_LANG = 'no';
+    const LANG_KEY = 'jernhoder_lang';
+
+    function initialLang() {
+      try {
+        const stored = localStorage.getItem(LANG_KEY);
+        if (stored === 'en' || stored === 'no') return stored;
+      } catch {}
+      return 'no';
+    }
+    ACTIVE_LANG = initialLang();
+
     // `{n}` se sustituye sin regex: los textos son literales y cortos.
     function t(key, vars) {
-      const table = I18N.no;
-      let text = Object.prototype.hasOwnProperty.call(table, key) ? table[key] : key;
+      const table = I18N[ACTIVE_LANG] || I18N.no;
+      let text = Object.prototype.hasOwnProperty.call(table, key) ? table[key] : I18N.no[key];
+      if (text === undefined) text = key;
       if (vars) {
         Object.keys(vars).forEach(name => {
           text = text.split('{' + name + '}').join(String(vars[name]));
@@ -240,8 +442,48 @@
       return text;
     }
 
+    function applyLangToDom() {
+      if (typeof document === 'undefined') return;
+      document.documentElement.lang = ACTIVE_LANG === 'en' ? 'en' : 'nb-NO';
+    }
+
+    function setLanguage(lang, opts) {
+      const next = lang === 'en' ? 'en' : 'no';
+      ACTIVE_LANG = next;
+      if (state && typeof state === 'object') state.lang = next;
+      try { localStorage.setItem(LANG_KEY, next); } catch {}
+      applyLangToDom();
+      // Con sesión, el idioma viaja al servidor (preferencia NO / EN).
+      try {
+        if (state.account && state.account.loggedIn && isOnline()) {
+          apiRequest('POST', '/auth/preferences', { preferred_lang: next }).catch(() => {});
+        }
+      } catch {}
+      if (!opts || opts.render !== false) {
+        try { render(); } catch {}
+      }
+    }
+
+    // Recurso completo de idioma (precacheado en sw.js): se carga en segundo
+    // plano y se fusiona sobre el diccionario inline. Si falla (file:// o sin
+    // red), el inline sigue cubriendo la interfaz crítica.
+    async function loadI18n() {
+      try {
+        const response = await fetch('./assets/i18n/en.json', { cache: 'force-cache' });
+        if (!response.ok) return;
+        const table = await response.json();
+        if (table && typeof table === 'object') {
+          I18N.en = Object.assign({}, I18N.en, table);
+          if (ACTIVE_LANG === 'en') {
+            try { render(); } catch {}
+          }
+        }
+      } catch { /* file:// o sin recurso: el inline es suficiente */ }
+    }
+
     const state = {
       screen: 'velkommen',
+      lang: ACTIVE_LANG,
       history: [],
       trails: JSON.parse(JSON.stringify(initialTrails)),
       foundCount: 24,
@@ -911,23 +1153,34 @@
       return { items, regions, unlockedCount: items.filter(item => item.completed || item.unlockedAt).length };
     }
 
+    function achLabel(code, fallback) {
+      const key = 'ach.' + code;
+      const value = t(key);
+      return value === key ? fallback : value;
+    }
+    function achDesc(code, fallback) {
+      const key = 'ach.desc.' + code;
+      const value = t(key);
+      return value === key ? fallback : value;
+    }
+
     function achievementsCardHtml() {
       const view = achievementView();
       return `<div class="card mt-3">
         <div class="row between">
-          <b class="small">Milepæler</b>
+          <b class="small">${t('ach.milestones')}</b>
           <span class="pill-badge tabular">${view.unlockedCount} / ${view.items.length}</span>
         </div>
-        <p class="xs muted mt-2">Sobri oversikt over hva du har funnet — ingen rangering.</p>
+        <p class="xs muted mt-2">${t('ach.lead')}</p>
         <div class="achievement-list mt-2">
           ${view.items.map(item => `
             <div class="achievement-row${item.completed ? ' is-done' : ''}">
               <span class="achievement-dot" aria-hidden="true"></span>
               <div style="flex:1;min-width:0">
-                <b class="xs">${escapeHtml(item.title)}</b>
-                <span class="xs muted">${escapeHtml(item.description)}</span>
+                <b class="xs">${escapeHtml(achLabel(item.code, item.title))}</b>
+                <span class="xs muted">${escapeHtml(achDesc(item.code, item.description))}</span>
                 ${item.completed
-                  ? `<span class="xs muted">${item.unlockedAt ? formatFoundDate(item.unlockedAt) : 'Oppnådd'}</span>`
+                  ? `<span class="xs muted">${item.unlockedAt ? formatFoundDate(item.unlockedAt) : t('ach.done')}</span>`
                   : (item.target > 0 ? `<div class="review-bar"><span style="width:${Math.round((item.current / item.target) * 100)}%"></span></div><span class="xs muted tabular">${item.current} / ${item.target}</span>` : '')}
               </div>
             </div>`).join('')}
@@ -939,7 +1192,7 @@
       const view = achievementView();
       return `<div class="card mt-3">
         <div class="row between">
-          <b class="small">Fremgang per område</b>
+          <b class="small">${t('ach.progressByArea')}</b>
           <span class="pill-badge tabular">${state.foundCount} / ${state.totalHeads}</span>
         </div>
         ${view.regions.map(region => `
@@ -999,16 +1252,16 @@
         const reg = accountForm === 'register';
         return `
           <div class="card mt-3" id="account-card">
-            <div class="row between"><b class="small">${reg ? 'Opprett konto' : 'Logg inn'}</b><span class="pill-badge">Valgfritt</span></div>
+            <div class="row between"><b class="small">${reg ? t('account.signUp') : t('account.signIn')}</b><span class="pill-badge">${t('account.optional')}</span></div>
             <p class="xs muted mt-2">${reg ? 'Synkroniser samlingen mellom enheter.' : 'Synkroniser funn og reiseliste mellom enheter.'}</p>
             <form id="account-form" autocomplete="on" novalidate>
-              ${reg ? `<label class="field-label" for="account-name">Visningsnavn (valgfritt)</label><input class="text-input" id="account-name" type="text" autocomplete="name" maxlength="80">` : ''}
-              <label class="field-label" for="account-email">E-post</label><input class="text-input" id="account-email" type="email" autocomplete="email" required>
-              <label class="field-label" for="account-password">Passord (minst 8 tegn)</label><input class="text-input" id="account-password" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" minlength="8" required>
+              ${reg ? `<label class="field-label" for="account-name">${t('account.name')}</label><input class="text-input" id="account-name" type="text" autocomplete="name" maxlength="80">` : ''}
+              <label class="field-label" for="account-email">${t('account.email')}</label><input class="text-input" id="account-email" type="email" autocomplete="email" required>
+              <label class="field-label" for="account-password">${t('account.password')}</label><input class="text-input" id="account-password" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" minlength="8" required>
               <p class="xs" id="account-form-error" role="alert" style="display:none;color:var(--accent)"></p>
               <div class="account-actions">
-                <button class="btn btn-primary" id="account-form-submit" type="submit">${reg ? 'Opprett konto' : 'Logg inn'}</button>
-                <button class="btn btn-secondary" id="account-form-cancel" type="button">Avbryt</button>
+                <button class="btn btn-primary" id="account-form-submit" type="submit">${reg ? t('account.signUp') : t('account.signIn')}</button>
+                <button class="btn btn-secondary" id="account-form-cancel" type="button">${t('account.cancel')}</button>
               </div>
             </form>
           </div>`;
@@ -1016,21 +1269,21 @@
       if (state.account.loggedIn) {
         return `
           <div class="card mt-3" id="account-card">
-            <div class="row between"><b class="small">Konto og synkronisering</b><span class="pill-badge pill-forest" id="account-sync-status">${accountStatusLabel()}</span></div>
+            <div class="row between"><b class="small">${t('account.syncCard')}</b><span class="pill-badge pill-forest" id="account-sync-status">${accountStatusLabel()}</span></div>
             <div class="row mt-3" style="gap:10px">
               <div class="avatar-circle">${accountInitials()}</div>
               <div style="flex:1;min-width:0"><b class="small">${escapeHtml(state.account.displayName || 'Utforsker')}</b><p class="xs muted">${escapeHtml(state.account.email)}</p></div>
             </div>
             <div class="account-actions">
-              <button class="btn btn-secondary" id="account-sync-now">Synkroniser nå</button>
-              <button class="btn btn-secondary" id="account-logout">Logg ut</button>
+              <button class="btn btn-secondary" id="account-sync-now">${t('account.syncNow')}</button>
+              <button class="btn btn-secondary" id="account-logout">${t('account.logout')}</button>
             </div>
             <div class="account-divider">
               <b class="xs">Dine data (GDPR)</b>
               <p class="xs muted mt-2">Last ned dataene dine, eller slett kontoen.</p>
               <div class="account-actions" style="margin-top:8px">
-                <button class="btn btn-secondary" id="account-export">Eksporter data</button>
-                <button class="btn btn-secondary" style="color:var(--accent)" id="account-delete">Slett konto</button>
+                <button class="btn btn-secondary" id="account-export">${t('account.export')}</button>
+                <button class="btn btn-secondary" style="color:var(--accent)" id="account-delete">${t('account.delete')}</button>
               </div>
             </div>
           </div>`;
@@ -1042,11 +1295,11 @@
         : `<div id="transfer-result"></div>`;
       return `
         <div class="card mt-3" id="account-card">
-          <div class="row between"><b class="small">Konto og synkronisering</b><span class="pill-badge">Valgfritt</span></div>
+          <div class="row between"><b class="small">${t('account.syncCard')}</b><span class="pill-badge">${t('account.optional')}</span></div>
           <p class="xs muted mt-2">Synkroniser mellom enheter, eller overfør fremgang til appen — uten krav om konto.</p>
           <div class="account-actions">
-            <button class="btn btn-secondary" id="account-login-open">Logg inn</button>
-            <button class="btn btn-primary" id="account-register-open">Opprett konto</button>
+            <button class="btn btn-secondary" id="account-login-open">${t('account.signIn')}</button>
+            <button class="btn btn-primary" id="account-register-open">${t('account.signUp')}</button>
           </div>
           <div class="account-divider">
             <b class="xs">Overfør fremgang</b>
@@ -1404,20 +1657,20 @@
     }
 
     const screenMeta = [
-      { id: 'velkommen', num: '01', name: 'Velkommen', tab: null, darkStatus: true, hideBar: true },
-      { id: 'utforsk', num: '02', name: 'Utforsk', tab: 'utforsk' },
-      { id: 'kart', num: '03', name: 'Topografisk kart', tab: 'kart' },
-      { id: 'filtre', num: '04', name: 'Søk og filtre', tab: 'utforsk', hideBar: true },
-      { id: 'detaljer', num: '05', name: 'Kunstverk og funn', tab: 'utforsk', hideBar: true },
-      { id: 'profil_rute', num: '06', name: 'Høydeprofil', tab: 'utforsk', hideBar: true },
-      { id: 'underveis', num: '07', name: 'Underveis', tab: 'kart', hideBar: true },
-      { id: 'funnet', num: '08', name: 'Funnet og deling', tab: 'samling', hideBar: true },
-      { id: 'samling', num: '09', name: 'Min samling', tab: 'samling' },
-      { id: 'sammen', num: '10', name: 'Oppdag sammen', tab: 'profil' },
-      { id: 'region', num: '11', name: 'Hodejakt i regionen', tab: 'profil' },
-      { id: 'sponsor', num: '12', name: 'Støttespillere', tab: 'profil' },
-      { id: 'profil', num: '13', name: 'Min profil', tab: 'profil' },
-      { id: 'bucketlist', num: '14', name: 'Reiseliste', tab: 'profil' }
+      { id: 'velkommen', num: '01', name: t('nav.velkommen'), tab: null, darkStatus: true, hideBar: true },
+      { id: 'utforsk', num: '02', name: t('nav.utforsk'), tab: 'utforsk' },
+      { id: 'kart', num: '03', name: t('nav.kart'), tab: 'kart' },
+      { id: 'filtre', num: '04', name: t('nav.filtre'), tab: 'utforsk', hideBar: true },
+      { id: 'detaljer', num: '05', name: t('nav.detaljer'), tab: 'utforsk', hideBar: true },
+      { id: 'profil_rute', num: '06', name: t('nav.profil_rute'), tab: 'utforsk', hideBar: true },
+      { id: 'underveis', num: '07', name: t('nav.underveis'), tab: 'kart', hideBar: true },
+      { id: 'funnet', num: '08', name: t('nav.funnet'), tab: 'samling', hideBar: true },
+      { id: 'samling', num: '09', name: t('nav.samling'), tab: 'samling' },
+      { id: 'sammen', num: '10', name: t('nav.sammen'), tab: 'profil' },
+      { id: 'region', num: '11', name: t('nav.region'), tab: 'profil' },
+      { id: 'sponsor', num: '12', name: t('nav.sponsor'), tab: 'profil' },
+      { id: 'profil', num: '13', name: t('nav.profil'), tab: 'profil' },
+      { id: 'bucketlist', num: '14', name: t('nav.bucketlist'), tab: 'profil' }
     ];
 
     function computeConsensus(trail) {
@@ -1902,9 +2155,9 @@
       const empty = document.getElementById('trail-empty');
       if (empty) empty.hidden = ids.size > 0;
       const count = document.getElementById('trail-count');
-      if (count) count.textContent = `Turer som passer (${ids.size})`;
+      if (count) count.textContent = t('filter.trailCount', { count: ids.size });
       const apply = document.getElementById('filter-count-btn');
-      if (apply) apply.textContent = `Vis ${ids.size} turer som passer`;
+      if (apply) apply.textContent = t('filter.show', { count: ids.size });
     }
 
     // Los mismos filtros alimentan la lista de turer (pantalla de filtros) y el
@@ -3244,11 +3497,12 @@
       overlay.id = 'head-info';
       overlay.className = 'head-info-overlay';
       overlay.hidden = true;
-      const axisRows = HEAD_REVIEW_AXES.map(([key, label]) =>
-        '<div class="head-review-axis"><div class="row between"><span class="xs muted">' + label
-        + '</span><b class="tabular" data-axis-value="' + key + '">3</b></div>'
-        + '<input type="range" class="review-slider" data-axis-slider="' + key + '" min="1" max="5" step="1" value="3" aria-label="' + label + '"></div>'
-      ).join('');
+      const axisRows = HEAD_REVIEW_AXES.map(([key]) => {
+        const label = t('axis.' + key);
+        return '<div class="head-review-axis"><div class="row between"><span class="xs muted">' + label
+          + '</span><b class="tabular" data-axis-value="' + key + '">3</b></div>'
+          + '<input type="range" class="review-slider" data-axis-slider="' + key + '" min="1" max="5" step="1" value="3" aria-label="' + label + '"></div>';
+      }).join('');
       overlay.innerHTML = `<div class="head-info-card" role="dialog" aria-modal="true" aria-labelledby="head-info-title" tabindex="-1">
         <button class="head-info-close" type="button" id="head-info-close" aria-label="${t('infoClose')}">×</button>
         <p class="head-info-kicker">${t('infoTitle')}</p>
@@ -3261,13 +3515,13 @@
         </div>
         <div class="head-info-reviews" id="head-info-reviews" hidden>
           <div class="row between">
-            <b class="small">Vurderinger</b>
+            <b class="small">${t('ficha.ratings')}</b>
             <span class="pill-badge tabular" id="head-reviews-summary">–</span>
           </div>
           <div id="head-reviews-list"></div>
           <div class="head-review-form" id="head-review-form" hidden>
             ${axisRows}
-            <button class="btn btn-primary" id="head-review-send" type="button">Send vurdering</button>
+            <button class="btn btn-primary" id="head-review-send" type="button">${t('ficha.send')}</button>
           </div>
           <p class="xs muted" id="head-review-locked" hidden></p>
         </div>
@@ -3340,7 +3594,7 @@
 
       if (loading) {
         summary.textContent = '…';
-        list.innerHTML = '<p class="xs muted">Laster vurderinger …</p>';
+        list.innerHTML = '<p class="xs muted">' + escapeHtml(t('ficha.loading')) + '</p>';
         if (form) form.hidden = true;
         if (locked) locked.hidden = true;
         return;
@@ -3348,12 +3602,12 @@
 
       if (data) {
         const count = Number(data.count) || 0;
-        summary.textContent = count === 1 ? '1 vurdering' : count + ' vurderinger';
+        summary.textContent = count === 1 ? t('ficha.countOne') : t('ficha.count', { count });
         const axes = data.axes && typeof data.axes === 'object' ? data.axes : {};
         const order = HEAD_REVIEW_AXES.map(entry => entry[0]);
         list.innerHTML = order.map(axis => {
           const entry = axes[axis] || {};
-          const label = entry.label || axis;
+          const label = t('axis.' + axis);
           const value = Number(entry.value) || 0;
           const pct = Math.max(0, Math.min(100, Math.round((value / 5) * 100)));
           return '<div class="head-review-axis">'
@@ -3363,11 +3617,11 @@
             + '</div>';
         }).join('');
       } else if (error === 'offline') {
-        summary.textContent = 'Offline';
-        list.innerHTML = '<p class="xs muted">Vurderinger er ikke tilgjengelig uten nett.</p>';
+        summary.textContent = t('ficha.offlineShort');
+        list.innerHTML = '<p class="xs muted">' + escapeHtml(t('ficha.listOffline')) + '</p>';
       } else {
-        summary.textContent = 'Ikke tilgjengelig';
-        list.innerHTML = '<p class="xs muted">Vurderinger krever tilkobling til server.</p>';
+        summary.textContent = t('ficha.unavailable');
+        list.innerHTML = '<p class="xs muted">' + escapeHtml(t('ficha.listServer')) + '</p>';
       }
 
       // Formulario: solo con la cabeza ya encontrada y API disponible.
@@ -3377,8 +3631,8 @@
         locked.hidden = canRate;
         if (!canRate) {
           locked.textContent = !found
-            ? 'Finn hodet først for å dele din vurdering'
-            : (error === 'offline' ? 'Vurderinger er ikke tilgjengelig uten nett' : 'Vurderinger krever tilkobling til server');
+            ? t('ficha.findFirst')
+            : (error === 'offline' ? t('ficha.offline') : t('ficha.server'));
         }
       }
     }
@@ -3404,21 +3658,21 @@
         ratings[axis] = value;
       });
       if (!valid) {
-        showToast('Velg 1–5 på alle aksene.');
+        showToast(t('ficha.pick'));
         return;
       }
       const btn = document.getElementById('head-review-send');
       if (btn) btn.disabled = true;
       try {
         await apiRequest('POST', '/reviews', { head_slug: head.id, ratings });
-        showToast('Takk! Vurderingen er lagret.');
+        showToast(t('ficha.saved'));
         fetchHeadReviews(head.id).then(result => {
           if (!headInfoHead || headInfoHead.id !== head.id) return;
           renderHeadReviews(result, head);
         });
       } catch (error) {
         const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-        showToast(offline ? 'Vurderinger er ikke tilgjengelig uten nett.' : (error.message || 'Kunne ikke sende vurderingen.'));
+        showToast(offline ? t('ficha.listOffline') : (error.message || t('ficha.server')));
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -3613,8 +3867,8 @@
               <div class="welcome-bottom">
                 <h1 class="welcome-title">Ut på hodejakt,<br>oppdag kunsten.</h1>
                 <p class="welcome-sub">107 jernhoder av Christian Sunde er gjemt i stein, skog og byrom rundt Flekkefjord — hvert hode med sitt eget uttrykk.</p>
-                <button class="btn welcome-btn" data-nav="utforsk">Begynn å utforske →</button>
-                <button class="guest-link" data-nav="utforsk">Utforsk uten innlogging</button>
+                <button class="btn welcome-btn" data-nav="utforsk">${t('welcome.start')}</button>
+                <button class="guest-link" data-nav="utforsk">${t('welcome.guest')}</button>
               </div>
             </div>`;
 
@@ -3755,39 +4009,35 @@
 
         case 'filtre': {
           const matchCount = getFilteredTrails().length;
+          const chip = (attr, value, key, current) =>
+            `<button class="chip ${current === value ? 'active' : ''}" ${attr}="${value}">${t(key)}</button>`;
           return `
             <div class="nav-top">
               <button class="icon-btn" data-back aria-label="Tilbake">${icons.back}</button>
-              <span>Filtrer hoder</span>
-              <button class="xs" id="reset-filters" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">Nullstill</button>
+              <span>${t('filter.title')}</span>
+              <button class="xs" id="reset-filters" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">${t('filter.all')}</button>
             </div>
             <div class="pad">
-              <h2 class="section-label" style="margin-top:4px">Område</h2>
+              <h2 class="section-label" style="margin-top:4px">${t('filter.area')}</h2>
               <div class="row wrap">
-                ${['Alle', 'Fjell', 'Ved sjøen'].map(c =>
-                  `<button class="chip ${state.category === c ? 'active' : ''}" data-cat="${c}">${c}</button>`
-                ).join('')}
+                ${[['Alle', 'filter.all'], ['Fjell', 'filter.mountain'], ['Ved sjøen', 'filter.seaside']].map(([value, key]) => chip('data-cat', value, key, state.category)).join('')}
               </div>
 
-              <h2 class="section-label">Vanskelighetsgrad</h2>
+              <h2 class="section-label">${t('filter.difficulty')}</h2>
               <div class="row wrap">
-                ${['Alle', 'Lett', 'Middels'].map(d =>
-                  `<button class="chip ${state.difficulty === d ? 'active' : ''}" data-diff="${d}">${d}</button>`
-                ).join('')}
+                ${[['Alle', 'filter.all'], ['Lett', 'filter.easy'], ['Middels', 'filter.medium']].map(([value, key]) => chip('data-diff', value, key, state.difficulty)).join('')}
               </div>
 
-              <h2 class="section-label">Tilgjengelighet</h2>
+              <h2 class="section-label">${t('filter.accessibility')}</h2>
               <div class="row wrap">
-                ${['Alle', 'Barnevennlig', 'Barnevogn', 'Rullestol'].map(a =>
-                  `<button class="chip ${state.accessibility === a ? 'active' : ''}" data-acc="${a}">${a}</button>`
-                ).join('')}
+                ${[['Alle', 'filter.all'], ['Barnevennlig', 'filter.child'], ['Barnevogn', 'filter.stroller'], ['Rullestol', 'filter.wheelchair']].map(([value, key]) => chip('data-acc', value, key, state.accessibility)).join('')}
               </div>
 
-              <h2 class="section-label">Maks avstand: <span class="tabular" id="km-label">${maxKmLabel(state.maxKm)}</span></h2>
-              <input type="range" class="ios-range" id="km-slider" min="0" max="${DISTANCE_STEPS.length - 1}" step="1" value="${distanceStepIndex(state.maxKm)}" aria-label="Maks avstand" aria-valuetext="${maxKmLabel(state.maxKm)}">
-              <div class="row between xs muted tabular"><span>1 km</span><span>Alle</span></div>
+              <h2 class="section-label">${t('filter.maxDistance')}: <span class="tabular" id="km-label">${maxKmLabel(state.maxKm)}</span></h2>
+              <input type="range" class="ios-range" id="km-slider" min="0" max="${DISTANCE_STEPS.length - 1}" step="1" value="${distanceStepIndex(state.maxKm)}" aria-label="${t('filter.maxDistance')}" aria-valuetext="${maxKmLabel(state.maxKm)}">
+              <div class="row between xs muted tabular"><span>1 km</span><span>${t('filter.all')}</span></div>
 
-              <button class="btn btn-primary mt-5 tabular" id="filter-count-btn" data-nav="utforsk">Vis ${matchCount} turer som passer</button>
+              <button class="btn btn-primary mt-5 tabular" id="filter-count-btn" data-nav="utforsk">${t('filter.show', { count: matchCount })}</button>
             </div>`;
         }
 
@@ -4059,7 +4309,7 @@
 
           return `
             <div class="pad">
-              <h1 class="screen-title">Min samling</h1>
+              <h1 class="screen-title">${t('collection.title')}</h1>
               <div class="ring-progress" style="background:conic-gradient(var(--accent) 0deg ${deg}deg, #e2e5dc ${deg}deg 360deg)">
                 <div class="ring-inner">
                   <b class="tabular" style="font-size:19px">${state.foundCount} / ${state.totalHeads}</b>
@@ -4070,19 +4320,19 @@
               ${regionProgressCardHtml()}
 
               <div class="segmented-control">
-                ${['Alle', 'Funnet', 'Mangler'].map(t =>
-                  `<button class="seg-btn ${state.collectionTab === t ? 'active' : ''}" data-ctab="${t}">${t}</button>`
+                ${[['Alle', 'collection.all'], ['Funnet', 'collection.found'], ['Mangler', 'collection.missing']].map(([value, key]) =>
+                  `<button class="seg-btn ${state.collectionTab === value ? 'active' : ''}" data-ctab="${value}">${t(key)}</button>`
                 ).join('')}
               </div>
 
               <div class="card mt-3">
                 <div class="row between">
-                  <b class="small">Jernhoder i samlingen</b>
+                  <b class="small">${t('collection.inCollection')}</b>
                   <span class="pill-badge tabular">${foundHeads.length} / ${state.verifiedMeta ? state.verifiedMeta.totalTarget : 107}</span>
                 </div>
                 <p class="xs muted mt-2">${foundHeads.length
-                  ? 'Funnet på kartet og underveis på turen.'
-                  : 'Ingen jernhoder i samlingen ennå — åpne kartet og følg en rød ring.'}</p>
+                  ? t('collection.foundOnMap')
+                  : t('collection.none')}</p>
                 ${foundHeads.length
                   ? `<div class="mt-2">${foundHeads.slice(0, 12).map(head => {
                       const foundDate = formatFoundDate(state.foundHeadDates[head.id]);
@@ -4092,9 +4342,9 @@
                       return `<div class="catalog-row${isSelected ? ' is-highlight' : ''}" id="col-head-${head.id}" role="button" tabindex="0" data-open-head="${escapeHtml(head.id)}" aria-label="${rowLabel}">
                         <div class="catalog-thumb">${headPhotoHtml(head, 52)}</div>
                         <div class="catalog-main"><b class="xs">#${headNumber(head)} · ${escapeHtml(head.name)}</b><span class="xs muted">${sub}</span></div>
-                        <span class="xs muted">${foundDate || 'Funnet'}</span>
+                        <span class="xs muted">${foundDate || t('collection.foundTag')}</span>
                       </div>`;
-                    }).join('')}${foundHeads.length > 12 ? `<p class="xs muted mt-2">+${foundHeads.length - 12} flere i samlingen</p>` : ''}</div>`
+                    }).join('')}${foundHeads.length > 12 ? `<p class="xs muted mt-2">${t('collection.more', { count: foundHeads.length - 12 })}</p>` : ''}</div>`
                   : ''}
               </div>
 
@@ -4194,8 +4444,8 @@
           return `
             <div class="pad">
               <div class="row between">
-                <h1 class="screen-title">Min profil</h1>
-                <span class="pill-badge pill-forest">Privat oversikt</span>
+                <h1 class="screen-title">${t('profile.title')}</h1>
+                <span class="pill-badge pill-forest">${t('profile.private')}</span>
               </div>
 
               <div class="card mt-4">
@@ -4210,15 +4460,25 @@
                 <div class="stat-box-grid tabular">
                   <div class="stat-box">
                     <b>${state.foundCount} / ${state.totalHeads}</b>
-                    <span>Jernhoder</span>
+                    <span>${t('profile.ironHeads')}</span>
                   </div>
                   <div class="stat-box">
                     <b>${totalKm} km</b>
-                    <span>Til fots</span>
+                    <span>${t('profile.walking')}</span>
                   </div>
                   <div class="stat-box">
                     <b>↑ ${totalAscent} m</b>
-                    <span>Stigning</span>
+                    <span>${t('profile.elevation')}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card mt-3">
+                <div class="row between">
+                  <b class="small">${t('profile.language')}</b>
+                  <div class="lang-switch" role="group" aria-label="${t('profile.language')}">
+                    <button type="button" class="lang-btn${ACTIVE_LANG === 'no' ? ' active' : ''}" data-set-lang="no">NO</button>
+                    <button type="button" class="lang-btn${ACTIVE_LANG === 'en' ? ' active' : ''}" data-set-lang="en">EN</button>
                   </div>
                 </div>
               </div>
@@ -4226,13 +4486,13 @@
               ${achievementsCardHtml()}
 
               <div class="row between mt-4">
-                <h2 class="section-label tabular" style="margin:0">Mine vurderinger (${userReviews.length})</h2>
-                <button class="xs" data-nav="detaljer" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">+ Ny vurdering</button>
+                <h2 class="section-label tabular" style="margin:0">${t('profile.myRatings', { count: userReviews.length })}</h2>
+                <button class="xs" data-nav="detaljer" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">${t('profile.newRating')}</button>
               </div>
 
               ${userReviews.length === 0 ? `
                 <div class="card mt-2">
-                  <p class="xs muted">Du har ikke lagt inn egne vurderinger ennå. Åpne et verk og del hvordan det var for å hjelpe andre.</p>
+                  <p class="xs muted">${t('profile.noRatings')}</p>
                 </div>
               ` : `
                 <div class="mt-2">
@@ -6082,7 +6342,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v28';
+    const APP_VERSION_FALLBACK = 'jernhoder-v29';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -6236,6 +6496,12 @@
         state.history = [];
         setIsland('Flekkefjord · 107', false);
         return navigate(tabBtn.dataset.route, 'push');
+      }
+
+      const langBtn = e.target.closest('[data-set-lang]');
+      if (langBtn) {
+        setLanguage(langBtn.dataset.setLang);
+        return;
       }
 
       const catBtn = e.target.closest('[data-cat]');
@@ -6929,5 +7195,7 @@
       // F1: rehidrata la cuenta desde la cookie HttpOnly (silencioso, sin muro).
       refreshAccount();
       fetchAchievements();
+      applyLangToDom();
+      loadI18n();
     };
   

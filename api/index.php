@@ -37,6 +37,7 @@ require_once __DIR__ . '/lib/push.php';
 require_once __DIR__ . '/lib/reviews.php';
 require_once __DIR__ . '/lib/achievements.php';
 require_once __DIR__ . '/lib/analytics.php';
+require_once __DIR__ . '/lib/i18n.php';
 
 send_security_headers();
 $config = app_config();
@@ -100,7 +101,7 @@ try {
         $updatedSince = trim((string) ($_GET['updated_since'] ?? ''));
 
         $sql = 'SELECT h.id, h.serial, h.slug, h.name, h.zone, h.latitude, h.longitude,'
-            . ' h.hint, h.description, h.image_path, h.updated_at, r.slug AS region, r.name AS region_name'
+            . ' h.hint, h.description, h.hint_en, h.story_en, h.image_path, h.updated_at, r.slug AS region, r.name AS region_name'
             . ' FROM heads h JOIN regions r ON r.id = h.region_id'
             . ' WHERE h.published = 1 AND h.deleted_at IS NULL'
             . ' AND h.latitude IS NOT NULL AND h.longitude IS NOT NULL'
@@ -113,6 +114,10 @@ try {
         $sql .= ' ORDER BY h.serial ASC, h.id ASC LIMIT ' . $limit . ' OFFSET ' . $offset;
 
         $heads = db_all($sql, $params);
+        $lang = i18n_lang();
+        $heads = array_map(static function (array $row) use ($lang): array {
+            return head_public_i18n($row, $lang);
+        }, $heads);
         $totalRow = db_one(
             'SELECT COUNT(*) AS total FROM heads h WHERE h.published = 1 AND h.deleted_at IS NULL'
             . ' AND h.latitude IS NOT NULL AND h.longitude IS NOT NULL'
@@ -134,7 +139,7 @@ try {
         $key = (string) $segments[1];
         $head = db_one(
             'SELECT h.id, h.serial, h.slug, h.name, h.zone, h.latitude, h.longitude,'
-            . ' h.hint, h.description, h.image_path, h.published, h.publish_at, h.updated_at,'
+            . ' h.hint, h.description, h.hint_en, h.story_en, h.image_path, h.published, h.publish_at, h.updated_at,'
             . ' r.slug AS region, r.name AS region_name'
             . ' FROM heads h JOIN regions r ON r.id = h.region_id'
             . ' WHERE h.published = 1 AND h.deleted_at IS NULL'
@@ -147,7 +152,7 @@ try {
         if ($head === null) {
             json_error(404, 'not_found', 'No existe ninguna cabeza publicada con ese identificador.');
         }
-        json_response(['ok' => true, 'head' => $head]);
+        json_response(['ok' => true, 'head' => head_public_i18n($head, i18n_lang())]);
     }
 
     // ---------- GET /heads/{slug}/reviews (público: solo approved) ----------
@@ -262,6 +267,13 @@ try {
                 $params['locale'] = $locale;
             }
         }
+        if (array_key_exists('preferred_lang', $input) && is_string($input['preferred_lang'])) {
+            $preferredLang = strtolower(trim($input['preferred_lang']));
+            if (in_array($preferredLang, ['no', 'en'], true)) {
+                $updates[] = 'preferred_lang = :preferred_lang';
+                $params['preferred_lang'] = $preferredLang;
+            }
+        }
         if (array_key_exists('push_optin', $input) && is_bool($input['push_optin'])) {
             $updates[] = 'push_optin = :push_optin';
             $params['push_optin'] = $input['push_optin'] ? 1 : 0;
@@ -280,6 +292,19 @@ try {
 
         $fresh = db_one('SELECT * FROM users WHERE id = :id', ['id' => (int) $user['id']]);
         json_response(['ok' => true, 'user' => public_user($fresh), 'settings' => $settings]);
+    }
+
+    // ---------- POST /auth/preferences (idioma preferido NO / EN) ----------
+    if ($method === 'POST' && $path === '/auth/preferences') {
+        $user = require_user();
+        $input = json_input();
+        $lang = strtolower(trim((string) ($input['preferred_lang'] ?? '')));
+        if (!in_array($lang, ['no', 'en'], true)) {
+            json_error(422, 'invalid_lang', 'Idioma no válido: usa «no» o «en».', ['field' => 'preferred_lang']);
+        }
+        db_exec('UPDATE users SET preferred_lang = :lang WHERE id = :id', ['lang' => $lang, 'id' => (int) $user['id']]);
+        audit((int) $user['id'], 'user.preferences', 'user', (int) $user['id']);
+        json_response(['ok' => true, 'preferred_lang' => $lang]);
     }
 
     // ---------- GET /me/export (GDPR) ----------
@@ -695,9 +720,9 @@ try {
             }
             db_exec(
                 'INSERT INTO heads (region_id, serial, slug, name, zone, latitude, longitude, hint,
-                    description, published, publish_at, created_by)
+                    description, hint_en, story_en, published, publish_at, created_by)
                  VALUES (:region_id, :serial, :slug, :name, :zone, :latitude, :longitude, :hint,
-                    :description, :published, :publish_at, :created_by)',
+                    :description, :hint_en, :story_en, :published, :publish_at, :created_by)',
                 [
                     'region_id' => $v['region_id'],
                     'serial' => next_head_serial(),
@@ -708,6 +733,8 @@ try {
                     'longitude' => $v['longitude'],
                     'hint' => $v['hint'] !== '' ? $v['hint'] : null,
                     'description' => $v['description'] !== '' ? $v['description'] : null,
+                    'hint_en' => $v['hint_en'] !== '' ? $v['hint_en'] : null,
+                    'story_en' => $v['story_en'] !== '' ? $v['story_en'] : null,
                     'published' => $v['published'] ? 1 : 0,
                     'publish_at' => $v['publish_at'],
                     'created_by' => $editorId,
@@ -736,7 +763,8 @@ try {
                 db_exec(
                     'UPDATE heads SET region_id = :region_id, name = :name, zone = :zone,
                         latitude = :latitude, longitude = :longitude, hint = :hint,
-                        description = :description, published = :published, publish_at = :publish_at
+                        description = :description, hint_en = :hint_en, story_en = :story_en,
+                        published = :published, publish_at = :publish_at
                      WHERE id = :id',
                     [
                         'region_id' => $v['region_id'],
@@ -746,6 +774,8 @@ try {
                         'longitude' => $v['longitude'],
                         'hint' => $v['hint'] !== '' ? $v['hint'] : null,
                         'description' => $v['description'] !== '' ? $v['description'] : null,
+                        'hint_en' => $v['hint_en'] !== '' ? $v['hint_en'] : null,
+                        'story_en' => $v['story_en'] !== '' ? $v['story_en'] : null,
                         'published' => $v['published'] ? 1 : 0,
                         'publish_at' => $v['publish_at'],
                         'id' => $headId,

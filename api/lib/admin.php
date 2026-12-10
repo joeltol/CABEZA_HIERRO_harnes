@@ -153,6 +153,8 @@ function admin_head_to_json(array $row): array
         'missing_coords' => $lat === null || $lng === null,
         'hint' => $row['hint'],
         'description' => $row['description'],
+        'hint_en' => $row['hint_en'] ?? null,
+        'story_en' => $row['story_en'] ?? null,
         'image_path' => $row['image_path'] ?? ($row['latest_photo'] ?? null),
         'published' => (bool) $row['published'],
         'publish_at' => $row['publish_at'],
@@ -173,7 +175,7 @@ function admin_head_to_json(array $row): array
 function admin_head_sql(): string
 {
     return 'SELECT h.id, h.serial, h.slug, h.name, h.zone, h.latitude, h.longitude, h.hint,'
-        . ' h.description, h.image_path, h.published, h.publish_at, h.notified_at, h.created_at, h.updated_at,'
+        . ' h.description, h.hint_en, h.story_en, h.image_path, h.published, h.publish_at, h.notified_at, h.created_at, h.updated_at,'
         . ' h.deleted_at, r.slug AS region, r.name AS region_name, r.status AS region_status,'
         . ' m.views, m.found_count, m.shares, m.reviews_count,'
         . ' (SELECT p.path FROM head_photos p WHERE p.head_id = h.id AND p.status = \'approved\''
@@ -287,6 +289,16 @@ function validate_head_input(array $input, array $existing = []): array
         $errors[] = ['field' => 'description', 'message' => 'La historia supera 8000 caracteres.'];
     }
 
+    // F7 · Traducción al inglés (opcional): vacío = fallback al noruego.
+    $hintEn = trim((string) ($input['hint_en'] ?? ($existing['hint_en'] ?? '')));
+    if (mb_strlen($hintEn) > HINT_MAX) {
+        $errors[] = ['field' => 'hint_en', 'message' => 'La pista en inglés supera 1000 caracteres.'];
+    }
+    $storyEn = trim((string) ($input['story_en'] ?? ($existing['story_en'] ?? '')));
+    if (mb_strlen($storyEn) > STORY_MAX) {
+        $errors[] = ['field' => 'story_en', 'message' => 'La historia en inglés supera 8000 caracteres.'];
+    }
+
     $published = array_key_exists('published', $input)
         ? (bool) filter_var($input['published'], FILTER_VALIDATE_BOOLEAN)
         : (bool) ($existing['published'] ?? false);
@@ -313,6 +325,8 @@ function validate_head_input(array $input, array $existing = []): array
             'longitude' => $lng,
             'hint' => $hint,
             'description' => $description,
+            'hint_en' => $hintEn,
+            'story_en' => $storyEn,
             'published' => $published,
             'publish_at' => $publishAt,
         ],

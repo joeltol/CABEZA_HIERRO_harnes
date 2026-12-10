@@ -58,7 +58,7 @@ try {
   process.exit(1);
 }
 
-const suites = ['gps.test.mjs', 'alerts.test.mjs', 'share.test.mjs', 'landing.test.mjs', 'persistence.test.mjs', 'map.test.mjs'];
+const suites = ['gps.test.mjs', 'alerts.test.mjs', 'share.test.mjs', 'landing.test.mjs', 'persistence.test.mjs', 'i18n.test.mjs', 'map.test.mjs'];
 const targets = [
   { label: 'src/app.html', url: pathToFileURL(join(repo, 'src', 'app.html')).href },
   { label: 'app.html', url: pathToFileURL(join(repo, 'app.html')).href }

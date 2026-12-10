@@ -140,7 +140,7 @@ function session_user(): ?array
 
     $row = db_one(
         'SELECT s.id AS session_id, s.selector, s.validator_hash, s.expires_at,
-                u.id, u.email, u.display_name, u.role, u.locale, u.push_optin,
+                u.id, u.email, u.display_name, u.role, u.locale, u.preferred_lang, u.push_optin,
                 u.analytics_optin, u.created_at, u.deleted_at
            FROM sessions s
            JOIN users u ON u.id = s.user_id
@@ -168,6 +168,7 @@ function session_user(): ?array
         'display_name' => (string) $row['display_name'],
         'role' => (string) $row['role'],
         'locale' => (string) $row['locale'],
+        'preferred_lang' => (string) ($row['preferred_lang'] ?? 'no'),
         'push_optin' => (bool) $row['push_optin'],
         'analytics_optin' => (bool) $row['analytics_optin'],
         'created_at' => (string) $row['created_at'],

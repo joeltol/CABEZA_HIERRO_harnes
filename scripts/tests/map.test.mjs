@@ -1773,7 +1773,7 @@ try {
   await browser.evaluate(`document.querySelector('[data-jump="filtre"]').click(), true`);
   await browser.waitFor(`!!document.getElementById('km-slider')`, 6000);
   results.kmBaseline = await browser.evaluate(`(document.getElementById('filter-count-btn')?.textContent || '').trim()`);
-  expect(/^Vis 4 turer/.test(results.kmBaseline), 'baseline should count the 4 trails, got "' + results.kmBaseline + '"');
+  expect(/^Vis 4 hoder/.test(results.kmBaseline), 'baseline should count the 4 trails, got "' + results.kmBaseline + '"');
   results.kmControl = await browser.evaluate(`(() => {
     const slider = document.getElementById('km-slider');
     return {
@@ -1817,7 +1817,7 @@ try {
     button: (document.getElementById('filter-count-btn')?.textContent || '').trim()
   }))()`);
   expect(results.kmOne.label === 'Inntil 1 km', '1 km step should read «Inntil 1 km», got "' + results.kmOne.label + '"');
-  expect(/^Vis 0 turer/.test(results.kmOne.button), '1 km should leave no trail to show, got "' + results.kmOne.button + '"');
+  expect(/^Vis 0 hoder/.test(results.kmOne.button), '1 km should leave no trail to show, got "' + results.kmOne.button + '"');
 
   await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
   const reducedCatalog = await browser.waitFor(`(() => {
@@ -1859,7 +1859,7 @@ try {
     button: (document.getElementById('filter-count-btn')?.textContent || '').trim()
   }))()`);
   expect(results.kmTwo.label === 'Inntil 2 km', '2 km step should read «Inntil 2 km», got "' + results.kmTwo.label + '"');
-  expect(/^Vis 3 turer/.test(results.kmTwo.button), '2 km should leave 3 trails, got "' + results.kmTwo.button + '"');
+  expect(/^Vis 3 hoder/.test(results.kmTwo.button), '2 km should leave 3 trails, got "' + results.kmTwo.button + '"');
   expect(await openMapScreen(), 'the map should mount with the 2 km step');
   const twoKmDrawn = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${twoKmHeads}`, 12000);
   results.kmTwoMap = await browser.evaluate(`document.querySelectorAll('.search-zone-glyph').length`);
@@ -1874,7 +1874,7 @@ try {
     label: (document.getElementById('km-label')?.textContent || '').trim(),
     button: (document.getElementById('filter-count-btn')?.textContent || '').trim()
   }))()`);
-  expect(results.kmAll.label === 'Alle avstander' && /^Vis 4 turer/.test(results.kmAll.button),
+  expect(results.kmAll.label === 'Alle avstander' && /^Vis 4 hoder/.test(results.kmAll.button),
     '«Alle» should restore the 4 trails, got ' + JSON.stringify(results.kmAll));
   await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
   expect(await waitHeadCount(allHeads), '«Alle» should restore the ' + allHeads + ' pieces in Utforsk');
