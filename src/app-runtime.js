@@ -233,7 +233,7 @@
         'nav.region': 'Hodejakt i regionen',
         'nav.sponsor': 'Støttespillere',
         'nav.profil': 'Min profil',
-        'nav.bucketlist': 'Reiseliste',
+        'nav.bucketlist': 'Ønskeliste',
         'filter.title': 'Filtrer hoder',
         'filter.area': 'Område',
         'filter.difficulty': 'Vanskelighetsgrad',
@@ -248,7 +248,7 @@
         'filter.stroller': 'Barnevogn',
         'filter.wheelchair': 'Rullestol',
         'filter.show': 'Vis {count} hoder som passer',
-        'filter.trailCount': 'Turer som passer ({count})',
+        'filter.trailCount': 'Hoder som passer ({count})',
         'filter.status': 'Status',
         'filter.notFound': 'Ikke funnet',
         'filter.found': 'Funnet',
@@ -303,7 +303,7 @@
         'map.saved': 'Kartet er lagret',
         'map.saving': 'Lagrer kartet …',
         'account.transferTitle': 'Overfør fremgang',
-        'account.transferText': 'Flytt funn og reiseliste til appen med en kode.',
+        'account.transferText': 'Flytt funn og ønskeliste til appen med en kode.',
         'account.transferCreate': 'Lag overføringskode',
         'account.transferClaim': 'Skriv inn kode',
         'account.syncText': 'Synkroniser mellom enheter, eller overfør fremgang til appen — uten krav om konto.',
@@ -312,6 +312,61 @@
         'account.transferCodeTitle': 'Din overføringskode',
         'account.transferValid': 'Gyldig i 15 min.',
         'account.transferCopy': 'Kopier kode',
+        'common.back': 'Tilbake',
+        'profile.defaultName': 'Utforsker i Flekkefjord',
+        'profile.defaultRole': 'Lokal hodejeger · Familie',
+        'profile.nameLabel': 'Ditt visningsnavn',
+        'profile.reviewFallback': 'Bekreftet',
+        'profile.planTitle': 'Planlegging og fellesskap',
+        'profile.bucketTitle': 'Ønskeliste',
+        'profile.bucketCount': '{count} planlagte hoder',
+        'profile.sammenSub': 'Felles mål for familie og skoleklasse',
+        'profile.regionSub': 'Flekkefjord, Knaben (Kvinesdal) og Åseral',
+        'profile.settingsTitle': 'Tilpasninger',
+        'profile.hintsTitle': 'Vis hint automatisk på hodejakt',
+        'profile.hintsSub': 'Viser ledetråd når du åpner et hode',
+        'profile.contrastTitle': 'Høyere tekstkontrast',
+        'profile.contrastSub': 'Tydeligere lesbarhet utendørs i sollys',
+        'profile.alertsTitle': 'Varsler om nye jernhoder',
+        'profile.alertsSub': 'Én enkel tillatelse — kan slås av når som helst',
+        'profile.storageTitle': 'Lokal lagring · Klar uten dekning',
+        'profile.storageSub': 'Ingen tvungen innlogging · lagres direkte på enheten',
+        'profile.reset': 'Nullstill',
+        'profile.backupTitle': 'Sikkerhetskopi',
+        'profile.backupOptional': 'Valgfritt',
+        'profile.backupText': 'Ta med samlingen til en ny telefon, eller gjenopprett den etter reinstallasjon.',
+        'profile.backupExport': 'Kopier sikkerhetskopi',
+        'profile.backupImport': 'Gjenopprett',
+        'profile.version': 'Versjon: {version}',
+        'bucket.topTitle': 'Ønskeliste',
+        'bucket.export': 'Eksporter',
+        'bucket.screenTitle': 'Planlagte hoder',
+        'bucket.sub': 'Lagre jernhoder, stier og steder du vil oppleve i Flekkefjord og regionen.',
+        'bucket.doneTitle': 'Fullført på listen',
+        'bucket.count': '{done} av {total}',
+        'bucket.placeholder': 'Legg til hode eller sted (f.eks. Hidra) …',
+        'bucket.addLabel': 'Nytt hode',
+        'bucket.add': 'Legg til',
+        'bucket.markDone': 'Marker som fullført',
+        'bucket.remove': 'Fjern',
+        'sammen.title': 'Oppdag sammen',
+        'sammen.screenTitle': 'Felles oppdagelser',
+        'sammen.sub': 'Familier, skoleklasser og lag deler opplevelser og minner — uten individuelle resultatlister.',
+        'sammen.familyTitle': 'Familiens hodejakt',
+        'sammen.count': '{count} av 5',
+        'sammen.register': '+ Registrer felles funn',
+        'sammen.met': 'Felles mål fullført ✓',
+        'sammen.memories': 'Minner',
+        'sammen.firstFind': 'Første funn',
+        'sammen.outHunting': 'Ut på hodejakt',
+        'sammen.together': 'Sammen',
+        'region.topTitle': 'Regionen',
+        'region.title': 'Hodejakt i regionen',
+        'region.sub': 'Jernhoder er kapittel 1 i HiddenHeads. Utforsk søstersamlingene.',
+        'sponsor.topTitle': 'Støttespillere',
+        'sponsor.title': 'Sammen om lokale opplevelser',
+        'sponsor.sub': 'Diskret lokal forankring som gjør kunst- og naturopplevelser tilgjengelige for flere.',
+        'sponsor.text': 'Med støtte fra Flekkefjord Sparebank kan vi lage en rolig, reklamefri opplevelse for innbyggere og besøkende.',
         'ficha.ratings': 'Vurderinger',
         'ficha.send': 'Send vurdering',
         'ficha.saved': 'Takk! Vurderingen er lagret.',
@@ -396,7 +451,7 @@
         'nav.region': 'Head hunt in the region',
         'nav.sponsor': 'Supporters',
         'nav.profil': 'My profile',
-        'nav.bucketlist': 'Trip list',
+        'nav.bucketlist': 'Watchlist',
         'filter.title': 'Filter heads',
         'filter.area': 'Area',
         'filter.difficulty': 'Difficulty',
@@ -411,7 +466,7 @@
         'filter.stroller': 'Stroller',
         'filter.wheelchair': 'Wheelchair',
         'filter.show': 'Show {count} matching heads',
-        'filter.trailCount': 'Matching trails ({count})',
+        'filter.trailCount': 'Matching heads ({count})',
         'filter.status': 'Status',
         'filter.notFound': 'Not found',
         'filter.found': 'Found',
@@ -475,6 +530,61 @@
         'account.transferCodeTitle': 'Your transfer code',
         'account.transferValid': 'Valid for 15 minutes.',
         'account.transferCopy': 'Copy code',
+        'common.back': 'Back',
+        'profile.defaultName': 'Explorer in Flekkefjord',
+        'profile.defaultRole': 'Local head hunter · Family',
+        'profile.nameLabel': 'Your display name',
+        'profile.reviewFallback': 'Confirmed',
+        'profile.planTitle': 'Planning & community',
+        'profile.bucketTitle': 'Watchlist',
+        'profile.bucketCount': '{count} planned heads',
+        'profile.sammenSub': 'Shared goals for family and school class',
+        'profile.regionSub': 'Flekkefjord, Knaben (Kvinesdal) and Åseral',
+        'profile.settingsTitle': 'Settings',
+        'profile.hintsTitle': 'Show hints automatically on head hunts',
+        'profile.hintsSub': 'Shows the hint when opening a head',
+        'profile.contrastTitle': 'Higher text contrast',
+        'profile.contrastSub': 'Clearer readability outdoors in sunlight',
+        'profile.alertsTitle': 'Alerts about new iron heads',
+        'profile.alertsSub': 'A single permission — can be turned off anytime',
+        'profile.storageTitle': 'Local storage · Ready without coverage',
+        'profile.storageSub': 'No forced login · stored on the device',
+        'profile.reset': 'Reset',
+        'profile.backupTitle': 'Backup',
+        'profile.backupOptional': 'Optional',
+        'profile.backupText': 'Take the collection to a new phone, or restore it after reinstalling.',
+        'profile.backupExport': 'Copy backup',
+        'profile.backupImport': 'Restore',
+        'profile.version': 'Version: {version}',
+        'bucket.topTitle': 'Watchlist',
+        'bucket.export': 'Export',
+        'bucket.screenTitle': 'Planned heads',
+        'bucket.sub': 'Save iron heads, paths and places you want to experience in Flekkefjord and the region.',
+        'bucket.doneTitle': 'Done on the list',
+        'bucket.count': '{done} of {total}',
+        'bucket.placeholder': 'Add a head or place (e.g. Hidra) …',
+        'bucket.addLabel': 'New head',
+        'bucket.add': 'Add',
+        'bucket.markDone': 'Mark as done',
+        'bucket.remove': 'Remove',
+        'sammen.title': 'Discover together',
+        'sammen.screenTitle': 'Shared discoveries',
+        'sammen.sub': 'Families, school classes and teams share experiences and memories — without individual leaderboards.',
+        'sammen.familyTitle': 'The family head hunt',
+        'sammen.count': '{count} of 5',
+        'sammen.register': '+ Register a shared find',
+        'sammen.met': 'Shared goal completed ✓',
+        'sammen.memories': 'Memories',
+        'sammen.firstFind': 'First find',
+        'sammen.outHunting': 'Out on a head hunt',
+        'sammen.together': 'Together',
+        'region.topTitle': 'The region',
+        'region.title': 'Head hunt in the region',
+        'region.sub': 'Jernhoder is chapter 1 of HiddenHeads. Explore the sister collections.',
+        'sponsor.topTitle': 'Supporters',
+        'sponsor.title': 'Together for local experiences',
+        'sponsor.sub': 'Discreet local grounding that makes art and nature experiences available to more people.',
+        'sponsor.text': 'With support from Flekkefjord Sparebank we can create a calm, ad-free experience for residents and visitors.',
         'ficha.ratings': 'Ratings',
         'ficha.send': 'Send rating',
         'ficha.saved': 'Thanks! Your rating was saved.',
@@ -496,7 +606,7 @@
         'ach.milestones': 'Milestones',
         'ach.progressByArea': 'Progress by area',
         'ach.done': 'Achieved',
-        'ach.lead': 'A sober overview of what you have found — no ranking.',
+        'ach.lead': 'A simple overview of your finds — no rankings.',
         'ach.first-find': 'First head',
         'ach.explorer-10': 'Explorer',
         'ach.region-flekkefjord': 'Flekkefjord complete',
@@ -785,7 +895,7 @@
       config: defaultConfig(),
       history: [],
       trails: JSON.parse(JSON.stringify(initialTrails)),
-      foundCount: 24,
+      foundCount: 0,
       totalHeads: CHAPTER_CONFIG.total,
       mapCollection: 'Alle',
       category: 'Alle',
@@ -836,8 +946,8 @@
         note: ''
       },
       user: {
-        name: 'Utforsker i Flekkefjord',
-        role: 'Lokal hodejeger · Familie',
+        name: t('profile.defaultName'),
+        role: t('profile.defaultRole'),
         autoHints: true,
         highContrast: false,
         newHeadAlerts: false,
@@ -1148,6 +1258,10 @@
           state.trails = JSON.parse(JSON.stringify(initialTrails));
         }
         if (!Array.isArray(state.foundHeadIds)) state.foundHeadIds = [];
+        // F13: una sola fuente de verdad para los hallazgos: los ids locales.
+        // Así la cabecera del perfil, el badge de Samling y Milepæler muestran
+        // siempre la misma cifra real (antes el contador demo arrancaba en 24).
+        state.foundCount = state.foundHeadIds.length;
         if (!state.achievements || typeof state.achievements !== 'object') {
           state.achievements = { catalog: [], unlocked: {}, regions: [] };
         }
@@ -1197,7 +1311,7 @@
           return { ok: false, error: 'Sikkerhetskopien er fra en nyere versjon' };
         }
         if (parsed.data.trails !== undefined && !Array.isArray(parsed.data.trails)) {
-          return { ok: false, error: 'Sikkerhetskopien mangler turene sine' };
+          return { ok: false, error: 'Sikkerhetskopien mangler dataene sine' };
         }
         const allowed = [
           'trails', 'foundCount', 'totalHeads', 'bucketlist', 'user', 'sharedChallenge',
@@ -1401,7 +1515,7 @@
         regions[head.region].total += 1;
         if (found.has(head.id)) regions[head.region].found += 1;
       });
-      return { foundCount: found.size, regions };
+      return { foundCount: Math.max(Number(state.foundCount) || 0, found.size), regions };
     }
 
     async function fetchAchievements() {
@@ -1559,7 +1673,7 @@
         return `
           <div class="card mt-3" id="account-card">
             <div class="row between"><b class="small">${reg ? t('account.signUp') : t('account.signIn')}</b><span class="pill-badge">${t('account.optional')}</span></div>
-            <p class="xs muted mt-2">${reg ? 'Synkroniser samlingen mellom enheter.' : 'Synkroniser funn og reiseliste mellom enheter.'}</p>
+            <p class="xs muted mt-2">${reg ? 'Synkroniser samlingen mellom enheter.' : 'Synkroniser funn og ønskeliste mellom enheter.'}</p>
             <form id="account-form" autocomplete="on" novalidate>
               ${reg ? `<label class="field-label" for="account-name">${t('account.name')}</label><input class="text-input" id="account-name" type="text" autocomplete="name" maxlength="80">` : ''}
               <label class="field-label" for="account-email">${t('account.email')}</label><input class="text-input" id="account-email" type="email" autocomplete="email" required>
@@ -4301,7 +4415,7 @@
           const matchCount = focusHeads().length;
           return `
             <div class="nav-top">
-              <button class="icon-btn" data-back aria-label="Tilbake">${icons.back}</button>
+              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
               <span>${t('filter.title')}</span>
               <button class="xs" id="reset-filters" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">${t('filter.all')}</button>
             </div>
@@ -4395,10 +4509,10 @@
 
           return `
             <div class="nav-top">
-              <button class="icon-btn" data-back aria-label="Tilbake">${icons.back}</button>
+              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
               <span>Turdetaljer</span>
               <div class="row" style="gap:6px">
-                <button class="icon-btn" id="toggle-bucket-trail" aria-label="Lagre i reiseliste">${icons.bookmark}</button>
+                <button class="icon-btn" id="toggle-bucket-trail" aria-label="Lagre i ønskeliste">${icons.bookmark}</button>
                 <button class="icon-btn" id="share-trail" aria-label="Del">${icons.share}</button>
               </div>
             </div>
@@ -4447,7 +4561,7 @@
                   <div class="sheet-grabber"></div>
                   <div class="row between">
                     <b style="font-size:16px">Hvordan var turen?</b>
-                    <button class="xs muted" id="close-review-modal" style="border:0;background:none;font-weight:700;cursor:pointer">Lukk</button>
+                    <button class="xs muted" id="close-review-modal" style="border:0;background:none;font-weight:700;cursor:pointer">${t('infoClose')}</button>
                   </div>
                   <p class="xs muted mt-2">Ditt svar oppdaterer felles oppsummering for «${trail.title}».</p>
 
@@ -4482,7 +4596,7 @@
           const isBusy = state.downloadingMapId === trail.id;
           return `
             <div class="nav-top">
-              <button class="icon-btn" data-back aria-label="Tilbake">${icons.back}</button>
+              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
               <span>Terreng og profil</span>
               <span style="width:36px"></span>
             </div>
@@ -4672,31 +4786,31 @@
           const sharedPct = Math.round((state.sharedChallenge / 5) * 100);
           return `
             <div class="nav-top">
-              <button class="icon-btn" data-back aria-label="Tilbake">${icons.back}</button>
-              <span>Oppdag sammen</span>
+              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
+              <span>${t('sammen.title')}</span>
               <span style="width:36px"></span>
             </div>
             <div class="pad">
-              <h1 class="screen-title">Felles oppdagelser</h1>
-              <p class="small muted mt-2">Familier, skoleklasser og lag deler turer og minner — uten individuelle resultatlister.</p>
+              <h1 class="screen-title">${t('sammen.screenTitle')}</h1>
+              <p class="small muted mt-2">${t('sammen.sub')}</p>
 
               <div class="card mt-4">
                 <div style="border-radius:12px;overflow:hidden">${sculptureArtwork(1, 130)}</div>
                 <div class="row between mt-3">
-                  <b style="font-size:15px">Familiens hodejakt</b>
-                  <span class="pill-badge tabular" id="team-pill">${state.sharedChallenge} av 5</span>
+                  <b style="font-size:15px">${t('sammen.familyTitle')}</b>
+                  <span class="pill-badge tabular" id="team-pill">${t('sammen.count', { count: state.sharedChallenge })}</span>
                 </div>
                 <div class="progress-track"><div class="progress-fill" id="team-fill" style="width:${sharedPct}%"></div></div>
                 <button class="btn btn-secondary mt-3" id="add-team-find">
-                  ${state.sharedChallenge < 5 ? '+ Registrer felles funn' : 'Felles mål fullført ✓'}
+                  ${state.sharedChallenge < 5 ? t('sammen.register') : t('sammen.met')}
                 </button>
               </div>
 
-              <h2 class="section-label">Minner fra turene</h2>
+              <h2 class="section-label">${t('sammen.memories')}</h2>
               <div class="trail-grid" style="grid-template-columns:repeat(3,1fr)">
-                <div class="card" style="text-align:center;padding:12px 6px">${icons.compass}<div class="xs mt-2"><b>Første funn</b></div></div>
-                <div class="card" style="text-align:center;padding:12px 6px">${icons.mountain}<div class="xs mt-2"><b>Ut på hodejakt</b></div></div>
-                <div class="card" style="text-align:center;padding:12px 6px">${icons.users}<div class="xs mt-2"><b>Sammen</b></div></div>
+                <div class="card" style="text-align:center;padding:12px 6px">${icons.compass}<div class="xs mt-2"><b>${t('sammen.firstFind')}</b></div></div>
+                <div class="card" style="text-align:center;padding:12px 6px">${icons.mountain}<div class="xs mt-2"><b>${t('sammen.outHunting')}</b></div></div>
+                <div class="card" style="text-align:center;padding:12px 6px">${icons.users}<div class="xs mt-2"><b>${t('sammen.together')}</b></div></div>
               </div>
             </div>`;
         }
@@ -4704,14 +4818,14 @@
         case 'region':
           return `
             <div class="nav-top">
-              <button class="icon-btn" data-back aria-label="Tilbake">${icons.back}</button>
-              <span>Regionen</span>
+              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
+              <span>${t('region.topTitle')}</span>
               <span style="width:36px"></span>
             </div>
             ${sculptureArtwork(2, 185)}
             <div class="pad">
-              <h1 class="screen-title">Hodejakt i regionen</h1>
-              <p class="small muted mt-2">Jernhoder er kapittel 1 i HiddenHeads. Utforsk søstersamlingene.</p>
+              <h1 class="screen-title">${t('region.title')}</h1>
+              <p class="small muted mt-2">${t('region.sub')}</p>
 
               ${hiddenHeadsPassportHtml()}
             </div>`;
@@ -4719,17 +4833,17 @@
         case 'sponsor':
           return `
             <div class="nav-top">
-              <button class="icon-btn" data-back aria-label="Tilbake">${icons.back}</button>
-              <span>Støttespillere</span>
+              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
+              <span>${t('sponsor.topTitle')}</span>
               <span style="width:36px"></span>
             </div>
             <div class="pad">
-              <h1 class="screen-title">Sammen om lokale opplevelser</h1>
-              <p class="small muted mt-2">Diskret lokal forankring som gjør kunst- og naturopplevelser tilgjengelige for flere.</p>
+              <h1 class="screen-title">${t('sponsor.title')}</h1>
+              <p class="small muted mt-2">${t('sponsor.sub')}</p>
 
               <div class="card mt-4" style="padding:20px">
                 <img src="./assets/flekkefjord-sparebank.svg" alt="Flekkefjord Sparebank" style="height:34px;display:block" onerror="this.style.display='none'">
-                <p class="small muted mt-4">Med støtte fra Flekkefjord Sparebank kan vi lage en rolig, reklamefri opplevelse for innbyggere og besøkende.</p>
+                <p class="small muted mt-4">${t('sponsor.text')}</p>
               </div>
             </div>`;
 
@@ -4757,7 +4871,7 @@
                 <div class="row" style="gap:12px">
                   <div class="avatar-circle">${initials}</div>
                   <div style="flex:1;min-width:0">
-                    <input type="text" class="profile-name-input" id="profile-name-field" value="${state.user.name}" aria-label="Ditt visningsnavn">
+                    <input type="text" class="profile-name-input" id="profile-name-field" value="${escapeHtml(state.user.name)}" aria-label="${t('profile.nameLabel')}">
                     <p class="xs muted mt-2">${state.user.role}</p>
                   </div>
                 </div>
@@ -4809,88 +4923,88 @@
                         <b class="xs">${ur.trailTitle}</b>
                         <span class="pill-badge">${ur.surface}</span>
                       </div>
-                      <p class="xs muted mt-2">${ur.note || 'Bekreftet turforhold'}</p>
+                      <p class="xs muted mt-2">${ur.note || t('profile.reviewFallback')}</p>
                     </div>
                   `).join('')}
                 </div>
               `}
 
-              <h2 class="section-label">Reiseplan og fellesskap</h2>
+              <h2 class="section-label">${t('profile.planTitle')}</h2>
               <div class="card card-interactive" data-nav="bucketlist">
                 <div class="row between">
-                  <div class="row" style="gap:10px">${icons.bookmark}<div><b class="small">Min reiseliste (Bucketlist)</b><p class="xs muted tabular">${state.bucketlist.filter(b => !b.done).length} planlagte mål for neste tur</p></div></div>
+                  <div class="row" style="gap:10px">${icons.bookmark}<div><b class="small">${t('profile.bucketTitle')}</b><p class="xs muted tabular">${t('profile.bucketCount', { count: state.bucketlist.filter(b => !b.done).length })}</p></div></div>
                   ${icons.right}
                 </div>
               </div>
 
               <div class="card card-interactive mt-2" data-nav="sammen">
                 <div class="row between">
-                  <div class="row" style="gap:10px">${icons.users}<div><b class="small">Oppdag sammen</b><p class="xs muted">Felles mål for familie og skoleklasse</p></div></div>
+                  <div class="row" style="gap:10px">${icons.users}<div><b class="small">${t('sammen.title')}</b><p class="xs muted">${t('profile.sammenSub')}</p></div></div>
                   ${icons.right}
                 </div>
               </div>
 
               <div class="card card-interactive mt-2" data-nav="region">
                 <div class="row between">
-                  <div class="row" style="gap:10px">${icons.mountain}<div><b class="small">Hodejakt i regionen</b><p class="xs muted">Flekkefjord, Knaben (Kvinesdal) og Åseral</p></div></div>
+                  <div class="row" style="gap:10px">${icons.mountain}<div><b class="small">${t('region.title')}</b><p class="xs muted">${t('profile.regionSub')}</p></div></div>
                   ${icons.right}
                 </div>
               </div>
 
               <div class="card card-interactive mt-2" data-nav="sponsor">
                 <div class="row between">
-                  <div class="row" style="gap:10px">${icons.heart}<div><b class="small">Støttespillere</b><p class="xs muted">Flekkefjord Sparebank</p></div></div>
+                  <div class="row" style="gap:10px">${icons.heart}<div><b class="small">${t('sponsor.topTitle')}</b><p class="xs muted">Flekkefjord Sparebank</p></div></div>
                   ${icons.right}
                 </div>
               </div>
 
-              <h2 class="section-label">Tilpasninger</h2>
+              <h2 class="section-label">${t('profile.settingsTitle')}</h2>
               <div class="card">
                 <div class="row between">
                   <div>
-                    <b class="small">Vis hint automatisk på hodejakt</b>
-                    <p class="xs muted">Viser ledetråd når turvisning starter</p>
+                    <b class="small">${t('profile.hintsTitle')}</b>
+                    <p class="xs muted">${t('profile.hintsSub')}</p>
                   </div>
                   <button class="ios-switch ${state.user.autoHints ? 'on' : ''}" id="toggle-auto-hints" role="switch" aria-checked="${state.user.autoHints}"></button>
                 </div>
                 <div class="row between mt-3" style="padding-top:12px;border-top:1px solid var(--line-soft)">
                   <div>
-                    <b class="small">Høyere tekstkontrast</b>
-                    <p class="xs muted">Tydeligere lesbarhet utendørs i sollys</p>
+                    <b class="small">${t('profile.contrastTitle')}</b>
+                    <p class="xs muted">${t('profile.contrastSub')}</p>
                   </div>
                   <button class="ios-switch ${state.user.highContrast ? 'on' : ''}" id="toggle-contrast" role="switch" aria-checked="${state.user.highContrast}"></button>
                 </div>
                 ${featureEnabled('push') ? `<div class="row between mt-3" style="padding-top:12px;border-top:1px solid var(--line-soft)">
                   <div>
-                    <b class="small">Varsler om nye jernhoder</b>
-                    <p class="xs muted">Én enkel tillatelse — kan slås av når som helst</p>
+                    <b class="small">${t('profile.alertsTitle')}</b>
+                    <p class="xs muted">${t('profile.alertsSub')}</p>
                   </div>
                   <button class="ios-switch ${state.user.newHeadAlerts ? 'on' : ''}" id="toggle-alerts" role="switch" aria-checked="${state.user.newHeadAlerts}"></button>
                 </div>` : ''}
                 <div class="row between mt-3" style="padding-top:12px;border-top:1px solid var(--line-soft)">
                   <div>
-                    <b class="small">Lokal lagring · Klar uten dekning</b>
-                    <p class="xs muted">Ingen tvungen innlogging · lagres direkte på enheten</p>
+                    <b class="small">${t('profile.storageTitle')}</b>
+                    <p class="xs muted">${t('profile.storageSub')}</p>
                   </div>
-                  <button class="xs" id="reset-demo-data" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">Nullstill</button>
+                  <button class="xs" id="reset-demo-data" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">${t('profile.reset')}</button>
                 </div>
               </div>
 
               <div class="card mt-3">
                 <div class="row between">
-                  <b class="small">Sikkerhetskopi</b>
-                  <span class="pill-badge">Valgfritt</span>
+                  <b class="small">${t('profile.backupTitle')}</b>
+                  <span class="pill-badge">${t('profile.backupOptional')}</span>
                 </div>
-                <p class="xs muted mt-2">Ta med samlingen til en ny telefon, eller gjenopprett den etter reinstallasjon.</p>
+                <p class="xs muted mt-2">${t('profile.backupText')}</p>
                 <div class="row wrap mt-3" style="gap:8px">
-                  <button class="btn btn-secondary" style="flex:1;min-width:150px" id="backup-export">Kopier sikkerhetskopi</button>
-                  <button class="btn btn-secondary" style="flex:1;min-width:150px" id="backup-import">Gjenopprett</button>
+                  <button class="btn btn-secondary" style="flex:1;min-width:150px" id="backup-export">${t('profile.backupExport')}</button>
+                  <button class="btn btn-secondary" style="flex:1;min-width:150px" id="backup-import">${t('profile.backupImport')}</button>
                 </div>
               </div>
 
               ${accountSectionHtml()}
 
-              <p class="xs muted mt-4 tabular" id="app-version" style="text-align:center;opacity:.6">Versjon: …</p>
+              <p class="xs muted mt-4 tabular" id="app-version" style="text-align:center;opacity:.6">${t('profile.version', { version: '…' })}</p>
             </div>`;
         }
 
@@ -4898,18 +5012,18 @@
           const doneCount = state.bucketlist.filter(b => b.done).length;
           return `
             <div class="nav-top">
-              <button class="icon-btn" data-back aria-label="Tilbake">${icons.back}</button>
-              <span>Min reiseliste</span>
-              <button class="xs" id="export-bucket-btn" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">Eksporter</button>
+              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
+              <span>${t('bucket.topTitle')}</span>
+              <button class="xs" id="export-bucket-btn" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">${t('bucket.export')}</button>
             </div>
             <div class="pad">
-              <h1 class="screen-title">Planer for neste reise</h1>
-              <p class="small muted mt-2">Lagre jernhoder, stier og steder du vil oppleve i Flekkefjord og regionen.</p>
+              <h1 class="screen-title">${t('bucket.screenTitle')}</h1>
+              <p class="small muted mt-2">${t('bucket.sub')}</p>
 
               <div class="card mt-4">
                 <div class="row between">
-                  <b class="small">Fullført på listen</b>
-                  <span class="pill-badge tabular" id="bucket-pill">${doneCount} av ${state.bucketlist.length}</span>
+                  <b class="small">${t('bucket.doneTitle')}</b>
+                  <span class="pill-badge tabular" id="bucket-pill">${t('bucket.count', { done: doneCount, total: state.bucketlist.length })}</span>
                 </div>
                 <div class="progress-track">
                   <div class="progress-fill" id="bucket-fill" style="width:${state.bucketlist.length ? Math.round((doneCount / state.bucketlist.length) * 100) : 0}%"></div>
@@ -4917,21 +5031,21 @@
               </div>
 
               <div class="search-box mt-4">
-                <input type="text" id="new-bucket-input" placeholder="Legg til mål eller sted (f.eks. Hidra) …" aria-label="Nytt reisemål">
-                <button class="icon-btn" id="add-bucket-btn" aria-label="Legg til" style="width:30px;height:30px;background:var(--forest);color:#fff">${icons.plus}</button>
+                <input type="text" id="new-bucket-input" placeholder="${t('bucket.placeholder')}" aria-label="${t('bucket.addLabel')}">
+                <button class="icon-btn" id="add-bucket-btn" aria-label="${t('bucket.add')}" style="width:30px;height:30px;background:var(--forest);color:#fff">${icons.plus}</button>
               </div>
 
               <div class="mt-3" id="bucket-list" style="display:grid;gap:8px">
                 ${state.bucketlist.map(item => `
                   <div class="bucket-item ${item.done ? 'done' : ''}">
-                    <button class="bucket-check" data-toggle-bucket="${item.id}" aria-label="Marker som fullført">
+                    <button class="bucket-check" data-toggle-bucket="${item.id}" aria-label="${t('bucket.markDone')}">
                       ${item.done ? icons.check : ''}
                     </button>
                     <div style="flex:1;min-width:0;cursor:pointer" ${item.trailId ? `data-trail="${item.trailId}"` : ''}>
                       <b class="small" style="${item.done ? 'text-decoration:line-through' : ''}">${item.title}</b>
                       <p class="xs muted">${item.meta}</p>
                     </div>
-                    <button class="xs muted" data-del-bucket="${item.id}" style="border:0;background:none;cursor:pointer;padding:4px" aria-label="Fjern">✕</button>
+                    <button class="xs muted" data-del-bucket="${item.id}" style="border:0;background:none;cursor:pointer;padding:4px" aria-label="${t('bucket.remove')}">✕</button>
                   </div>
                 `).join('')}
               </div>
@@ -6012,7 +6126,7 @@
       card.setAttribute('role', 'status');
       card.setAttribute('aria-live', 'polite');
       card.innerHTML = `
-        <button class="new-head-card-close" type="button" id="new-head-close" aria-label="Lukk" title="Lukk">×</button>
+        <button class="new-head-card-close" type="button" id="new-head-close" aria-label="${t('infoClose')}" title="${t('infoClose')}">×</button>
         ${newHeadCardHtml()}`;
       stage.appendChild(card);
       attachNewHeadSwipe(card);
@@ -6798,7 +6912,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v32';
+    const APP_VERSION_FALLBACK = 'jernhoder-v33';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -7539,9 +7653,9 @@
             done: false
           });
           AppStorage.save();
-          showToast('Lagt til i reiselisten');
+          showToast('Lagt til i ønskelisten');
         } else {
-          showToast('Allerede i reiselisten');
+          showToast('Allerede i ønskelisten');
         }
       }
 
@@ -7576,19 +7690,19 @@
           AppStorage.save();
           if (inp) inp.value = '';
           syncBucketUI();
-          showToast('Mål lagt til i reiselisten');
+          showToast('Mål lagt til i ønskelisten');
         }
       }
 
       if (e.target.closest('#export-bucket-btn')) {
         const lines = state.bucketlist.map(b => `${b.done ? '[x]' : '[ ]'} ${b.title} (${b.meta})`).join('\n');
         const temp = document.createElement('textarea');
-        temp.value = `Min reiseliste · Jernhoder Flekkefjord\n\n${lines}`;
+        temp.value = `Min ønskeliste · Jernhoder Flekkefjord\n\n${lines}`;
         document.body.appendChild(temp);
         temp.select();
         try { document.execCommand('copy'); } catch {}
         document.body.removeChild(temp);
-        showToast('Reiseliste kopiert som tekst');
+        showToast('Ønskeliste kopiert som tekst');
       }
     });
 
@@ -7632,7 +7746,7 @@
       }
 
       if (e.target.id === 'profile-name-field') {
-        state.user.name = e.target.value || 'Utforsker i Flekkefjord';
+        state.user.name = e.target.value || t('profile.defaultName');
       }
     });
 

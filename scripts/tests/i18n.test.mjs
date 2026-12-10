@@ -99,6 +99,39 @@ const results = { app: APP };
     await sleep(200);
     expect(await browser.evaluate(`document.getElementById('install-sheet').hidden`), 'the install guide should close cleanly');
 
+    // F13 · Contadores coherentes: cabecera del perfil, badge de Samling y
+    // progreso de Explorer (Milestones) muestran exactamente la misma cifra.
+    const counters = await browser.evaluate(`(() => {
+      const header = (document.querySelector('.stat-box b')?.textContent || '').trim();
+      const badge = (document.getElementById('nav-badge')?.textContent || '').trim();
+      const rows = Array.from(document.querySelectorAll('.achievement-row'));
+      const explorer = rows.find(row => /Explorer/.test(row.textContent || ''));
+      const progress = explorer ? (explorer.querySelector('.tabular')?.textContent || '').trim() : '';
+      return { header, badge, progress };
+    })()`);
+    results.counters = counters;
+    const headerNum = (counters.header.match(/^(\d+)/) || [])[1] || '';
+    const progressNum = (counters.progress.match(/^(\d+)/) || [])[1] || '';
+    expect(headerNum !== '' && headerNum === counters.badge,
+      'profile header and Samling badge counts should match, got ' + JSON.stringify(counters));
+    expect(headerNum !== '' && headerNum === progressNum,
+      'profile header and Explorer progress should match, got ' + JSON.stringify(counters));
+
+    // F13 · Sub-pantallas de planificación y comunidad sin fugas noruegas.
+    const leakRe = /Tilpasninger|Reiseplan|Reiseliste|reiseliste|turgåer|turvisning|Støttespillere|Oppdag sammen|Høyere|Varsler|Avbryt|Planer for neste|Fullført|Nullstill|Sikkerhetskopi|Bekreftet turforhold|Minner fra turene|Felles opplevelser|Sammen om lokale|Utforsker i Flekkefjord|Lokal hodejeger/;
+    for (const nav of ['bucketlist', 'sammen', 'region', 'sponsor']) {
+      await browser.evaluate(`document.querySelector('[data-nav="${nav}"]')?.click()`);
+      await sleep(450);
+      const view = await browser.evaluate(`JSON.stringify({
+        title: (document.querySelector('.screen-title')?.textContent || '').trim(),
+        leaks: (document.body.textContent.match(new RegExp(${JSON.stringify(leakRe.source)})) || [])
+      })`).then(JSON.parse);
+      results['view_' + nav] = view;
+      expect(view.leaks.length === 0, 'no Norwegian UI leaks in «' + nav + '» in EN, got ' + JSON.stringify(view));
+      await browser.evaluate(`document.querySelector('[data-back]')?.click()`);
+      await sleep(350);
+    }
+
     // Persistencia tras recarga.
     await browser.reload();
     await browser.waitFor(`!!document.querySelector('[data-jump="underveis"]')`, 15000);
