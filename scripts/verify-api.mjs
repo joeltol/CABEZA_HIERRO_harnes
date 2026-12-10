@@ -470,7 +470,7 @@ for (const id of [pushHeadId, cronHeadId].filter(Boolean)) {
 await delReq('/api/me', f3VisitorCookie);
 
 // ---------------------------------------------------------------------------
-// F4 · Reseñas reales + moderación
+// F4 · Reseñas (solo estrellas, auto-aprobadas; texto libre desactivado)
 // ---------------------------------------------------------------------------
 const reviewHead = await post('/api/admin/heads', { name: `F4 review ${runId}`, region: 'knaben', latitude: 58.42, longitude: 6.92, published: true }, adminCookie);
 const reviewHeadId = reviewHead.json?.head?.id;
@@ -479,11 +479,20 @@ check('cabeza de prueba para reseñas creada', reviewHead.status === 201 && Bool
 const emptyReviews = await get(`/api/heads/${reviewSlug}/reviews`);
 check('reviews públicas vacías al inicio', emptyReviews.status === 200 && emptyReviews.json?.count === 0 && Array.isArray(emptyReviews.json?.reviews), emptyReviews.json);
 
-const submitted = await request('POST', '/api/reviews', { body: { head_slug: reviewSlug, rating: 5, note: `Vurdering ${runId}` }, headers: { 'X-Forwarded-For': '203.0.113.10' } });
-check('POST /api/reviews entra como pending (201)', submitted.status === 201 && submitted.json?.review?.status === 'pending', submitted.status);
-const reviewId = submitted.json?.review?.id;
-const pendingPublic = await get(`/api/heads/${reviewSlug}/reviews`);
-check('pending no visible en público', !(pendingPublic.json?.reviews || []).some(r => r.id === reviewId) && pendingPublic.json?.count === 0, pendingPublic.json?.count);
+// Solo estrellas → approved al instante y actualiza reviews_agg.
+const starReview = await request('POST', '/api/reviews', { body: { head_slug: reviewSlug, rating: 5 }, headers: { 'X-Forwarded-For': '203.0.113.10' } });
+check('POST /api/reviews (solo estrellas) se aprueba al instante', starReview.status === 201 && starReview.json?.review?.status === 'approved', starReview.status);
+const starId = starReview.json?.review?.id;
+const afterStar = await get(`/api/heads/${reviewSlug}/reviews`);
+check('estrella visible con promedio y conteo', (afterStar.json?.reviews || []).some(r => r.id === starId) && afterStar.json?.count === 1 && Number(afterStar.json?.average) === 5, afterStar.json);
+
+// Texto libre ignorado sin moderador → sigue siendo una valoración solo-estrellas.
+const textReview = await request('POST', '/api/reviews', { body: { head_slug: reviewSlug, rating: 2, note: 'Texto libre que no debe guardarse' }, headers: { 'X-Forwarded-For': '203.0.113.11' } });
+check('texto libre sin moderador se ignora (approved)', textReview.status === 201 && textReview.json?.review?.status === 'approved', textReview.status);
+const textId = textReview.json?.review?.id;
+const afterText = await get(`/api/heads/${reviewSlug}/reviews`);
+const textItem = (afterText.json?.reviews || []).find(r => r.id === textId);
+check('la nota no se guarda sin allow_text', Boolean(textItem) && textItem.note === null, textItem);
 
 const f4Visitor = await post('/api/auth/register', { email: `f4-visitor-${runId}@example.com`, password: 'visitor-pass-1' });
 const f4VisitorCookie = sessionCookie(f4Visitor.setCookie);
@@ -493,38 +502,28 @@ const reviewsNoAuth = await get('/api/admin/reviews?status=pending');
 check('admin reviews sin sesión 401', reviewsNoAuth.status === 401, reviewsNoAuth.status);
 
 const pendingReviews = await get('/api/admin/reviews?status=pending', adminCookie);
-check('admin ve la reseña pendiente', pendingReviews.status === 200 && (pendingReviews.json?.reviews || []).some(r => r.id === reviewId), pendingReviews.status);
+check('cola pending vacía (auto-aprobadas)', pendingReviews.status === 200 && !(pendingReviews.json?.reviews || []).some(r => r.id === starId), pendingReviews.status);
+const approvedReviews = await get('/api/admin/reviews?status=approved', adminCookie);
+check('cola approved incluye la valoración', approvedReviews.status === 200 && (approvedReviews.json?.reviews || []).some(r => r.id === starId), approvedReviews.status);
 
-const reviewApproved = await post(`/api/admin/reviews/${reviewId}/approve`, {}, adminCookie);
-check('aprobar reseña (200)', reviewApproved.status === 200 && reviewApproved.json?.review?.status === 'approved', reviewApproved.status);
-const afterReviewApprove = await get(`/api/heads/${reviewSlug}/reviews`);
-check('approved visible con promedio y conteo', (afterReviewApprove.json?.reviews || []).some(r => r.id === reviewId) && afterReviewApprove.json?.count === 1 && Number(afterReviewApprove.json?.average) === 5, afterReviewApprove.json);
-
-const second = await request('POST', '/api/reviews', { body: { head_slug: reviewSlug, rating: 1, note: 'Rechazar ' + runId }, headers: { 'X-Forwarded-For': '203.0.113.11' } });
-const secondId = second.json?.review?.id;
-const reviewRejected = await post(`/api/admin/reviews/${secondId}/reject`, {}, adminCookie);
-check('rechazar reseña (200)', reviewRejected.status === 200 && reviewRejected.json?.review?.status === 'rejected', reviewRejected.status);
-const afterReviewReject = await get(`/api/heads/${reviewSlug}/reviews`);
-check('rejected no aparece en público', !(afterReviewReject.json?.reviews || []).some(r => r.id === secondId) && afterReviewReject.json?.count === 1, afterReviewReject.json?.count);
+const approveAgain = await post(`/api/admin/reviews/${starId}/approve`, {}, adminCookie);
+check('revisar una reseña ya aprobada → 409', approveAgain.status === 409, approveAgain.status);
 
 const badRating = await post('/api/reviews', { head_slug: reviewSlug, rating: 9 });
 check('reviews valida rating (422)', badRating.status === 422, badRating.status);
-const longNote = await post('/api/reviews', { head_slug: reviewSlug, rating: 3, note: 'x'.repeat(600) });
-check('reviews valida longitud de nota (422)', longNote.status === 422, longNote.status);
 const unknownHead = await post('/api/reviews', { head_slug: 'no-existe-xyz', rating: 3 });
 check('reviews rechaza cabeza desconocida (404)', unknownHead.status === 404, unknownHead.status);
 
-// antiabuso: rate limit por ip_hash (6/hora en anónimo)
+// antiabuso: rate limit por ip_hash (6/hora en anónimo), solo estrellas.
 const rateIp = `198.51.100.${(runId % 200) + 10}`;
 const rateIds = [];
 let rateBlocked = null;
 for (let i = 0; i < 7; i++) {
-  const res = await request('POST', '/api/reviews', { body: { head_slug: reviewSlug, rating: 3, note: `rate ${i}` }, headers: { 'X-Forwarded-For': rateIp } });
+  const res = await request('POST', '/api/reviews', { body: { head_slug: reviewSlug, rating: 3 }, headers: { 'X-Forwarded-For': rateIp } });
   if (res.status === 429) { rateBlocked = res.status; break; }
   if (res.json?.review?.id) rateIds.push(res.json.review.id);
 }
 check('reviews aplica rate limit por ip_hash (429)', rateBlocked === 429 && rateIds.length >= 6, { blocked: rateBlocked, created: rateIds.length });
-for (const id of rateIds) { await post(`/api/admin/reviews/${id}/reject`, {}, adminCookie); }
 
 // limpieza: soft delete de la cabeza de prueba (sus reseñas dejan de ser públicas)
 await delReq(`/api/admin/heads/${reviewHeadId}`, adminCookie);

@@ -44,6 +44,27 @@ function review_agg(int $headId): array
     ];
 }
 
+/** Recalcula `reviews_agg` (promedio y nº de aprobadas) para una cabeza. */
+function review_recalc_agg(int $headId): void
+{
+    db_exec('INSERT IGNORE INTO reviews_agg (head_id) VALUES (:hid)', ['hid' => $headId]);
+    $stats = db_one(
+        'SELECT COALESCE(AVG(CASE WHEN rating IS NOT NULL THEN rating END), 0) AS avg_rating,
+                COUNT(*) AS count_approved
+           FROM reviews WHERE head_id = :hid AND status = \'approved\'',
+        ['hid' => $headId]
+    );
+    db_exec(
+        'UPDATE reviews_agg SET avg_rating = :avg, count_approved = :count, updated_at = UTC_TIMESTAMP()
+          WHERE head_id = :hid',
+        [
+            'avg' => $stats === null ? 0 : (float) $stats['avg_rating'],
+            'count' => $stats === null ? 0 : (int) $stats['count_approved'],
+            'hid' => $headId,
+        ]
+    );
+}
+
 /** Reseñas públicas (approved) + agregado. 404 si la cabeza no es pública. */
 function review_public_list(string $key): array
 {
@@ -84,6 +105,12 @@ function review_create(mixed $input, ?int $userId): array
     $key = trim((string) ($data['head_slug'] ?? $data['head_id'] ?? ''));
     $rating = filter_var($data['rating'] ?? null, FILTER_VALIDATE_INT);
     $note = trim((string) ($data['note'] ?? ''));
+
+    // Sin moderador activo el texto libre está desactivado (solo estrellas).
+    $allowText = (bool) (app_config()['reviews']['allow_text'] ?? false);
+    if (!$allowText) {
+        $note = '';
+    }
 
     $errors = [];
     if ($key === '') {
@@ -127,21 +154,29 @@ function review_create(mixed $input, ?int $userId): array
         }
     }
 
+    // Solo estrellas (sin texto): se publica al instante y actualiza el
+    // agregado. Con texto (allow_text = true, futuro): entra en moderación.
+    $status = $note === '' ? 'approved' : 'pending';
+
     db_exec(
         'INSERT INTO reviews (user_id, head_id, rating, note, status, ip_hash)
-         VALUES (:uid, :hid, :rating, :note, \'pending\', :ip)',
+         VALUES (:uid, :hid, :rating, :note, :status, :ip)',
         [
             'uid' => $userId,
             'hid' => $headId,
             'rating' => (int) $rating,
             'note' => $note !== '' ? $note : null,
+            'status' => $status,
             'ip' => $ipHash,
         ]
     );
     $reviewId = db_last_id();
-    audit($userId, 'review.create', 'review', $reviewId);
+    if ($status === 'approved') {
+        review_recalc_agg($headId);
+    }
+    audit($userId, $status === 'approved' ? 'review.create.approved' : 'review.create', 'review', $reviewId);
 
-    return ['id' => $reviewId, 'head_id' => $headId, 'head_slug' => (string) $head['slug'], 'status' => 'pending'];
+    return ['id' => $reviewId, 'head_id' => $headId, 'head_slug' => (string) $head['slug'], 'status' => $status];
 }
 
 function review_to_json(array $row): array
@@ -194,22 +229,7 @@ function review_moderate(int $reviewId, string $action, array $reviewer): array
     );
 
     $headId = (int) $review['head_id'];
-    db_exec('INSERT IGNORE INTO reviews_agg (head_id) VALUES (:hid)', ['hid' => $headId]);
-    $stats = db_one(
-        'SELECT COALESCE(AVG(CASE WHEN rating IS NOT NULL THEN rating END), 0) AS avg_rating,
-                COUNT(*) AS count_approved
-           FROM reviews WHERE head_id = :hid AND status = \'approved\'',
-        ['hid' => $headId]
-    );
-    db_exec(
-        'UPDATE reviews_agg SET avg_rating = :avg, count_approved = :count, updated_at = UTC_TIMESTAMP()
-          WHERE head_id = :hid',
-        [
-            'avg' => $stats === null ? 0 : (float) $stats['avg_rating'],
-            'count' => $stats === null ? 0 : (int) $stats['count_approved'],
-            'hid' => $headId,
-        ]
-    );
+    review_recalc_agg($headId);
 
     audit($reviewerId, 'review.' . ($action === 'approve' ? 'approve' : 'reject'), 'review', $reviewId);
 

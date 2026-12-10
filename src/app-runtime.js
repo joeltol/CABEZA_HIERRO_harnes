@@ -3084,7 +3084,7 @@
             <span class="pill-badge tabular" id="head-reviews-summary">–</span>
           </div>
           <div id="head-reviews-list"></div>
-          <div class="head-review-form" id="head-review-form">
+          <div class="head-review-form" id="head-review-form" hidden>
             <div class="head-review-stars" id="head-review-stars" role="radiogroup" aria-label="Gi en vurdering">
               <button class="star-btn" type="button" data-rating="1" aria-label="1 av 5">★</button>
               <button class="star-btn" type="button" data-rating="2" aria-label="2 av 5">★</button>
@@ -3092,9 +3092,9 @@
               <button class="star-btn" type="button" data-rating="4" aria-label="4 av 5">★</button>
               <button class="star-btn" type="button" data-rating="5" aria-label="5 av 5">★</button>
             </div>
-            <textarea id="head-review-note" maxlength="400" placeholder="Kort vurdering (valgfritt)"></textarea>
             <button class="btn btn-primary" id="head-review-send" type="button">Send vurdering</button>
           </div>
+          <p class="xs muted" id="head-review-locked" hidden></p>
         </div>
         <div class="head-info-actions">
           <button class="btn btn-secondary" type="button" id="head-info-close-btn">${t('infoClose')}</button>
@@ -3119,44 +3119,87 @@
     // F4 · Reseñas reales: GET /api/heads/{slug}/reviews + caché offline limpia.
     const HEAD_REVIEWS_CACHE_KEY = 'jernhoder_head_reviews_v1';
 
-    async function fetchHeadReviews(slug) {
-      const cacheKey = HEAD_REVIEWS_CACHE_KEY + '.' + slug;
+    function readHeadReviewsCache(slug) {
       try {
-        const response = await fetch(apiBase() + '/heads/' + encodeURIComponent(slug) + '/reviews', { cache: 'no-store' });
-        if (!response.ok) throw new Error('http');
-        const data = await response.json();
-        try { localStorage.setItem(cacheKey, JSON.stringify({ data, at: Date.now() })); } catch {}
-        return data;
+        const raw = localStorage.getItem(HEAD_REVIEWS_CACHE_KEY + '.' + slug);
+        if (!raw) return null;
+        return JSON.parse(raw).data || null;
       } catch {
-        try {
-          const raw = localStorage.getItem(cacheKey);
-          if (raw) return JSON.parse(raw).data;
-        } catch {}
         return null;
       }
     }
 
-    function renderHeadReviews(data) {
+    // Distingue sin red real (navigator.onLine === false) de un backend ausente
+    // (404 en hosting estático): la UI no debe decir «Offline» si hay internet.
+    async function fetchHeadReviews(slug) {
+      const cached = readHeadReviewsCache(slug);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return { data: cached, error: 'offline' };
+      }
+      try {
+        const response = await fetch(apiBase() + '/heads/' + encodeURIComponent(slug) + '/reviews', { cache: 'no-store' });
+        if (!response.ok) return { data: cached, error: 'unavailable' };
+        const data = await response.json();
+        if (!data || !Array.isArray(data.reviews)) return { data: cached, error: 'unavailable' };
+        try { localStorage.setItem(HEAD_REVIEWS_CACHE_KEY + '.' + slug, JSON.stringify({ data, at: Date.now() })); } catch {}
+        return { data, error: null };
+      } catch {
+        const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        return { data: cached, error: offline ? 'offline' : 'unavailable' };
+      }
+    }
+
+    function renderHeadReviews(result, head) {
       const list = document.getElementById('head-reviews-list');
       const summary = document.getElementById('head-reviews-summary');
+      const form = document.getElementById('head-review-form');
+      const locked = document.getElementById('head-review-locked');
       if (!list || !summary) return;
-      if (!data) {
+
+      const loading = Boolean(result && result.loading);
+      const data = result && result.data ? result.data : null;
+      const error = result ? (result.error || null) : null;
+      const target = head || headInfoHead;
+      const found = target ? isHeadFound(target) : false;
+
+      if (loading) {
+        summary.textContent = '…';
+        list.innerHTML = '<p class="xs muted">Laster vurderinger …</p>';
+        if (form) form.hidden = true;
+        if (locked) locked.hidden = true;
+        return;
+      }
+
+      if (data) {
+        const avg = Number(data.average) > 0 ? Number(data.average).toFixed(1) : '–';
+        summary.textContent = avg + ' / 5 · ' + (Number(data.count) || 0);
+        const reviews = Array.isArray(data.reviews) ? data.reviews : [];
+        list.innerHTML = reviews.length
+          ? reviews.slice(0, 6).map(r => {
+            const stars = '★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 0)));
+            return '<div class="head-review-item"><span class="stars">' + stars + '</span>'
+              + (r.note ? '<p class="xs muted">' + escapeHtml(r.note) + '</p>' : '') + '</div>';
+          }).join('')
+          : '<p class="xs muted">Ingen vurderinger ennå.</p>';
+      } else if (error === 'offline') {
         summary.textContent = 'Offline';
         list.innerHTML = '<p class="xs muted">Vurderinger er ikke tilgjengelig uten nett.</p>';
-        return;
+      } else {
+        summary.textContent = 'Ikke tilgjengelig';
+        list.innerHTML = '<p class="xs muted">Vurderinger er ikke tilgjengelig her.</p>';
       }
-      const avg = Number(data.average) > 0 ? Number(data.average).toFixed(1) : '–';
-      summary.textContent = avg + ' / 5 · ' + (Number(data.count) || 0);
-      const reviews = Array.isArray(data.reviews) ? data.reviews : [];
-      if (!reviews.length) {
-        list.innerHTML = '<p class="xs muted">Ingen vurderinger ennå. Vær den første til å dele.</p>';
-        return;
+
+      // Formulario: solo con la cabeza ya encontrada y API disponible.
+      const canRate = found && !error;
+      if (form) form.hidden = !canRate;
+      if (locked) {
+        locked.hidden = canRate;
+        if (!canRate) {
+          locked.textContent = !found
+            ? 'Finn hodet først for å vurdere'
+            : (error === 'offline' ? 'Vurderinger er ikke tilgjengelig uten nett' : 'Vurderinger er ikke tilgjengelig her');
+        }
       }
-      list.innerHTML = reviews.slice(0, 6).map(r => {
-        const stars = '★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 0)));
-        return '<div class="head-review-item"><span class="stars">' + stars + '</span>'
-          + (r.note ? '<p class="xs muted">' + escapeHtml(r.note) + '</p>' : '') + '</div>';
-      }).join('');
     }
 
     function updateHeadReviewStars() {
@@ -3167,6 +3210,7 @@
       });
     }
 
+    // Sin texto libre (sin moderador): solo estrellas, que se publican al instante.
     async function submitHeadReview() {
       const head = headInfoHead;
       if (!head) return;
@@ -3174,18 +3218,20 @@
         showToast('Velg 1–5 stjerner.');
         return;
       }
-      const noteEl = document.getElementById('head-review-note');
-      const note = noteEl ? noteEl.value.trim() : '';
       const btn = document.getElementById('head-review-send');
       if (btn) btn.disabled = true;
       try {
-        await apiRequest('POST', '/reviews', { head_slug: head.id, rating: headReviewRating, note });
-        if (noteEl) noteEl.value = '';
+        await apiRequest('POST', '/reviews', { head_slug: head.id, rating: headReviewRating });
         headReviewRating = 0;
         updateHeadReviewStars();
-        showToast('Sendt til godkjenning');
+        showToast('Takk! Vurderingen er lagret.');
+        fetchHeadReviews(head.id).then(result => {
+          if (!headInfoHead || headInfoHead.id !== head.id) return;
+          renderHeadReviews(result, head);
+        });
       } catch (error) {
-        showToast(error.message || 'Kunne ikke sende vurderingen.');
+        const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        showToast(offline ? 'Vurderinger er ikke tilgjengelig uten nett.' : (error.message || 'Kunne ikke sende vurderingen.'));
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -3223,17 +3269,15 @@
           weather.hidden = true;
         }
       });
-      // F4 · vurderinger reales (approved) + formulario que queda pendiente.
+      // F4 · vurderinger reales; el formulario solo aparece si ya encontró el hode.
       headReviewRating = 0;
       updateHeadReviewStars();
-      const noteEl = overlay.querySelector('#head-review-note');
-      if (noteEl) noteEl.value = '';
       const reviewsBox = overlay.querySelector('#head-info-reviews');
       if (reviewsBox) reviewsBox.hidden = false;
-      renderHeadReviews(null);
-      fetchHeadReviews(head.id).then(data => {
+      renderHeadReviews({ loading: true }, head);
+      fetchHeadReviews(head.id).then(result => {
         if (!headInfoHead || headInfoHead.id !== head.id) return;
-        renderHeadReviews(data);
+        renderHeadReviews(result, head);
       });
       overlay.hidden = false;
       document.body.classList.add('head-info-open');
@@ -5842,7 +5886,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v24';
+    const APP_VERSION_FALLBACK = 'jernhoder-v25';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {

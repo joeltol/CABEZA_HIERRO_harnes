@@ -42,6 +42,14 @@ return [
         'ttl' => 2419200,
     ],
 
+    // Reseñas (F4). Sin moderador activo el texto libre está desactivado por
+    // defecto: solo estrellas (1–5), que se aprueban al instante y actualizan
+    // `reviews_agg`. `allow_text = true` (futuro) habilita notas que entran en
+    // la cola de moderación.
+    'reviews' => [
+        'allow_text' => false,
+    ],
+
     // Orígenes permitidos para CORS (en producción, el propio dominio).
     'allowed_origins' => [
         'http://127.0.0.1:8081',

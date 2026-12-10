@@ -72,11 +72,16 @@ function app_config(): array
         'ttl' => 2419200,
     ], isset($loaded['push']) && is_array($loaded['push']) ? $loaded['push'] : []);
 
+    $reviews = array_merge([
+        'allow_text' => false,
+    ], isset($loaded['reviews']) && is_array($loaded['reviews']) ? $loaded['reviews'] : []);
+
     $config = [
         'env' => (string) ($loaded['env'] ?? $env('APP_ENV', 'local')),
         'db' => $db,
         'vapid' => $vapid,
         'push' => $push,
+        'reviews' => $reviews,
         'allowed_origins' => array_values(array_filter(array_map('strval', (array) $origins))),
     ];
 
