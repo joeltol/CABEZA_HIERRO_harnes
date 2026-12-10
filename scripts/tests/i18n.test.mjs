@@ -54,12 +54,18 @@ expect(/My profile/.test(en.title), 'profile title should be English, got ' + en
 expect(en.milestones, 'Milestones should be translated');
 expect(en.ratings, 'My ratings should be translated');
 
-// 4. Navegación y filtros en inglés.
+// 4. Navegación y filtros en inglés (F9: Område / Status / Adkomst / Nær meg).
 await browser.evaluate(`document.querySelector('[data-jump="filtre"]').click()`);
 await sleep(450);
 const filters = await browser.evaluate(`JSON.stringify({
   title: (document.querySelector('.nav-top')?.textContent || ''),
-  body: document.body.textContent.includes('Filter heads') && document.body.textContent.includes('Max distance') && document.body.textContent.includes('Mountain')
+  body: document.body.textContent.includes('Filter heads')
+    && document.body.textContent.includes('Access')
+    && document.body.textContent.includes('Trail & terrain')
+    && document.body.textContent.includes('Demanding')
+    && document.body.textContent.includes('Near me')
+    && document.body.textContent.includes('Not found')
+    && document.body.textContent.includes('Found')
 })`).then(JSON.parse);
 results.filters = filters;
 expect(/Filter heads/.test(filters.title), 'filter title should be English, got ' + filters.title);

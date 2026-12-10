@@ -173,11 +173,6 @@
       return index === -1 ? DISTANCE_STEPS.length - 1 : index;
     }
 
-    // Texto humano del paso: nunca «0 km». «Inntil 5 km» o «Alle avstander».
-    function maxKmLabel(value) {
-      return value == null ? 'Alle avstander' : `Inntil ${value} km`;
-    }
-
     // ---------- Textos (i18n) ----------
     // Todo el texto NUEVO o MODIFICADO en v16 sale de aquí: añadir `en`/`de` será
     // añadir otra tabla y elegirla en `t()`, sin tocar las plantillas. Los textos
@@ -254,6 +249,21 @@
         'filter.wheelchair': 'Rullestol',
         'filter.show': 'Vis {count} hoder som passer',
         'filter.trailCount': 'Turer som passer ({count})',
+        'filter.status': 'Status',
+        'filter.notFound': 'Ikke funnet',
+        'filter.found': 'Funnet',
+        'filter.access': 'Adkomst',
+        'access.easy': 'Lett',
+        'access.terrain': 'Sti og terreng',
+        'access.demanding': 'Krevende',
+        'filter.nearMe': 'Nær meg',
+        'filter.nearMeHint': 'Viser hoder innen 2 km fra posisjonen din.',
+        'filter.showHeads': 'Vis {count} hoder',
+        'filter.ironHeads': 'Jernhoder',
+        'filter.hiddenHeads': 'Hidden heads',
+        'focus.clear': 'Fjern filter',
+        'focus.gpsNeeded': 'Slå på posisjon for å bruke Nær meg.',
+        'focus.cleared': 'Filtre nullstilt',
         'ficha.ratings': 'Vurderinger',
         'ficha.send': 'Send vurdering',
         'ficha.saved': 'Takk! Vurderingen er lagret.',
@@ -354,6 +364,21 @@
         'filter.wheelchair': 'Wheelchair',
         'filter.show': 'Show {count} matching heads',
         'filter.trailCount': 'Matching trails ({count})',
+        'filter.status': 'Status',
+        'filter.notFound': 'Not found',
+        'filter.found': 'Found',
+        'filter.access': 'Access',
+        'access.easy': 'Easy',
+        'access.terrain': 'Trail & terrain',
+        'access.demanding': 'Demanding',
+        'filter.nearMe': 'Near me',
+        'filter.nearMeHint': 'Highlights heads within 2 km of your position.',
+        'filter.showHeads': 'Show {count} heads',
+        'filter.ironHeads': 'Iron heads',
+        'filter.hiddenHeads': 'Hidden heads',
+        'focus.clear': 'Clear filter',
+        'focus.gpsNeeded': 'Turn on location to use Near me.',
+        'focus.cleared': 'Filters cleared',
         'ficha.ratings': 'Ratings',
         'ficha.send': 'Send rating',
         'ficha.saved': 'Thanks! Your rating was saved.',
@@ -608,6 +633,9 @@
       foundHeadDates: {},
       achievements: { catalog: [], unlocked: {}, regions: [] },
       mapZone: 'Alle',
+      statusFilter: 'Alle',
+      accessFilter: 'Alle',
+      nearMe: false,
       pushTriggered30m: false,
       unlockedAlerted: false,
       unlockedPulse: false,
@@ -1793,22 +1821,6 @@
       return state.trails.find(t => t.id === state.selectedTrailId) || state.trails[0];
     }
 
-    function getFilteredTrails() {
-      const q = state.searchQuery.trim().toLowerCase();
-      return state.trails.filter(t => {
-        const matchCat = state.category === 'Alle' || t.area === state.category;
-        const matchDiff = state.difficulty === 'Alle' || t.difficulty === state.difficulty;
-        const matchAcc = state.accessibility === 'Alle' || t.accessibility.includes(state.accessibility);
-        // «Alle avstander» (null) no filtra por km.
-        const matchKm = state.maxKm == null || t.km <= state.maxKm;
-        const matchSearch = !q ||
-          t.title.toLowerCase().includes(q) ||
-          t.headTitle.toLowerCase().includes(q) ||
-          t.area.toLowerCase().includes(q);
-        return matchCat && matchDiff && matchAcc && matchKm && matchSearch;
-      });
-    }
-
     function buildElevationSvg(points) {
       const maxVal = Math.max(...points, 10);
       const coords = points.map((val, idx) => {
@@ -2236,37 +2248,9 @@
       });
     }
 
-    function applyTrailVisibility() {
-      const ids = new Set(getFilteredTrails().map(t => t.id));
-      document.querySelectorAll('#trail-grid [data-trail]').forEach(card => {
-        card.hidden = !ids.has(card.dataset.trail);
-      });
-      const empty = document.getElementById('trail-empty');
-      if (empty) empty.hidden = ids.size > 0;
-      const count = document.getElementById('trail-count');
-      if (count) count.textContent = t('filter.trailCount', { count: ids.size });
-      const apply = document.getElementById('filter-count-btn');
-      if (apply) apply.textContent = t('filter.show', { count: ids.size });
-    }
-
-    // Los mismos filtros alimentan la lista de turer (pantalla de filtros) y el
-    // catálogo de piezas de Utforsk: un único repintado para ambos.
+    // Los filtros de foco alimentan las tarjetas de Utforsk: un único repintado.
     function applyFilterVisibility() {
-      applyTrailVisibility();
       applyHeadVisibility();
-    }
-
-    // El control de distancia vive en «Søk og filtre», pero el paso elegido se
-    // refleja también en el resto de la app (etiqueta accesible incluida).
-    function syncDistanceControl() {
-      const text = maxKmLabel(state.maxKm);
-      const slider = document.getElementById('km-slider');
-      const label = document.getElementById('km-label');
-      if (label) label.textContent = text;
-      if (slider) {
-        slider.value = String(distanceStepIndex(state.maxKm));
-        slider.setAttribute('aria-valuetext', text);
-      }
     }
 
     function applyCollectionVisibility() {
@@ -4051,6 +4035,10 @@
                   ${icons.layers}
                 </button>
               </div>
+              <div class="map-focus-pill" id="map-focus-pill" hidden>
+                <span class="map-focus-text" id="map-focus-text"></span>
+                <button class="map-focus-clear" type="button" id="map-focus-clear" aria-label="${t('focus.clear')}" title="${t('focus.clear')}">✕</button>
+              </div>
               <div class="map-stage">
                 <div id="app-leaflet-map" class="map-canvas"></div>
                 <div class="map-near-banner" id="map-near-banner" role="status" aria-live="polite" hidden>
@@ -4082,10 +4070,23 @@
                 ${sheetLegendHtml()}
                 <div class="sheet-body" id="sheet-body">
                   <p class="weather-alert" id="weather-alert-kart" hidden></p>
-                  <div class="zone-chips" role="group" aria-label="Filtrer etter område">
+                  <div class="zone-chips" role="group" aria-label="${t('filter.area')}">
                     ${['Alle', ...HEAD_ZONES].map(zone =>
                       `<button class="chip ${state.mapZone === zone ? 'active' : ''}" data-map-zone="${escapeHtml(zone)}">${escapeHtml(zone)}</button>`
                     ).join('')}
+                  </div>
+                  <div class="zone-chips" role="group" aria-label="${t('filter.status')}">
+                    ${[['Alle', 'filter.all'], ['Ikke funnet', 'filter.notFound'], ['Funnet', 'filter.found']].map(([value, key]) =>
+                      `<button class="chip ${state.statusFilter === value ? 'active' : ''}" data-status="${value}">${t(key)}</button>`
+                    ).join('')}
+                  </div>
+                  <div class="zone-chips" role="group" aria-label="${t('filter.access')}">
+                    ${[['Alle', 'filter.all'], ['Lett', 'access.easy'], ['Sti og terreng', 'access.terrain'], ['Krevende', 'access.demanding']].map(([value, key]) =>
+                      `<button class="chip ${state.accessFilter === value ? 'active' : ''}" data-access="${value}">${t(key)}</button>`
+                    ).join('')}
+                  </div>
+                  <div class="row wrap mt-2">
+                    <button class="chip ${state.nearMe ? 'active' : ''}" type="button" id="toggle-near-me" aria-pressed="${state.nearMe}">${t('filter.nearMe')}</button>
                   </div>
                   <button class="btn btn-secondary mt-3" data-download-map="flekkefjord-area">
                     ${state.offlineMaps['flekkefjord-area']
@@ -4099,9 +4100,7 @@
             </div>`;
 
         case 'filtre': {
-          const matchCount = getFilteredTrails().length;
-          const chip = (attr, value, key, current) =>
-            `<button class="chip ${current === value ? 'active' : ''}" ${attr}="${value}">${t(key)}</button>`;
+          const matchCount = focusHeads().length;
           return `
             <div class="nav-top">
               <button class="icon-btn" data-back aria-label="Tilbake">${icons.back}</button>
@@ -4111,24 +4110,32 @@
             <div class="pad">
               <h2 class="section-label" style="margin-top:4px">${t('filter.area')}</h2>
               <div class="row wrap">
-                ${[['Alle', 'filter.all'], ['Fjell', 'filter.mountain'], ['Ved sjøen', 'filter.seaside']].map(([value, key]) => chip('data-cat', value, key, state.category)).join('')}
+                ${['Alle', ...HEAD_ZONES].map(zone =>
+                  `<button class="chip ${state.mapZone === zone ? 'active' : ''}" data-map-zone="${escapeHtml(zone)}">${escapeHtml(zone === 'Alle' ? t('filter.all') : zone)}</button>`
+                ).join('')}
               </div>
 
-              <h2 class="section-label">${t('filter.difficulty')}</h2>
+              <h2 class="section-label">${t('filter.status')}</h2>
               <div class="row wrap">
-                ${[['Alle', 'filter.all'], ['Lett', 'filter.easy'], ['Middels', 'filter.medium']].map(([value, key]) => chip('data-diff', value, key, state.difficulty)).join('')}
+                ${[['Alle', 'filter.all'], ['Ikke funnet', 'filter.notFound'], ['Funnet', 'filter.found']].map(([value, key]) =>
+                  `<button class="chip ${state.statusFilter === value ? 'active' : ''}" data-status="${value}">${t(key)}</button>`
+                ).join('')}
               </div>
 
-              <h2 class="section-label">${t('filter.accessibility')}</h2>
+              <h2 class="section-label">${t('filter.access')}</h2>
               <div class="row wrap">
-                ${[['Alle', 'filter.all'], ['Barnevennlig', 'filter.child'], ['Barnevogn', 'filter.stroller'], ['Rullestol', 'filter.wheelchair']].map(([value, key]) => chip('data-acc', value, key, state.accessibility)).join('')}
+                ${[['Alle', 'filter.all'], ['Lett', 'access.easy'], ['Sti og terreng', 'access.terrain'], ['Krevende', 'access.demanding']].map(([value, key]) =>
+                  `<button class="chip ${state.accessFilter === value ? 'active' : ''}" data-access="${value}">${t(key)}</button>`
+                ).join('')}
               </div>
 
-              <h2 class="section-label">${t('filter.maxDistance')}: <span class="tabular" id="km-label">${maxKmLabel(state.maxKm)}</span></h2>
-              <input type="range" class="ios-range" id="km-slider" min="0" max="${DISTANCE_STEPS.length - 1}" step="1" value="${distanceStepIndex(state.maxKm)}" aria-label="${t('filter.maxDistance')}" aria-valuetext="${maxKmLabel(state.maxKm)}">
-              <div class="row between xs muted tabular"><span>1 km</span><span>${t('filter.all')}</span></div>
+              <h2 class="section-label">${t('filter.nearMe')}</h2>
+              <div class="row wrap">
+                <button class="chip ${state.nearMe ? 'active' : ''}" type="button" id="filter-near-me" aria-pressed="${state.nearMe}">${t('filter.nearMe')}</button>
+              </div>
+              <p class="xs muted mt-2">${t('filter.nearMeHint')}</p>
 
-              <button class="btn btn-primary mt-5 tabular" id="filter-count-btn" data-nav="utforsk">${t('filter.show', { count: matchCount })}</button>
+              <button class="btn btn-primary mt-5 tabular" id="filter-count-btn" data-nav="kart">${t('filter.showHeads', { count: matchCount })}</button>
             </div>`;
         }
 
@@ -4842,15 +4849,157 @@
       return haversineMeters(ref.lat, ref.lng, head.latitude, head.longitude) <= state.maxKm * 1000;
     }
 
+    // F9 · Filtros en modo highlight: NUNCA se ocultan cabezas. Todas siguen
+    // renderizadas y clicables; las que coinciden con el foco se resaltan y el
+    // resto se atenúa (~28 % de opacidad).
+    const HEAD_ACCESS_LEVELS = ['Lett', 'Sti og terreng', 'Krevende'];
+    const HEAD_ACCESS_BY_ZONE = {
+      'Sentrum': 'Lett',
+      'Kyst & Brufjell': 'Sti og terreng',
+      'Hidra & Andabeløy': 'Sti og terreng',
+      'Gyland': 'Krevende',
+      'Sira & Fjell': 'Krevende'
+    };
+    const NEAR_ME_MAX_METERS = 2000;
+
+    function headAccess(head) {
+      return HEAD_ACCESS_BY_ZONE[head && head.zone] || 'Sti og terreng';
+    }
+
+    function nearMeReference() {
+      const last = mapGpsLastFix;
+      if (last && isFiniteNumber(last.lat) && isFiniteNumber(last.lng) && (mapGpsActive || state.gpsActive)) {
+        return { lat: last.lat, lng: last.lng };
+      }
+      return null;
+    }
+
+    function hasActiveFocus() {
+      return Boolean((state.mapZone && state.mapZone !== 'Alle')
+        || (state.mapCollection && state.mapCollection !== 'Alle')
+        || (state.statusFilter && state.statusFilter !== 'Alle')
+        || (state.accessFilter && state.accessFilter !== 'Alle')
+        || state.nearMe);
+    }
+
+    function headFocusMatch(head) {
+      if (state.mapZone && state.mapZone !== 'Alle' && head.zone !== state.mapZone) return false;
+      if (state.mapCollection && state.mapCollection !== 'Alle' && headCollection(head) !== state.mapCollection) return false;
+      if (state.statusFilter === 'Funnet' && !isHeadFound(head)) return false;
+      if (state.statusFilter === 'Ikke funnet' && isHeadFound(head)) return false;
+      if (state.accessFilter && state.accessFilter !== 'Alle' && headAccess(head) !== state.accessFilter) return false;
+      if (state.nearMe) {
+        const ref = nearMeReference();
+        if (!ref) return false;
+        return haversineMeters(ref.lat, ref.lng, head.latitude, head.longitude) <= NEAR_ME_MAX_METERS;
+      }
+      return true;
+    }
+
+    function focusHeads() {
+      return verifiedHeads.filter(headFocusMatch);
+    }
+
+    function focusLabel() {
+      const parts = [];
+      if (state.mapZone && state.mapZone !== 'Alle') parts.push(state.mapZone);
+      if (state.mapCollection && state.mapCollection !== 'Alle') {
+        parts.push(state.mapCollection === 'hidden_head' ? t('filter.hiddenHeads') : t('filter.ironHeads'));
+      }
+      if (state.statusFilter === 'Funnet') parts.push(t('filter.found'));
+      if (state.statusFilter === 'Ikke funnet') parts.push(t('filter.notFound'));
+      if (state.accessFilter && state.accessFilter !== 'Alle') {
+        const accessKeys = { 'Lett': 'access.easy', 'Sti og terreng': 'access.terrain', 'Krevende': 'access.demanding' };
+        parts.push(t(accessKeys[state.accessFilter] || 'access.terrain'));
+      }
+      if (state.nearMe) parts.push(t('filter.nearMe'));
+      return parts.join(' · ');
+    }
+
+    function syncFocusPill() {
+      const pill = document.getElementById('map-focus-pill');
+      const text = document.getElementById('map-focus-text');
+      if (!pill) return;
+      const active = hasActiveFocus();
+      pill.hidden = !active;
+      if (text) text.textContent = active ? focusLabel() : '';
+    }
+
+    function refreshMapFocus() {
+      syncFocusPill();
+      updateFilterCount();
+      if (leafletMap && state.screen === 'kart') drawVerifiedHeads(false);
+    }
+
+    function clearFocus() {
+      state.mapZone = 'Alle';
+      state.mapCollection = 'Alle';
+      state.statusFilter = 'Alle';
+      state.accessFilter = 'Alle';
+      state.nearMe = false;
+      applyChipStates();
+      refreshMapFocus();
+    }
+
+    function applyChipStates() {
+      document.querySelectorAll('[data-map-zone]').forEach(button => {
+        button.classList.toggle('active', button.dataset.mapZone === state.mapZone);
+      });
+      document.querySelectorAll('[data-status]').forEach(button => {
+        button.classList.toggle('active', button.dataset.status === state.statusFilter);
+      });
+      document.querySelectorAll('[data-access]').forEach(button => {
+        button.classList.toggle('active', button.dataset.access === state.accessFilter);
+      });
+      document.querySelectorAll('[data-map-collection]').forEach(button => {
+        const active = button.dataset.mapCollection === state.mapCollection;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+      document.querySelectorAll('#toggle-near-me, #filter-near-me').forEach(button => {
+        button.classList.toggle('active', state.nearMe);
+        button.setAttribute('aria-pressed', String(state.nearMe));
+      });
+    }
+
+    function focusZoneView() {
+      if (!leafletMap || state.screen !== 'kart' || state.mapZone === 'Alle') return;
+      const zoneHeads = verifiedHeads.filter(head => head.zone === state.mapZone);
+      if (!zoneHeads.length) return;
+      leafletMap.fitBounds(L.latLngBounds(zoneHeads.map(head => [head.latitude, head.longitude])), { padding: [30, 30], maxZoom: 14 });
+    }
+
+    function toggleNearMe() {
+      if (state.nearMe) {
+        state.nearMe = false;
+        applyChipStates();
+        refreshMapFocus();
+        return;
+      }
+      const ref = nearMeReference();
+      if (!ref) {
+        // Sin GPS todavía: se pide la posición y se avisa, sin romper el mapa.
+        centerMapOnUser();
+        showToast(t('focus.gpsNeeded'));
+        return;
+      }
+      state.nearMe = true;
+      applyChipStates();
+      const nearby = verifiedHeads.filter(head => haversineMeters(ref.lat, ref.lng, head.latitude, head.longitude) <= NEAR_ME_MAX_METERS);
+      if (leafletMap && state.screen === 'kart' && nearby.length) {
+        leafletMap.fitBounds(L.latLngBounds(nearby.map(head => [head.latitude, head.longitude])), { padding: [26, 26], maxZoom: 15 });
+      }
+      refreshMapFocus();
+    }
+
+    function updateFilterCount() {
+      const btn = document.getElementById('filter-count-btn');
+      if (btn) btn.textContent = t('filter.showHeads', { count: focusHeads().length });
+    }
+
     function visibleHeads() {
-      const collection = state.mapCollection;
-      // Una sola referencia por dibujado: 110 haversines con el mismo punto.
-      const reference = state.maxKm == null ? null : distanceReference();
-      return verifiedHeads.filter(head =>
-        (!state.mapZone || state.mapZone === 'Alle' || head.zone === state.mapZone)
-        && (!collection || collection === 'Alle' || headCollection(head) === collection)
-        // Los Hidden heads también son piezas: les aplica el mismo límite.
-        && headWithinMaxKm(head, reference));
+      // Highlight, no hide: el mapa siempre recibe TODAS las cabezas.
+      return verifiedHeads.slice();
     }
 
     // ---------- Catálogo real de piezas (Utforsk) ----------
@@ -5352,7 +5501,7 @@
     // Mancha orgánica (zoom >= 15): misma curva de 56 puntos y mismo centro
     // desplazado 18-25 m; sin stroke duro, sin núcleo ni degradado. Es el
     // fondo del glifo: no recibe toques para no duplicar el popup.
-    function searchZoneBlob(head, found) {
+    function searchZoneBlob(head, found, focusClass = '') {
       const color = headAccent(head, found);
       return L.polygon(searchZoneOutline(head), {
         color,
@@ -5367,7 +5516,7 @@
         lineJoin: 'round',
         lineCap: 'round',
         interactive: false,
-        className: `search-zone-blob${found ? ' is-found' : ''}${headCollection(head) === 'hidden_head' ? ' is-hidden-head' : ''}`
+        className: `search-zone-blob${found ? ' is-found' : ''}${headCollection(head) === 'hidden_head' ? ' is-hidden-head' : ''}${focusClass}`
       });
     }
 
@@ -5376,7 +5525,7 @@
     //   Jernhoder sin encontrar -> disco macizo óxido.
     //   Hidden head (preview)   -> anillo hueco pizarra (interior papel).
     //   Encontrada              -> disco macizo musgo, más pequeño.
-    function searchGlyph(head, found) {
+    function searchGlyph(head, found, focusClass = '') {
       const hidden = headCollection(head) === 'hidden_head';
       const color = headAccent(head, found);
       const ring = hidden && !found;
@@ -5387,7 +5536,7 @@
         fillColor: ring ? HEAD_HALO : color,
         fillOpacity: 1,
         interactive: true,
-        className: `search-zone-glyph${found ? ' is-found' : ''}${hidden ? ' is-hidden-head' : ''}`
+        className: `search-zone-glyph${found ? ' is-found' : ''}${hidden ? ' is-hidden-head' : ''}${focusClass}`
       });
     }
 
@@ -5424,6 +5573,7 @@
       // encima (legible y clicable). Lejos: sólo el glifo de tamaño fijo.
       const near = leafletMap.getZoom() >= LOD_BLOB_MIN_ZOOM;
       // Lo encontrado se dibuja al final: con glifos solapados manda el hallazgo.
+      const focusActive = hasActiveFocus();
       const heads = visibleHeads()
         .slice()
         .sort((a, b) => Number(isHeadFound(a)) - Number(isHeadFound(b)));
@@ -5431,15 +5581,19 @@
         bounds.push([head.latitude, head.longitude]);
         const id = String(head.id);
         const found = isHeadFound(head);
+        // F9: modo highlight. Las que coinciden mandan (zIndex alto y borde);
+        // el resto queda atenuado pero sigue siendo clicable.
+        const matches = !focusActive || headFocusMatch(head);
+        const focusClass = focusActive ? (matches ? ' is-highlighted' : ' is-dimmed') : '';
         if (near) {
-          const blob = searchZoneBlob(head, found);
+          const blob = searchZoneBlob(head, found, focusClass);
           if (newlyAddedHeadIds.has(id)) {
             blob.options.className = `${blob.options.className || ''} is-newly-added`.trim();
           }
           // Primero la mancha; el glifo va después y recibe el popup/aria.
           blob.addTo(headLayer);
         }
-        const marker = searchGlyph(head, found);
+        const marker = searchGlyph(head, found, focusClass);
         // Si el marcador acaba de aparecer, conserva el pulso aunque se redibuje.
         if (newlyAddedHeadIds.has(id)) {
           marker.options.className = `${marker.options.className || ''} is-newly-added`.trim();
@@ -5453,6 +5607,9 @@
           maxWidth: 300,
           className: 'head-popup'
         }).addTo(headLayer);
+        if (typeof marker.setZIndexOffset === 'function') {
+          marker.setZIndexOffset(focusActive ? (matches ? 1000 : -1000) : 0);
+        }
         bindHeadAccessibility(marker, head);
         headMarkers.set(id, marker);
       });
@@ -5875,7 +6032,6 @@
       // pedido ver: se vuelve a «Alle» y se redibuja, sin esconder su punto.
       if (!headWithinMaxKm(head)) {
         state.maxKm = null;
-        syncDistanceControl();
         drawVerifiedHeads(false);
       }
       const target = [head.latitude, head.longitude];
@@ -6433,7 +6589,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v30';
+    const APP_VERSION_FALLBACK = 'jernhoder-v31';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -6808,7 +6964,8 @@
       if (collectionButton) {
         state.mapCollection = collectionButton.dataset.mapCollection;
         syncCollectionChips();
-        drawVerifiedHeads(true);
+        applyChipStates();
+        refreshMapFocus();
         applyHeadVisibility();
         AppStorage.save();
         return;
@@ -6817,10 +6974,35 @@
       const zoneButton = e.target.closest('[data-map-zone]');
       if (zoneButton) {
         state.mapZone = zoneButton.dataset.mapZone;
-        document.querySelectorAll('[data-map-zone]').forEach(button => {
-          button.classList.toggle('active', button.dataset.mapZone === state.mapZone);
-        });
-        drawVerifiedHeads(true);
+        applyChipStates();
+        focusZoneView();
+        refreshMapFocus();
+        return;
+      }
+
+      const statusButton = e.target.closest('[data-status]');
+      if (statusButton) {
+        state.statusFilter = statusButton.dataset.status;
+        applyChipStates();
+        refreshMapFocus();
+        return;
+      }
+
+      const accessButton = e.target.closest('[data-access]');
+      if (accessButton) {
+        state.accessFilter = accessButton.dataset.access;
+        applyChipStates();
+        refreshMapFocus();
+        return;
+      }
+
+      if (e.target.closest('#toggle-near-me') || e.target.closest('#filter-near-me')) {
+        toggleNearMe();
+        return;
+      }
+
+      if (e.target.closest('#map-focus-clear') || e.target.closest('#map-focus-pill')) {
+        clearFocus();
         return;
       }
 
@@ -7058,7 +7240,6 @@
         state.mapCollection = 'Alle';
         state.maxKm = null;
         syncCollectionChips();
-        syncDistanceControl();
         const input = document.getElementById('search-input');
         if (input) input.value = '';
         const clear = document.getElementById('clear-search');
@@ -7075,17 +7256,20 @@
         state.accessibility = 'Alle';
         state.maxKm = null;
         state.searchQuery = '';
-        syncChips('cat', state.category);
-        syncChips('diff', state.difficulty);
-        syncChips('acc', state.accessibility);
-        syncDistanceControl();
+        state.mapZone = 'Alle';
+        state.mapCollection = 'Alle';
+        state.statusFilter = 'Alle';
+        state.accessFilter = 'Alle';
+        state.nearMe = false;
+        applyChipStates();
         const input = document.getElementById('search-input');
         if (input) input.value = '';
         const clear = document.getElementById('clear-search');
         if (clear) clear.hidden = true;
         applyFilterVisibility();
+        refreshMapFocus();
         trackEvent('search_filter');
-        showToast('Filtre nullstilt');
+        showToast(t('focus.cleared'));
       }
 
       if (e.target.closest('#toggle-auto-hints')) {
@@ -7214,17 +7398,6 @@
         syncProximityUI();
         const nextSlider = document.getElementById('distance-sim-slider');
         if (nextSlider) nextSlider.focus();
-      }
-
-      if (e.target.id === 'km-slider') {
-        // Índice 0-7 del control -> tabla de pasos (7 = null = «Alle»).
-        const index = Math.min(Math.max(Math.round(Number(e.target.value)) || 0, 0), DISTANCE_STEPS.length - 1);
-        state.maxKm = DISTANCE_STEPS[index];
-        syncDistanceControl();
-        applyFilterVisibility();
-        trackEvent('search_filter');
-        // El mapa respeta el mismo límite; en otra pantalla se redibuja al volver.
-        if (leafletMap && state.screen === 'kart') drawVerifiedHeads(false);
       }
 
       if (e.target.id === 'search-input') {

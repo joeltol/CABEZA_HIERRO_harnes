@@ -596,22 +596,47 @@ try {
   expect(results.initialView.mapBottom - results.initialView.sheetTop <= 24,
     'bottom sheet should not cover the map canvas, got ' + (results.initialView.mapBottom - results.initialView.sheetTop) + 'px overlap');
 
-  // 2. Zone filter narrows the glyphs and Alle restores them.
+  // 2. Zone focus (F9): el mapa conserva TODOS los glifos; Gyland se resalta y
+  // el resto se atenúa (nunca se elimina). La pastilla limpia el foco.
   await browser.evaluate(`document.querySelector('[data-map-zone="Gyland"]').click(), true`);
-  const filtered = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${gylandCount}`, 6000);
-  results.zoneFilter = await countGlyphs();
-  expect(filtered && results.zoneFilter === gylandCount, 'Gyland filter should show ' + gylandCount + ' glyphs, got ' + results.zoneFilter);
-  await browser.evaluate(`document.querySelector('[data-map-zone="Alle"]').click(), true`);
-  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 6000);
+  const zoneFocusReady = await browser.waitFor(`(() => {
+    const all = document.querySelectorAll('.search-zone-glyph');
+    return all.length === ${allHeads}
+      && document.querySelectorAll('.search-zone-glyph.is-highlighted').length === ${gylandCount}
+      && document.querySelectorAll('.search-zone-glyph.is-dimmed').length === ${allHeads - gylandCount};
+  })()`, 8000);
+  results.zoneFilter = await browser.evaluate(`(() => ({
+    total: document.querySelectorAll('.search-zone-glyph').length,
+    highlighted: document.querySelectorAll('.search-zone-glyph.is-highlighted').length,
+    dimmed: document.querySelectorAll('.search-zone-glyph.is-dimmed').length,
+    pill: !document.getElementById('map-focus-pill')?.hidden
+  }))()`);
+  expect(zoneFocusReady && results.zoneFilter.total === allHeads,
+    'Gyland focus should keep all ' + allHeads + ' glyphs, got ' + JSON.stringify(results.zoneFilter));
+  expect(results.zoneFilter.highlighted === gylandCount && results.zoneFilter.pill,
+    'Gyland focus should highlight ' + gylandCount + ' and show the pill, got ' + JSON.stringify(results.zoneFilter));
+  await browser.evaluate(`document.getElementById('map-focus-clear').click(), true`);
+  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph.is-dimmed').length === 0 && document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 6000);
+  expect(await openMapScreen(), 'the map should re-fit after clearing the zone focus');
 
-  // 2b. Colección pública: los tres filtros vuelven con el preview. Jernhoder
-  // deja las 103 publicadas; Alle devuelve las 110 con sus 7 testpoints.
+  // 2b. Colección pública: también resalta sin ocultar. Jernhoder deja las 103
+  // publicadas a color y atenúa los 7 testpoints de Hidden heads.
   await browser.evaluate(`document.querySelector('[data-map-collection="jernhode"]').click(), true`);
-  const jernhodeFiltered = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${totalHeads}`, 6000);
-  results.collectionJernhode = { glyphs: await countGlyphs(), hidden: await countHiddenGlyphs() };
-  expect(jernhodeFiltered && results.collectionJernhode.glyphs === totalHeads,
-    'Jernhoder filter should show ' + totalHeads + ' glyphs, got ' + results.collectionJernhode.glyphs);
-  expect(results.collectionJernhode.hidden === 0, 'Jernhoder filter should hide the Hidden heads, got ' + results.collectionJernhode.hidden);
+  const jernhodeFocus = await browser.waitFor(`(() => {
+    const all = document.querySelectorAll('.search-zone-glyph');
+    return all.length === ${allHeads}
+      && document.querySelectorAll('.search-zone-glyph.is-highlighted').length === ${totalHeads}
+      && document.querySelectorAll('.search-zone-glyph.is-dimmed').length === ${previewCount};
+  })()`, 8000);
+  results.collectionJernhode = await browser.evaluate(`(() => ({
+    glyphs: document.querySelectorAll('.search-zone-glyph').length,
+    highlighted: document.querySelectorAll('.search-zone-glyph.is-highlighted').length,
+    dimmed: document.querySelectorAll('.search-zone-glyph.is-dimmed').length
+  }))()`);
+  expect(jernhodeFocus && results.collectionJernhode.highlighted === totalHeads,
+    'Jernhoder focus should highlight ' + totalHeads + ' over the full map, got ' + JSON.stringify(results.collectionJernhode));
+  expect(results.collectionJernhode.dimmed === previewCount,
+    'Jernhoder focus should dim (not remove) the Hidden heads, got ' + JSON.stringify(results.collectionJernhode));
   results.activeCollection = await browser.evaluate(`document.querySelector('[data-map-collection].active')?.dataset.mapCollection || ''`);
   expect(results.activeCollection === 'jernhode', 'active collection chip should be jernhode, got ' + results.activeCollection);
   results.collectionChips = await browser.evaluate(`Array.from(document.querySelectorAll('[data-map-collection]')).map(b => b.dataset.mapCollection)`);
@@ -619,10 +644,12 @@ try {
     'public map should offer Alle + Jernhoder + Hidden heads, got ' + results.collectionChips.join(','));
 
   await browser.evaluate(`document.querySelector('[data-map-collection="Alle"]').click(), true`);
-  const allFiltered = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 6000);
+  const allFiltered = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}
+    && document.querySelectorAll('.search-zone-glyph.is-dimmed').length === 0
+    && document.querySelectorAll('.search-zone-glyph.is-highlighted').length === 0`, 6000);
   results.collectionAlle = { glyphs: await countGlyphs(), hidden: await countHiddenGlyphs() };
   expect(allFiltered && results.collectionAlle.glyphs === allHeads && results.collectionAlle.hidden === previewCount,
-    'Alle should restore ' + allHeads + ' glyphs with the ' + previewCount + ' test points, got ' + JSON.stringify(results.collectionAlle));
+    'Alle should restore the neutral map with ' + allHeads + ' glyphs and ' + previewCount + ' test points, got ' + JSON.stringify(results.collectionAlle));
 
   // 3. LOD cercano (zoom >= 15): 110 manchas orgánicas y 110 glifos encima.
   expect(await setMapZoom(BLOB_MIN_ZOOM + 1), 'test should be able to set the map to zoom ' + (BLOB_MIN_ZOOM + 1));
@@ -1250,13 +1277,18 @@ try {
   expect(results.previewChips.join(',') === 'Alle,jernhode,hidden_head',
     'preview should offer the Hidden heads chip, got ' + results.previewChips.join(','));
   await browser.evaluate(`document.querySelector('[data-map-collection="hidden_head"]').click(), true`);
-  const previewChipReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${previewCount}`, 6000);
+  const previewChipReady = await browser.waitFor(`(() => {
+    const all = document.querySelectorAll('.search-zone-glyph');
+    return all.length === ${allHeads}
+      && document.querySelectorAll('.search-zone-glyph.is-highlighted').length === ${previewCount}
+      && document.querySelectorAll('.search-zone-glyph.is-dimmed').length === ${allHeads - previewCount};
+  })()`, 6000);
   results.previewChipGlyphs = await countGlyphs();
   results.previewChipHidden = await countHiddenGlyphs();
-  expect(previewChipReady && results.previewChipGlyphs === previewCount && results.previewChipHidden === previewCount,
-    'Hidden heads chip should leave ' + previewCount + ' rings, got ' + JSON.stringify(results));
+  expect(previewChipReady && results.previewChipGlyphs === allHeads && results.previewChipHidden === previewCount,
+    'Hidden heads focus should highlight ' + previewCount + ' rings over the full map, got ' + results.previewChipGlyphs + ' glyphs / ' + results.previewChipHidden + ' rings');
   await browser.evaluate(`document.querySelector('[data-map-collection="Alle"]').click(), true`);
-  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 6000);
+  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads} && document.querySelectorAll('.search-zone-glyph.is-dimmed').length === 0`, 6000);
 
   await browser.evaluate(`(() => {
     const ring = document.querySelector('.leaflet-interactive.search-zone-glyph.is-hidden-head');
@@ -1770,143 +1802,101 @@ try {
   expect(results.utforskNav.openCalls === 0 && results.utforskNav.sameHref,
     'tapping a card must stay inside the app, got ' + JSON.stringify(results.utforskNav));
 
+  // 12. F9 · Filtros en modo highlight: NUNCA se ocultan cabezas.
   await browser.evaluate(`document.querySelector('[data-jump="filtre"]').click(), true`);
-  await browser.waitFor(`!!document.getElementById('km-slider')`, 6000);
-  results.kmBaseline = await browser.evaluate(`(document.getElementById('filter-count-btn')?.textContent || '').trim()`);
-  expect(/^Vis 4 hoder/.test(results.kmBaseline), 'baseline should count the 4 trails, got "' + results.kmBaseline + '"');
-  results.kmControl = await browser.evaluate(`(() => {
-    const slider = document.getElementById('km-slider');
-    return {
-      min: slider.min,
-      max: slider.max,
-      step: slider.step,
-      value: slider.value,
-      label: (document.getElementById('km-label')?.textContent || '').trim(),
-      valueText: slider.getAttribute('aria-valuetext') || '',
-      ariaLabel: slider.getAttribute('aria-label') || ''
-    };
-  })()`);
-  expect(results.kmControl.min === '0' && results.kmControl.max === String(DISTANCE_STEPS.length - 1)
-    && results.kmControl.step === '1',
-    'distance control should have 8 integer steps, got ' + JSON.stringify(results.kmControl));
-  expect(results.kmControl.value === '7' && results.kmControl.label === 'Alle avstander'
-    && results.kmControl.valueText === 'Alle avstander',
-    'distance control should start on «Alle avstander», got ' + JSON.stringify(results.kmControl));
-  expect(results.kmControl.ariaLabel === 'Maks avstand',
-    'distance control should be labelled «Maks avstand», got "' + results.kmControl.ariaLabel + '"');
+  await browser.waitFor(`!!document.getElementById('filter-count-btn')`, 6000);
+  results.focusBaseline = await browser.evaluate(`(document.getElementById('filter-count-btn')?.textContent || '').trim()`);
+  expect(/^Vis \d+ hoder/.test(results.focusBaseline), 'the filter panel should count matching heads, got "' + results.focusBaseline + '"');
 
-  // Los ocho pasos existen y la etiqueta los nombra sin «0 km».
-  results.distanceLabels = [];
-  for (let index = 0; index < DISTANCE_STEPS.length; index++) {
-    await setDistanceStep(index);
-    results.distanceLabels.push(await browser.evaluate(`(() => ({
-      label: (document.getElementById('km-label')?.textContent || '').trim(),
-      valueText: document.getElementById('km-slider')?.getAttribute('aria-valuetext') || ''
-    }))()`));
-  }
-  expect(results.distanceLabels.map(step => step.label).join('|') === expectedLabels.join('|'),
-    'the 8 steps should read ' + expectedLabels.join(' / ') + ', got ' + results.distanceLabels.map(step => step.label).join(' / '));
-  expect(results.distanceLabels.every((step, index) => step.valueText === expectedLabels[index]),
-    'aria-valuetext should follow the chosen step, got ' + JSON.stringify(results.distanceLabels.map(step => step.valueText)));
-
-  // 1 km: no queda ninguna tura que enseñar y el catálogo se reduce; el mapa
-  // sólo dibuja las piezas cercanas.
-  await setDistanceStep(0);
-  results.kmOne = await browser.evaluate(`(() => ({
-    label: (document.getElementById('km-label')?.textContent || '').trim(),
-    button: (document.getElementById('filter-count-btn')?.textContent || '').trim()
-  }))()`);
-  expect(results.kmOne.label === 'Inntil 1 km', '1 km step should read «Inntil 1 km», got "' + results.kmOne.label + '"');
-  expect(/^Vis 0 hoder/.test(results.kmOne.button), '1 km should leave no trail to show, got "' + results.kmOne.button + '"');
-
-  await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
-  const reducedCatalog = await browser.waitFor(`(() => {
-    const count = document.getElementById('head-count')?.textContent || '';
-    const n = Number((count.match(/\\((\\d+)\\)$/) || [])[1]);
-    const cards = document.querySelectorAll('#head-grid [data-head]:not([hidden])').length;
-    return n < ${allHeads} && cards === n;
-  })()`, 6000);
-  results.kmOneList = await browser.evaluate(`(() => {
-    const count = (document.getElementById('head-count')?.textContent || '').trim();
-    return {
-      count,
-      cards: document.querySelectorAll('#head-grid [data-head]:not([hidden])').length,
-      empty: !document.getElementById('head-empty')?.hidden
-    };
-  })()`);
-  expect(reducedCatalog && results.kmOneList.cards < allHeads,
-    '1 km should reduce the Utforsk catalog, got ' + JSON.stringify(results.kmOneList));
-  expect(results.kmOneList.empty === (results.kmOneList.cards === 0),
-    'the empty state should match an empty 1 km catalog, got ' + JSON.stringify(results.kmOneList));
-
-  expect(await openMapScreen(), 'the map should mount with the 1 km step');
-  const oneKmDrawn = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${oneKmHeads}`, 12000);
-  results.kmOneMap = await browser.evaluate(`(() => ({
-    glyphs: document.querySelectorAll('.search-zone-glyph').length,
-    hidden: document.querySelectorAll('.search-zone-glyph.is-hidden-head').length
-  }))()`);
-  expect(oneKmDrawn && results.kmOneMap.glyphs === oneKmHeads,
-    '1 km should draw the ' + oneKmHeads + ' heads around Flekkefjord, got ' + results.kmOneMap.glyphs);
-  expect(results.kmOneMap.hidden === hiddenWithin(1, FALLBACK_CENTER),
-    '1 km should keep the test points inside the radius (' + hiddenWithin(1, FALLBACK_CENTER) + '), got ' + results.kmOneMap.hidden);
-
-  // 2 km: vuelven tres turer y más piezas.
-  await browser.evaluate(`document.querySelector('[data-jump="filtre"]').click(), true`);
-  await browser.waitFor(`!!document.getElementById('km-slider')`, 6000);
-  await setDistanceStep(1);
-  results.kmTwo = await browser.evaluate(`(() => ({
-    label: (document.getElementById('km-label')?.textContent || '').trim(),
-    button: (document.getElementById('filter-count-btn')?.textContent || '').trim()
-  }))()`);
-  expect(results.kmTwo.label === 'Inntil 2 km', '2 km step should read «Inntil 2 km», got "' + results.kmTwo.label + '"');
-  expect(/^Vis 3 hoder/.test(results.kmTwo.button), '2 km should leave 3 trails, got "' + results.kmTwo.button + '"');
-  expect(await openMapScreen(), 'the map should mount with the 2 km step');
-  const twoKmDrawn = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${twoKmHeads}`, 12000);
-  results.kmTwoMap = await browser.evaluate(`document.querySelectorAll('.search-zone-glyph').length`);
-  expect(twoKmDrawn && results.kmTwoMap === twoKmHeads,
-    '2 km should draw ' + twoKmHeads + ' heads, got ' + results.kmTwoMap);
-
-  // «Alle avstander» restaura la lista completa y todos los puntos.
-  await browser.evaluate(`document.querySelector('[data-jump="filtre"]').click(), true`);
-  await browser.waitFor(`!!document.getElementById('km-slider')`, 6000);
-  await setDistanceStep(DISTANCE_STEPS.length - 1);
-  results.kmAll = await browser.evaluate(`(() => ({
-    label: (document.getElementById('km-label')?.textContent || '').trim(),
-    button: (document.getElementById('filter-count-btn')?.textContent || '').trim()
-  }))()`);
-  expect(results.kmAll.label === 'Alle avstander' && /^Vis 4 hoder/.test(results.kmAll.button),
-    '«Alle» should restore the 4 trails, got ' + JSON.stringify(results.kmAll));
-  await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
-  expect(await waitHeadCount(allHeads), '«Alle» should restore the ' + allHeads + ' pieces in Utforsk');
-  expect(await openMapScreen(), 'the map should mount with «Alle»');
-  const allDrawn = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 12000);
-  results.kmAllMap = await browser.evaluate(`document.querySelectorAll('.search-zone-glyph').length`);
-  expect(allDrawn && results.kmAllMap === allHeads,
-    '«Alle» should restore the ' + allHeads + ' heads, got ' + results.kmAllMap);
-
-  // 12b. Compatibilidad: un guardado de v13 con maxKm 5 se sigue leyendo y cae
-  // en el paso «Inntil 5 km» (índice 2 del control).
+  // Con una zona activa, TODAS las cabezas siguen en el mapa: las que coinciden
+  // se resaltan y el resto se atenúa (pero sigue en el DOM, clicable).
+  expect(await openMapScreen(), 'the map should mount before filtering');
+  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 12000);
   await browser.evaluate(`(() => {
-    const raw = JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}');
-    raw.maxKm = 5;
-    localStorage.setItem('jernhoder_app_v3', JSON.stringify(raw));
+    const chip = Array.from(document.querySelectorAll('[data-map-zone]')).find(b => b.dataset.mapZone === 'Gyland');
+    if (chip) chip.click();
     return true;
   })()`);
-  await browser.goto(`${base}${appPath}`);
-  await browser.waitFor(`!!document.querySelector('[data-jump="underveis"]')`, 15000);
-  await browser.evaluate(`document.querySelector('[data-jump="filtre"]').click(), true`);
-  await browser.waitFor(`!!document.getElementById('km-slider')`, 6000);
-  results.kmLegacy = await browser.evaluate(`(() => ({
-    value: document.getElementById('km-slider')?.value || '',
-    label: (document.getElementById('km-label')?.textContent || '').trim()
+  const gylandFocus = await browser.waitFor(`(() => {
+    const glyphs = document.querySelectorAll('.search-zone-glyph');
+    return glyphs.length === ${allHeads}
+      && document.querySelectorAll('.search-zone-glyph.is-highlighted').length > 0
+      && document.querySelectorAll('.search-zone-glyph.is-dimmed').length > 0;
+  })()`, 8000);
+  results.gylandFocus = await browser.evaluate(`(() => ({
+    total: document.querySelectorAll('.search-zone-glyph').length,
+    highlighted: document.querySelectorAll('.search-zone-glyph.is-highlighted').length,
+    dimmed: document.querySelectorAll('.search-zone-glyph.is-dimmed').length,
+    dimmedClickable: document.querySelectorAll('.search-zone-glyph.is-dimmed.leaflet-interactive').length,
+    pill: !document.getElementById('map-focus-pill')?.hidden,
+    pillText: (document.getElementById('map-focus-text')?.textContent || '').trim()
   }))()`);
-  expect(results.kmLegacy.value === '2' && results.kmLegacy.label === 'Inntil 5 km',
-    'a v13 payload with maxKm 5 should load as the «Inntil 5 km» step, got ' + JSON.stringify(results.kmLegacy));
-  expect(await openMapScreen(), 'the map should mount with the restored legacy step');
-  const legacyDrawn = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length === ${fiveKmHeads}`, 12000);
-  results.kmLegacyMap = await browser.evaluate(`document.querySelectorAll('.search-zone-glyph').length`);
-  expect(legacyDrawn && results.kmLegacyMap === fiveKmHeads,
-    'maxKm 5 should filter the map to ' + fiveKmHeads + ' heads, got ' + results.kmLegacyMap);
+  expect(gylandFocus, 'a zone focus must keep every marker, highlight matches and dim the rest, got ' + JSON.stringify(results.gylandFocus));
+  expect(results.gylandFocus.pill && /Gyland/.test(results.gylandFocus.pillText),
+    'the focus pill should name Gyland, got ' + JSON.stringify(results.gylandFocus));
+  expect(results.gylandFocus.dimmedClickable === results.gylandFocus.dimmed,
+    'dimmed heads must stay clickable, got ' + JSON.stringify(results.gylandFocus));
+
+  // La pastilla ✕ limpia el foco al instante.
+  await browser.evaluate(`document.getElementById('map-focus-clear').click(), true`);
+  const cleared = await browser.waitFor(`document.getElementById('map-focus-pill').hidden
+    && document.querySelectorAll('.search-zone-glyph.is-dimmed').length === 0
+    && document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 8000);
+  results.focusCleared = await browser.evaluate(`(() => ({
+    pillHidden: document.getElementById('map-focus-pill')?.hidden,
+    total: document.querySelectorAll('.search-zone-glyph').length,
+    dimmed: document.querySelectorAll('.search-zone-glyph.is-dimmed').length
+  }))()`);
+  expect(cleared, 'the ✕ pill should clear the focus and restore the neutral map, got ' + JSON.stringify(results.focusCleared));
+
+  // Status + Adkomst combinan en la pastilla y siguen resaltando sin ocultar.
+  await browser.evaluate(`(() => {
+    const status = Array.from(document.querySelectorAll('[data-status]')).find(b => b.dataset.status === 'Ikke funnet');
+    if (status) status.click();
+    const access = Array.from(document.querySelectorAll('[data-access]')).find(b => b.dataset.access === 'Lett');
+    if (access) access.click();
+    return true;
+  })()`);
+  const statusAccess = await browser.waitFor(`(() => {
+    const total = document.querySelectorAll('.search-zone-glyph').length;
+    const dim = document.querySelectorAll('.search-zone-glyph.is-dimmed').length;
+    return total === ${allHeads} && !document.getElementById('map-focus-pill')?.hidden && dim > 0;
+  })()`, 8000);
+  results.statusAccess = await browser.evaluate(`(() => ({
+    total: document.querySelectorAll('.search-zone-glyph').length,
+    highlighted: document.querySelectorAll('.search-zone-glyph.is-highlighted').length,
+    dimmed: document.querySelectorAll('.search-zone-glyph.is-dimmed').length,
+    pillText: (document.getElementById('map-focus-text')?.textContent || '').trim()
+  }))()`);
+  expect(statusAccess && /Ikke funnet/.test(results.statusAccess.pillText) && /Lett/.test(results.statusAccess.pillText),
+    'Status + Adkomst should combine in the focus pill, got ' + JSON.stringify(results.statusAccess));
+
+  // Nær meg sin GPS no borra marcadores (pide posición o avisa).
+  await browser.evaluate(`(() => {
+    const near = document.getElementById('toggle-near-me') || document.getElementById('filter-near-me');
+    if (near) near.click();
+    return true;
+  })()`);
+  results.nearMe = await browser.evaluate(`JSON.stringify({
+    toast: document.getElementById('toast-pill')?.textContent || '',
+    total: document.querySelectorAll('.search-zone-glyph').length
+  })`).then(JSON.parse);
+  expect(results.nearMe.total === allHeads, 'Near me must never delete markers, got ' + JSON.stringify(results.nearMe));
+
+  // Limpiar todos los filtros y apagar el GPS de prueba para el resto de la suite.
+  await browser.evaluate(`(() => {
+    const reset = document.getElementById('map-focus-clear') || document.getElementById('reset-filters');
+    if (reset) reset.click();
+    const off = document.getElementById('map-gps-off');
+    if (off && !off.hidden) off.click();
+    return true;
+  })()`);
+  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph.is-dimmed').length === 0`, 6000);
+  expect(await openMapScreen(), 'the map should re-fit after clearing the F9 focus');
+
+
+  // 12b. La suite antigua del slider de km se sustituye por los filtros de foco
+  // (arriba): el mapa ya no oculta cabezas, solo resalta/atenúa.
 
   // 15. Utforsk · pieza protagonista: una sola pieza manda arriba del catálogo y
   // «Finn denne nå» la abre centrada en Kart, sin window.open ni salir de la app.

@@ -2128,6 +2128,26 @@
     .pilot-lock-card .field-label { display: block; margin-top: 16px; }
     .pilot-lock-card .text-input { margin-top: 6px; }
     body.pilot-locked .tab-bar { display: none; }
+
+    /* F9 · Filtros en modo highlight: nunca se ocultan cabezas, se resaltan. */
+    .search-zone-glyph.is-dimmed { opacity: 0.28; }
+    .search-zone-blob.is-dimmed { opacity: 0.2; }
+    .search-zone-glyph.is-highlighted { stroke-width: 3.4; filter: drop-shadow(0 0 3px rgba(36, 61, 49, 0.5)); }
+    .map-focus-pill {
+      position: absolute; top: 62px; left: 50%; transform: translateX(-50%);
+      display: inline-flex; align-items: center; gap: 10px; max-width: calc(100% - 32px);
+      background: var(--forest); color: #fff; border-radius: 999px; padding: 6px 8px 6px 16px;
+      font-size: 13px; font-weight: 700; box-shadow: 0 8px 22px rgba(20, 35, 28, 0.3);
+      z-index: 520; cursor: pointer;
+    }
+    .map-focus-pill[hidden] { display: none; }
+    .map-focus-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .map-focus-clear {
+      flex: none; width: 30px; height: 30px; border-radius: 50%; border: 0;
+      background: rgba(255, 255, 255, 0.18); color: #fff; font-size: 14px; line-height: 1;
+      cursor: pointer; display: grid; place-items: center; padding: 0;
+    }
+    .map-focus-clear:hover { background: rgba(255, 255, 255, 0.3); }
     body.head-info-open { overflow: hidden; }
 
     /* La hoja de Leaflet pinta los enlaces en azul con `.leaflet-container a`
