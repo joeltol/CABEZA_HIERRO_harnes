@@ -157,10 +157,10 @@
     };
     const PROGRESS_KEY = 'hiddenheads_progress_v1.' + CHAPTER_CONFIG.id;
     const HIDDENHEADS_CHAPTERS = [
-      { id: 'flekkefjord', name: 'Flekkefjord', subtitle: 'Jernhoder · Christian Sunde', total: 107, current: true, url: '' },
-      { id: 'knaben', name: 'Knaben', subtitle: 'Kvinesdal · Knabeheia og gruvehistorie', total: null, url: 'https://dqrsocial.com/visitknaben/hodejakt.html' },
-      { id: 'aseral', name: 'Åseral', subtitle: 'Fjell og seterdaler', total: null, url: 'https://dqrsocial.com/visitaseral/hodejakt.html' },
-      { id: 'rodloper', name: 'Rødløper', subtitle: 'Tollbodplassen · byrommet', total: null, url: 'https://dqrsocial.com/visitflekkefjord/hodejakt.html' }
+      { id: 'flekkefjord', name: 'Flekkefjord', subtitle: 'chapter.flekkefjordSub', total: 107, current: true, url: '' },
+      { id: 'knaben', name: 'Knaben', subtitle: 'chapter.knabenSub', total: null, url: 'https://dqrsocial.com/visitknaben/hodejakt.html' },
+      { id: 'aseral', name: 'Åseral', subtitle: 'chapter.aseralSub', total: null, url: 'https://dqrsocial.com/visitaseral/hodejakt.html' },
+      { id: 'rodloper', name: 'Rødløper', subtitle: 'chapter.rodloperSub', total: null, url: 'https://dqrsocial.com/visitflekkefjord/hodejakt.html' }
     ];
 
     // ---------- Distancia: ocho pasos y «Alle» ----------
@@ -291,12 +291,17 @@
         'utforsk.sub': '107 jernhoder gjemt i stein, skog og byrom rundt Flekkefjord.',
         'utforsk.search': 'Søk etter sted eller Hidden Head …',
         'utforsk.found': '{found} av {total} funnet',
+        'utforsk.allFilters': 'Alle filtre',
+        'utforsk.showAll': 'Vis alle Hidden Heads',
+        'utforsk.matching': 'Hidden Heads som passer ({count})',
+        'utforsk.empty': 'Ingen Hidden Heads matcher valget akkurat nå.',
         'tab.utforsk': 'Utforsk',
         'tab.kart': 'Kart',
         'tab.samling': 'Samling',
         'tab.profil': 'Min profil',
         'tab.navLabel': 'Hovednavigasjon',
         'map.gpsOff': 'GPS av',
+        'map.turnOnGps': 'Slå på GPS',
         'map.turnOff': 'Slå av',
         'map.myPosition': 'Min posisjon',
         'map.saveOffline': 'Lagre kart uten nett',
@@ -367,6 +372,80 @@
         'sponsor.title': 'Sammen om lokale opplevelser',
         'sponsor.sub': 'Diskret lokal forankring som gjør kunst- og naturopplevelser tilgjengelige for flere.',
         'sponsor.text': 'Med støtte fra Flekkefjord Sparebank kan vi lage en rolig, reklamefri opplevelse for innbyggere og besøkende.',
+        'map.gpsOn': 'GPS på',
+        'map.gpsOffTitle': 'GPS er slått av',
+        'map.gpsAccuracy': 'Nøyaktighet ±{accuracy} m',
+        'map.gpsDenied': 'GPS-tilgang avslått',
+        'map.gpsUnsupported': 'GPS støttes ikke',
+        'map.searchingGps': 'Søker GPS …',
+        'map.allFound': 'Alle funnet',
+        'map.nearest': 'Nærmeste',
+        'map.sheetExpand': 'Vis kartpanelet',
+        'map.sheetCollapse': 'Skjul kartpanelet',
+        'map.legend': 'Tegnforklaring',
+        'map.grayscale': 'Gråtone',
+        'map.topographic': 'Topografisk',
+        'map.topographicMap': 'Topografisk kart',
+        'map.grayscaleMap': 'Gråtonekart',
+        'hike.onSite': 'Du er på stedet (≤ 5 m)',
+        'hike.nearHead': 'Nær hodet (≤ 30 m) · Gå helt inntil',
+        'hike.followTerrain': 'Følg terrenget mot punktet',
+        'hike.gpsOn': 'GPS på',
+        'hike.useGps': 'Bruk GPS',
+        'hike.seeAround': 'Se deg rundt',
+        'hike.showHint': 'Vis hint',
+        'hike.hideHint': 'Skjul hint',
+        'hike.hintWhenNear': 'Når du er innenfor 30 meter får du et varsel. Registrering åpnes automatisk ved 5 meter.',
+        'hike.checkIn': 'Sjekk inn ved hodet',
+        'hike.locked': 'Låst · Gå innenfor 5 m ({dist} m)',
+        'hike.metersAway': '{dist} m unna',
+        'pass.title': 'HiddenHeads-passet',
+        'pass.cardTitle': 'HiddenHeads-pass',
+        'pass.chapters': '{count} samlinger',
+        'pass.intro': 'Jernhoder er kapittel 1 i HiddenHeads — samme jakt, nye steder.',
+        'pass.complete': 'Samling fullført',
+        'pass.progress': 'I gang · {found} / {total}',
+        'pass.explore': 'Utforsk søsterappen',
+        'chapter.flekkefjordSub': 'Jernhoder · Christian Sunde',
+        'chapter.knabenSub': 'Kvinesdal · Knabeheia og gruvehistorie',
+        'chapter.aseralSub': 'Fjell og seterdaler',
+        'chapter.rodloperSub': 'Tollbodplassen · byrommet',
+        'detail.length': 'Lengde',
+        'detail.ascent': 'Stigning',
+        'detail.estimatedTime': 'Anslått tid',
+        'detail.weather': 'Været for turen',
+        'detail.showOnMap': 'Vis {name} på kartet',
+        'detail.directions': 'Veibeskrivelse til startpunkt',
+        'detail.tabAbout': 'Om',
+        'detail.tabRoute': 'Turen',
+        'detail.tabReviews': 'Vurderinger',
+        'detail.answers': 'Svar ({count})',
+        'detail.seeElevation': 'Se høydeprofil og rute →',
+        'detail.foundInCollection': 'Funnet i samling',
+        'review.title': 'Hvordan var turen?',
+        'review.intro': 'Ditt svar oppdaterer felles oppsummering for «{title}».',
+        'review.surfaceTitle': 'Underlag og føre',
+        'review.surfaceDry': 'Tørt og fint',
+        'review.surfaceSlippery': 'Noe glatt',
+        'review.surfaceWet': 'Vått / krevende',
+        'review.kidTitle': 'Passet turen for barn?',
+        'review.kidYes': 'Ja, barnevennlig',
+        'review.kidNo': 'Nei, bedre uten',
+        'review.diffTitle': 'Opplevd vanskelighetsgrad',
+        'review.submit': 'Lagre tilbakemelding',
+        'access.medium': 'Middels',
+        'area.sea': 'Ved sjøen',
+        'area.forest': 'Skog og berg',
+        'area.mountain': 'Fjell',
+        'area.town': 'Sentrum',
+        'route.title': 'Terreng og profil',
+        'route.elevation': 'Høydeprofil',
+        'route.sample': 'Eksempelprofil',
+        'route.start': 'Start',
+        'route.mid': 'Midtveis',
+        'route.mapSaved': 'Kart og profil lagret uten nett (4,2 MB)',
+        'route.downloading': 'Laster ned rutekart …',
+        'route.download': 'Last ned kart før du går (4,2 MB)',
         'ficha.ratings': 'Vurderinger',
         'ficha.send': 'Send vurdering',
         'ficha.saved': 'Takk! Vurderingen er lagret.',
@@ -436,224 +515,7 @@
         'status.found': 'Funnet',
         'codes.transferPrompt': 'Overføringskode (f.eks. FH-4829):'
       },
-      en: {
-        locale: 'en',
-        'nav.velkommen': 'Welcome',
-        'nav.utforsk': 'Explore',
-        'nav.kart': 'Topographic map',
-        'nav.filtre': 'Search and filters',
-        'nav.detaljer': 'Artwork and finds',
-        'nav.profil_rute': 'Elevation profile',
-        'nav.underveis': 'On the way',
-        'nav.funnet': 'Found and sharing',
-        'nav.samling': 'My collection',
-        'nav.sammen': 'Discover together',
-        'nav.region': 'Head hunt in the region',
-        'nav.sponsor': 'Supporters',
-        'nav.profil': 'My profile',
-        'nav.bucketlist': 'Watchlist',
-        'filter.title': 'Filter heads',
-        'filter.area': 'Area',
-        'filter.difficulty': 'Difficulty',
-        'filter.accessibility': 'Accessibility',
-        'filter.maxDistance': 'Max distance',
-        'filter.all': 'All',
-        'filter.mountain': 'Mountain',
-        'filter.seaside': 'By the sea',
-        'filter.easy': 'Easy',
-        'filter.medium': 'Medium',
-        'filter.child': 'Child friendly',
-        'filter.stroller': 'Stroller',
-        'filter.wheelchair': 'Wheelchair',
-        'filter.show': 'Show {count} matching heads',
-        'filter.trailCount': 'Matching heads ({count})',
-        'filter.status': 'Status',
-        'filter.notFound': 'Not found',
-        'filter.found': 'Found',
-        'filter.access': 'Access',
-        'access.easy': 'Easy',
-        'access.terrain': 'Trail & terrain',
-        'access.demanding': 'Demanding',
-        'filter.nearMe': 'Near me',
-        'filter.nearMeHint': 'Highlights heads within 2 km of your position.',
-        'filter.showHeads': 'Show {count} heads',
-        'filter.ironHeads': 'Iron heads',
-        'filter.hiddenHeads': 'Hidden heads',
-        'focus.clear': 'Clear filter',
-        'focus.gpsNeeded': 'Turn on location to use Near me.',
-        'focus.cleared': 'Filters cleared',
-        'welcome.title': 'Out on a head hunt, discover the art.',
-        'welcome.sub': '107 iron heads by Christian Sunde are hidden in stone, forest and town spaces around Flekkefjord — each head with its own expression.',
-        'welcome.accountCta': 'Create account / Sign in',
-        'welcome.accountBenefit': 'Keep your finds safe across devices.',
-        'install.title': 'Add to Home Screen',
-        'install.subtitle': 'Open like an app — no browser needed.',
-        'install.iosTitle': 'Add to Home Screen',
-        'install.iosStep1': 'Tap the Share icon at the bottom (square with an arrow up).',
-        'install.iosStep2': 'Choose "Add to Home Screen".',
-        'install.androidTitle': 'Add to Home Screen',
-        'install.androidStep1': 'Tap the ⋮ menu at the top right.',
-        'install.androidStep2': 'Choose "Add to Home screen" or "Install app".',
-        'install.gotIt': 'Got it',
-        'account.keepTitle': 'Keep your collection safe',
-        'account.keepText': 'Create an account to keep your finds across devices.',
-        'account.dismiss': 'Close',
-        'funnet.title': 'You found it!',
-        'funnet.sub': '{found} of {total} iron heads are now in your collection.',
-        'funnet.hint': 'Hint',
-        'funnet.share': 'Share the find (#findthehead #hiddenheads)',
-        'funnet.details': 'See the artwork in detail',
-        'funnet.collection': 'Go to my collection',
-        'funnet.saveAccount': 'Save your progress with an account',
-        'utforsk.title': 'Out exploring?',
-        'utforsk.sub': '107 iron heads hidden in stone, forest and town spaces around Flekkefjord.',
-        'utforsk.search': 'Search for a place or Hidden Head …',
-        'utforsk.found': '{found} of {total} found',
-        'tab.utforsk': 'Explore',
-        'tab.kart': 'Map',
-        'tab.samling': 'Collection',
-        'tab.profil': 'Profile',
-        'tab.navLabel': 'Main navigation',
-        'map.gpsOff': 'GPS off',
-        'map.turnOff': 'Turn off',
-        'map.myPosition': 'My position',
-        'map.saveOffline': 'Save map offline',
-        'map.saved': 'Map saved',
-        'map.saving': 'Saving map …',
-        'account.transferTitle': 'Transfer progress',
-        'account.transferText': 'Move finds and trip list to the app with a code.',
-        'account.transferCreate': 'Create transfer code',
-        'account.transferClaim': 'Enter code',
-        'account.syncText': 'Sync across devices, or transfer progress to the app — no account required.',
-        'account.dataTitle': 'Your data (GDPR)',
-        'account.dataText': 'Download your data, or delete the account.',
-        'account.transferCodeTitle': 'Your transfer code',
-        'account.transferValid': 'Valid for 15 minutes.',
-        'account.transferCopy': 'Copy code',
-        'common.back': 'Back',
-        'profile.defaultName': 'Explorer in Flekkefjord',
-        'profile.defaultRole': 'Local head hunter · Family',
-        'profile.nameLabel': 'Your display name',
-        'profile.reviewFallback': 'Confirmed',
-        'profile.planTitle': 'Planning & community',
-        'profile.bucketTitle': 'Watchlist',
-        'profile.bucketCount': '{count} planned heads',
-        'profile.sammenSub': 'Shared goals for family and school class',
-        'profile.regionSub': 'Flekkefjord, Knaben (Kvinesdal) and Åseral',
-        'profile.settingsTitle': 'Settings',
-        'profile.hintsTitle': 'Show hints automatically on head hunts',
-        'profile.hintsSub': 'Shows the hint when opening a head',
-        'profile.contrastTitle': 'Higher text contrast',
-        'profile.contrastSub': 'Clearer readability outdoors in sunlight',
-        'profile.alertsTitle': 'Alerts about new iron heads',
-        'profile.alertsSub': 'A single permission — can be turned off anytime',
-        'profile.storageTitle': 'Local storage · Ready without coverage',
-        'profile.storageSub': 'No forced login · stored on the device',
-        'profile.reset': 'Reset',
-        'profile.backupTitle': 'Backup',
-        'profile.backupOptional': 'Optional',
-        'profile.backupText': 'Take the collection to a new phone, or restore it after reinstalling.',
-        'profile.backupExport': 'Copy backup',
-        'profile.backupImport': 'Restore',
-        'profile.version': 'Version: {version}',
-        'bucket.topTitle': 'Watchlist',
-        'bucket.export': 'Export',
-        'bucket.screenTitle': 'Planned heads',
-        'bucket.sub': 'Save iron heads, paths and places you want to experience in Flekkefjord and the region.',
-        'bucket.doneTitle': 'Done on the list',
-        'bucket.count': '{done} of {total}',
-        'bucket.placeholder': 'Add a head or place (e.g. Hidra) …',
-        'bucket.addLabel': 'New head',
-        'bucket.add': 'Add',
-        'bucket.markDone': 'Mark as done',
-        'bucket.remove': 'Remove',
-        'sammen.title': 'Discover together',
-        'sammen.screenTitle': 'Shared discoveries',
-        'sammen.sub': 'Families, school classes and teams share experiences and memories — without individual leaderboards.',
-        'sammen.familyTitle': 'The family head hunt',
-        'sammen.count': '{count} of 5',
-        'sammen.register': '+ Register a shared find',
-        'sammen.met': 'Shared goal completed ✓',
-        'sammen.memories': 'Memories',
-        'sammen.firstFind': 'First find',
-        'sammen.outHunting': 'Out on a head hunt',
-        'sammen.together': 'Together',
-        'region.topTitle': 'The region',
-        'region.title': 'Head hunt in the region',
-        'region.sub': 'Jernhoder is chapter 1 of HiddenHeads. Explore the sister collections.',
-        'sponsor.topTitle': 'Supporters',
-        'sponsor.title': 'Together for local experiences',
-        'sponsor.sub': 'Discreet local grounding that makes art and nature experiences available to more people.',
-        'sponsor.text': 'With support from Flekkefjord Sparebank we can create a calm, ad-free experience for residents and visitors.',
-        'ficha.ratings': 'Ratings',
-        'ficha.send': 'Send rating',
-        'ficha.saved': 'Thanks! Your rating was saved.',
-        'ficha.findFirst': 'Find the head first to share your rating',
-        'ficha.offline': 'Ratings are not available offline',
-        'ficha.server': 'Ratings require a server connection',
-        'ficha.count': '{count} ratings',
-        'ficha.countOne': '1 rating',
-        'ficha.offlineShort': 'Offline',
-        'ficha.unavailable': 'Not available',
-        'ficha.loading': 'Loading ratings …',
-        'ficha.listOffline': 'Ratings are not available offline.',
-        'ficha.listServer': 'Ratings require a server connection.',
-        'ficha.pick': 'Pick 1–5 on every axis.',
-        'axis.area': 'Area',
-        'axis.difficulty': 'Difficulty',
-        'axis.accessibility': 'Accessibility',
-        'axis.distance': 'Distance',
-        'ach.milestones': 'Milestones',
-        'ach.progressByArea': 'Progress by area',
-        'ach.done': 'Achieved',
-        'ach.lead': 'A simple overview of your finds — no rankings.',
-        'ach.first-find': 'First head',
-        'ach.explorer-10': 'Explorer',
-        'ach.region-flekkefjord': 'Flekkefjord complete',
-        'ach.region-knaben': 'Knaben complete',
-        'ach.region-aseral': 'Åseral complete',
-        'ach.region-rodloper': 'Rødløper complete',
-        'ach.found-50': 'Fifty heads',
-        'collection.title': 'My collection',
-        'collection.all': 'All',
-        'collection.found': 'Found',
-        'collection.missing': 'Missing',
-        'collection.inCollection': 'Iron heads in the collection',
-        'collection.foundOnMap': 'Found on the map and along the way.',
-        'collection.none': 'No iron heads in your collection yet — open the map and follow a red ring.',
-        'collection.foundTag': 'Found',
-        'collection.more': '+{count} more in the collection',
-        'profile.title': 'My profile',
-        'profile.private': 'Private overview',
-        'profile.ironHeads': 'Iron heads',
-        'profile.walking': 'On foot',
-        'profile.elevation': 'Elevation',
-        'profile.myRatings': 'My ratings ({count})',
-        'profile.newRating': '+ New rating',
-        'profile.noRatings': "You haven't added your own ratings yet. Open a piece and share how it was to help others.",
-        'profile.language': 'Language',
-        'account.signIn': 'Sign in',
-        'account.signUp': 'Create account',
-        'account.optional': 'Optional',
-        'account.name': 'Display name (optional)',
-        'account.email': 'Email',
-        'account.password': 'Password (at least 8 characters)',
-        'account.cancel': 'Cancel',
-        'account.syncCard': 'Account and sync',
-        'account.syncNow': 'Sync now',
-        'account.logout': 'Sign out',
-        'account.export': 'Export data',
-        'account.delete': 'Delete account',
-        'welcome.start': 'Start exploring →',
-        'welcome.guest': 'Explore without signing in',
-        'pilot.title': 'Closed pilot',
-        'pilot.text': 'Enter the access code to open Jernhoder.',
-        'pilot.code': 'Access code',
-        'pilot.unlock': 'Open',
-        'pilot.invalid': 'Wrong access code. Try again.',
-        'status.found': 'Found',
-        'codes.transferPrompt': 'Transfer code (e.g. FH-4829):'
-      }
+      en: (typeof window !== 'undefined' && window.__HH_I18N_EN) || {}
     };
 
     // Idioma activo de la interfaz (no por defecto). `t()` cae siempre al
@@ -723,23 +585,9 @@
       }
     }
 
-    // Recurso completo de idioma (precacheado en sw.js): se carga en segundo
-    // plano y se fusiona sobre el diccionario inline. Si falla (file:// o sin
-    // red), el inline sigue cubriendo la interfaz crítica.
-    async function loadI18n() {
-      try {
-        const response = await fetch('./assets/i18n/en.json', { cache: 'force-cache' });
-        if (!response.ok) return;
-        const table = await response.json();
-        if (table && typeof table === 'object') {
-          I18N.en = Object.assign({}, I18N.en, table);
-          applyStaticI18n();
-          if (ACTIVE_LANG === 'en') {
-            try { render(); } catch {}
-          }
-        }
-      } catch { /* file:// o sin recurso: el inline es suficiente */ }
-    }
+    // F14: el diccionario EN ahora es assets/i18n/en.js, cargado con <script>
+    // antes del runtime. `window.__HH_I18N_EN` está disponible de forma
+    // síncrona al definir I18N (sin parpadeo ni fetch, también en file://).
 
     // ---------- F8 · Configuración de módulos + puerta de piloto ----------
     const CONFIG_KEY = 'jernhoder_config_v1';
@@ -1801,29 +1649,29 @@
 
     function chapterStatusLabel(chapter) {
       const progress = readChapterProgress(chapter.id);
-      if (progress && progress.done) return 'Samling fullført';
-      if (progress) return 'I gang · ' + progress.found + ' / ' + progress.total;
-      return chapter.current ? 'I gang · 0 / ' + CHAPTER_CONFIG.total : 'Utforsk søsterappen';
+      if (progress && progress.done) return t('pass.complete');
+      if (progress) return t('pass.progress', { found: progress.found, total: progress.total });
+      return chapter.current ? t('pass.progress', { found: 0, total: CHAPTER_CONFIG.total }) : t('pass.explore');
     }
 
     function hiddenHeadsPassportHtml() {
       return `
-        <h2 class="section-label">HiddenHeads-passet</h2>
+        <h2 class="section-label">${t('pass.title')}</h2>
         <div class="card mt-3">
           <div class="row between">
-            <b class="small">${CHAPTER_CONFIG.parentBrand}-pass</b>
-            <span class="pill-badge tabular" style="background:var(--accent-hidden-soft);color:var(--accent-hidden)">${HIDDENHEADS_CHAPTERS.length} samlinger</span>
+            <b class="small">${t('pass.cardTitle')}</b>
+            <span class="pill-badge tabular" style="background:var(--accent-hidden-soft);color:var(--accent-hidden)">${t('pass.chapters', { count: HIDDENHEADS_CHAPTERS.length })}</span>
           </div>
-          <p class="xs muted mt-2">Jernhoder er kapittel 1 i HiddenHeads — samme jakt, nye steder.</p>
+          <p class="xs muted mt-2">${t('pass.intro')}</p>
           <div class="mt-3" style="display:grid;gap:8px">
             ${HIDDENHEADS_CHAPTERS.map(chapter => {
               const status = chapterStatusLabel(chapter);
-              const done = status === 'Samling fullført';
+              const done = status === t('pass.complete');
               const inner = `
                 <div class="row between" style="gap:10px">
                   <div style="min-width:0">
                     <b class="small" style="display:inline-flex;align-items:center;gap:6px">${chapter.current ? icons.jernhoder : icons.hiddenHead}${escapeHtml(chapter.name)}</b>
-                    <p class="xs muted">${escapeHtml(chapter.subtitle)}</p>
+                    <p class="xs muted">${escapeHtml(t(chapter.subtitle))}</p>
                   </div>
                   <span class="pill-badge ${done ? 'pill-forest' : ''}">${escapeHtml(status)}</span>
                 </div>`;
@@ -2836,7 +2684,7 @@
 
     // GPS av no es un hueco: la píldora dice el estado con la misma calma.
     function hideMapGpsStatus() {
-      setMapGpsStatus('GPS av', 'off', 'GPS er slått av');
+      setMapGpsStatus(t('map.gpsOff'), 'off', t('map.gpsOffTitle'));
       const btn = document.getElementById('map-gps-btn');
       if (btn) btn.setAttribute('aria-pressed', 'false');
     }
@@ -3149,7 +2997,7 @@
       const target = mapProximityTarget(lat, lng);
       mapGpsNearest = target || nearestVerifiedHead(lat, lng);
       releaseNearDismissals(lat, lng);
-      setMapGpsStatus('GPS på', 'active', 'Nøyaktighet ±' + accuracy + ' m');
+      setMapGpsStatus(t('map.gpsOn'), 'active', t('map.gpsAccuracy', { accuracy }));
       onFirstSpotlightFix(hadFix);
       refreshWeatherSoon();
       syncSheetNearest();
@@ -3166,10 +3014,10 @@
       const code = error && error.code;
       stopMapGps(true);
       if (code === 1 || code === '1') {
-        setMapGpsStatus('GPS-tilgang avslått', 'denied');
+        setMapGpsStatus(t('map.gpsDenied'), 'denied');
         showToast('GPS ble avslått. Tillat posisjon for appen.');
       } else if (code === 3 || code === '3') {
-        setMapGpsStatus('Søker GPS…', 'searching');
+        setMapGpsStatus(t('map.searchingGps'), 'searching');
         showToast('GPS svarte ikke ennå. Prøv igjen utendørs.');
       } else {
         setMapGpsStatus('GPS utilgjengelig', 'denied');
@@ -3212,7 +3060,7 @@
     function startMapGps(options = {}) {
       if (mapGpsActive) return;
       if (!('geolocation' in navigator)) {
-        setMapGpsStatus('GPS støttes ikke', 'denied');
+        setMapGpsStatus(t('map.gpsUnsupported'), 'denied');
         return;
       }
       if (window.isSecureContext === false) {
@@ -3282,7 +3130,7 @@
       if (!mapGpsActive || !mapGpsLastFix) return;
       const nearest = mapGpsNearest || nearestVerifiedHead(mapGpsLastFix.lat, mapGpsLastFix.lng);
       mapGpsNearest = nearest;
-      setMapGpsStatus('GPS på', 'active', 'Nøyaktighet ±' + (mapGpsLastFix.accuracy || 0) + ' m');
+      setMapGpsStatus(t('map.gpsOn'), 'active', t('map.gpsAccuracy', { accuracy: mapGpsLastFix.accuracy || 0 }));
     }
 
     // GPS er globalt: når fanen blir synlig igjen (eller appen får fokus etter å
@@ -4312,13 +4160,13 @@
               <div id="spotlight-slot" data-spotlight-fix="${hasSpotlightFix() ? '1' : '0'}">${spotlightCardHtml(spotlight)}</div>
 
               <div class="row between mt-4">
-                <h2 class="section-label tabular" id="head-count" style="margin:0">Hidden Heads som passer (${heads.length})</h2>
-                <button class="xs" data-nav="filtre" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">Alle filtre</button>
+                <h2 class="section-label tabular" id="head-count" style="margin:0">${t('utforsk.matching', { count: heads.length })}</h2>
+                <button class="xs" data-nav="filtre" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">${t('utforsk.allFilters')}</button>
               </div>
 
               <div class="card mt-3" id="head-empty" style="text-align:center" ${heads.length === 0 ? '' : 'hidden'}>
-                <p class="small muted">Ingen Hidden Heads matcher valget akkurat nå.</p>
-                <button class="btn btn-secondary mt-3" id="reset-head-filters">Vis alle Hidden Heads</button>
+                <p class="small muted">${t('utforsk.empty')}</p>
+                <button class="btn btn-secondary mt-3" id="reset-head-filters">${t('utforsk.showAll')}</button>
               </div>
 
               <div class="trail-grid hidden-head-grid head-catalog mt-3" id="head-grid">
@@ -4367,14 +4215,14 @@
               <div class="bottom-sheet ${sheetModeClass(state.sheetMode)}" id="draggable-sheet" data-sheet-mode="${state.sheetMode}">
                 <div class="sheet-grabber" id="sheet-handle" title="Dra for å justere panelet" aria-hidden="true"></div>
                 <div class="row between" style="gap:8px">
-                  <div class="sheet-collections" role="group" aria-label="Filtrer etter samling">
-                    ${[['Alle', 'Alle', ''], ['jernhode', 'Jernhoder', icons.jernhoder]]
-                      .concat(previewModeEnabled() ? [['hidden_head', 'Hidden heads', icons.hiddenHead]] : [])
+                  <div class="sheet-collections" role="group" aria-label="${t('filter.title')}">
+                    ${[['Alle', t('filter.all'), ''], ['jernhode', t('filter.ironHeads'), icons.jernhoder]]
+                      .concat(previewModeEnabled() ? [['hidden_head', t('filter.hiddenHeads'), icons.hiddenHead]] : [])
                       .map(([value, label, glyph]) =>
                         `<button class="chip ${state.mapCollection === value ? 'active' : ''}" type="button" data-map-collection="${value}" aria-pressed="${state.mapCollection === value}">${glyph}${label}</button>`
                       ).join('')}
                   </div>
-                  <button class="sheet-toggle" id="sheet-toggle" type="button" aria-controls="sheet-body" aria-expanded="${state.sheetMode !== 'compact'}" aria-label="${state.sheetMode === 'compact' ? 'Vis kartpanelet' : 'Skjul kartpanelet'}" title="${state.sheetMode === 'compact' ? 'Vis kartpanelet' : 'Skjul kartpanelet'}">
+                  <button class="sheet-toggle" id="sheet-toggle" type="button" aria-controls="sheet-body" aria-expanded="${state.sheetMode !== 'compact'}" aria-label="${state.sheetMode === 'compact' ? t('map.sheetExpand') : t('map.sheetCollapse')}" title="${state.sheetMode === 'compact' ? t('map.sheetExpand') : t('map.sheetCollapse')}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
                   </button>
                 </div>
@@ -4384,7 +4232,7 @@
                   <p class="weather-alert" id="weather-alert-kart" hidden></p>
                   <div class="zone-chips" role="group" aria-label="${t('filter.area')}">
                     ${['Alle', ...HEAD_ZONES].map(zone =>
-                      `<button class="chip ${state.mapZone === zone ? 'active' : ''}" data-map-zone="${escapeHtml(zone)}">${escapeHtml(zone)}</button>`
+                      `<button class="chip ${state.mapZone === zone ? 'active' : ''}" data-map-zone="${escapeHtml(zone)}">${escapeHtml(zone === 'Alle' ? t('filter.all') : zone)}</button>`
                     ).join('')}
                   </div>
                   <div class="zone-chips" role="group" aria-label="${t('filter.status')}">
@@ -4519,40 +4367,40 @@
             <div class="detail-hero">${sculptureArtwork(trail.artVariant, 195)}</div>
             <div class="pad">
               <div class="row wrap">
-                <span class="pill-badge">${trail.area} · ${trail.difficulty}</span>
-                ${trail.found ? `<span class="pill-badge pill-forest">✓ Funnet i samling</span>` : ''}
+                <span class="pill-badge">${areaLabel(trail.area)} · ${difficultyLabel(trail.difficulty)}</span>
+                ${trail.found ? `<span class="pill-badge pill-forest">✓ ${t('detail.foundInCollection')}</span>` : ''}
               </div>
               <h1 class="screen-title mt-2">${detailHead ? headLabel(detailHead) : trail.headTitle}</h1>
               <p class="small muted mt-2">${trail.title} · ${trail.artist}</p>
 
               <div class="metrics-row tabular">
-                <div><b>${trail.km.toFixed(1)} km</b><span>Lengde</span></div>
-                <div><b>↑ ${trail.ascent} m</b><span>Stigning</span></div>
-                <div><b>${trail.minutes} min</b><span>Anslått tid</span></div>
+                <div><b>${trail.km.toFixed(1)} km</b><span>${t('detail.length')}</span></div>
+                <div><b>↑ ${trail.ascent} m</b><span>${t('detail.ascent')}</span></div>
+                <div><b>${trail.minutes} min</b><span>${t('detail.estimatedTime')}</span></div>
               </div>
 
               <div class="card mt-3" id="weather-trip-card" hidden>
                 <div class="row between">
-                  <b class="xs">Været for turen</b>
+                  <b class="xs">${t('detail.weather')}</b>
                   <span class="xs muted">MET · Yr</span>
                 </div>
                 <div class="weather-strip mt-2" id="weather-trip-strip"></div>
               </div>
 
-              ${detailHead ? `<button class="btn btn-secondary mt-3" data-open-head="${escapeHtml(detailHead.id)}" aria-label="Vis ${escapeHtml(detailHead.name)} på kartet">${icons.pin} Vis ${escapeHtml(detailHead.name)} på kartet</button>` : ''}
+              ${detailHead ? `<button class="btn btn-secondary mt-3" data-open-head="${escapeHtml(detailHead.id)}" aria-label="${t('detail.showOnMap', { name: escapeHtml(detailHead.name) })}">${icons.pin} ${t('detail.showOnMap', { name: escapeHtml(detailHead.name) })}</button>` : ''}
               <a class="btn btn-secondary ${detailHead ? 'mt-2' : 'mt-3'}" href="${directionsUrl(trail.lat, trail.lng)}" target="_blank" rel="noopener noreferrer">
-                ${icons.pin} Veibeskrivelse til startpunkt
+                ${icons.pin} ${t('detail.directions')}
               </a>
 
               <div class="segmented-control" role="tablist">
-                ${['Om', 'Turen', 'Vurderinger'].map(t =>
-                  `<button class="seg-btn ${state.detailTab === t ? 'active' : ''}" data-dtab="${t}">${t === 'Vurderinger' ? `Svar (${consensus.total})` : t}</button>`
+                ${[['Om', 'detail.tabAbout'], ['Turen', 'detail.tabRoute'], ['Vurderinger', 'detail.tabReviews']].map(([value, key]) =>
+                  `<button class="seg-btn ${state.detailTab === value ? 'active' : ''}" data-dtab="${value}">${value === 'Vurderinger' ? t('detail.answers', { count: consensus.total }) : t(key)}</button>`
                 ).join('')}
               </div>
 
               <div id="detail-panel">${tabPanel}</div>
 
-              <button class="btn btn-primary mt-4" data-nav="profil_rute">Se høydeprofil og rute →</button>
+              <button class="btn btn-primary mt-4" data-nav="profil_rute">${t('detail.seeElevation')}</button>
             </div>
 
             <div id="detail-modal-slot">${state.reviewModalOpen ? `
@@ -4560,32 +4408,32 @@
                 <div class="modal-sheet">
                   <div class="sheet-grabber"></div>
                   <div class="row between">
-                    <b style="font-size:16px">Hvordan var turen?</b>
+                    <b style="font-size:16px">${t('review.title')}</b>
                     <button class="xs muted" id="close-review-modal" style="border:0;background:none;font-weight:700;cursor:pointer">${t('infoClose')}</button>
                   </div>
-                  <p class="xs muted mt-2">Ditt svar oppdaterer felles oppsummering for «${trail.title}».</p>
+                  <p class="xs muted mt-2">${t('review.intro', { title: escapeHtml(trail.title) })}</p>
 
-                  <p class="xs" style="font-weight:700;margin-top:14px">Underlag og føre</p>
+                  <p class="xs" style="font-weight:700;margin-top:14px">${t('review.surfaceTitle')}</p>
                   <div class="row wrap mt-2">
-                    ${['Tørt og fint', 'Noe glatt', 'Vått / krevende'].map(s =>
-                      `<button class="chip ${state.draftReview.surface === s ? 'active' : ''}" data-rev-surface="${s}">${s}</button>`
+                    ${[['Tørt og fint', 'review.surfaceDry'], ['Noe glatt', 'review.surfaceSlippery'], ['Vått / krevende', 'review.surfaceWet']].map(([value, key]) =>
+                      `<button class="chip ${state.draftReview.surface === value ? 'active' : ''}" data-rev-surface="${value}">${t(key)}</button>`
                     ).join('')}
                   </div>
 
-                  <p class="xs" style="font-weight:700;margin-top:12px">Passet turen for barn?</p>
+                  <p class="xs" style="font-weight:700;margin-top:12px">${t('review.kidTitle')}</p>
                   <div class="row mt-2">
-                    <button class="chip ${state.draftReview.kidFriendly ? 'active' : ''}" data-rev-kid="true">Ja, barnevennlig</button>
-                    <button class="chip ${!state.draftReview.kidFriendly ? 'active' : ''}" data-rev-kid="false">Nei, bedre uten</button>
+                    <button class="chip ${state.draftReview.kidFriendly ? 'active' : ''}" data-rev-kid="true">${t('review.kidYes')}</button>
+                    <button class="chip ${!state.draftReview.kidFriendly ? 'active' : ''}" data-rev-kid="false">${t('review.kidNo')}</button>
                   </div>
 
-                  <p class="xs" style="font-weight:700;margin-top:12px">Opplevd vanskelighetsgrad</p>
+                  <p class="xs" style="font-weight:700;margin-top:12px">${t('review.diffTitle')}</p>
                   <div class="row mt-2">
-                    ${['Lett', 'Middels', 'Krevende'].map(d =>
-                      `<button class="chip ${state.draftReview.perceivedDiff === d ? 'active' : ''}" data-rev-diff="${d}">${d}</button>`
+                    ${[['Lett', 'access.easy'], ['Middels', 'access.medium'], ['Krevende', 'access.demanding']].map(([value, key]) =>
+                      `<button class="chip ${state.draftReview.perceivedDiff === value ? 'active' : ''}" data-rev-diff="${value}">${t(key)}</button>`
                     ).join('')}
                   </div>
 
-                  <button class="btn btn-primary mt-3" id="submit-review-btn">Lagre tilbakemelding</button>
+                  <button class="btn btn-primary mt-3" id="submit-review-btn">${t('review.submit')}</button>
                 </div>
               </div>
             ` : ''}</div>`;
@@ -4597,7 +4445,7 @@
           return `
             <div class="nav-top">
               <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
-              <span>Terreng og profil</span>
+              <span>${t('route.title')}</span>
               <span style="width:36px"></span>
             </div>
             <div style="height:175px;overflow:hidden">
@@ -4605,22 +4453,22 @@
             </div>
             <div class="pad">
               <div class="row between">
-                <h2 style="font-size:18px;font-weight:800">Høydeprofil</h2>
-                <span class="pill-badge">Eksempelprofil</span>
+                <h2 style="font-size:18px;font-weight:800">${t('route.elevation')}</h2>
+                <span class="pill-badge">${t('route.sample')}</span>
               </div>
               ${buildElevationSvg(trail.elevation)}
-              <div class="row between xs muted tabular"><span>Start</span><span>Midtveis</span><span>${trail.km.toFixed(1)} km</span></div>
+              <div class="row between xs muted tabular"><span>${t('route.start')}</span><span>${t('route.mid')}</span><span>${trail.km.toFixed(1)} km</span></div>
               <div class="metrics-row tabular">
-                <div><b>${trail.km.toFixed(1)} km</b><span>Lengde</span></div>
-                <div><b>↑ ${trail.ascent} m</b><span>Stigning</span></div>
-                <div><b>${trail.minutes} min</b><span>Anslått tid</span></div>
+                <div><b>${trail.km.toFixed(1)} km</b><span>${t('detail.length')}</span></div>
+                <div><b>↑ ${trail.ascent} m</b><span>${t('detail.ascent')}</span></div>
+                <div><b>${trail.minutes} min</b><span>${t('detail.estimatedTime')}</span></div>
               </div>
               <button class="btn btn-secondary mt-2" data-download-map="${trail.id}">
                 ${isSaved
-                  ? `${icons.check} Kart og profil lagret uten nett (4,2 MB)`
+                  ? `${icons.check} ${t('route.mapSaved')}`
                   : isBusy
-                    ? 'Laster ned rutekart …'
-                    : `${icons.download} Last ned kart før du går (4,2 MB)`}
+                    ? t('route.downloading')
+                    : `${icons.download} ${t('route.download')}`}
               </button>
               <button class="btn btn-primary mt-2" data-nav="kart">${t('seeOnMap')}</button>
             </div>`;
@@ -4631,17 +4479,17 @@
           const canRegister = dist <= 5;
           const nearZone = dist <= 30;
           const statusLabel = canRegister
-            ? 'Du er på stedet (≤ 5 m)'
+            ? t('hike.onSite')
             : nearZone
-              ? 'Nær hodet (≤ 30 m) · Gå helt inntil'
-              : 'Følg terrenget mot punktet';
+              ? t('hike.nearHead')
+              : t('hike.followTerrain');
 
           return `
             <div class="map-screen">
               <div class="map-floating-top">
-                <button class="map-pill" data-back style="border:0;cursor:pointer">${icons.back} Tilbake</button>
-                <span class="map-pill tabular" id="distance-pill" style="background:${canRegister ? 'var(--accent)' : 'var(--forest)'};color:#fff">${dist} m unna</span>
-                <button class="map-pill" type="button" id="gps-toggle" aria-pressed="${state.gpsActive}" style="border:0;cursor:pointer">${state.gpsActive ? 'GPS på' : 'Bruk GPS'}</button>
+                <button class="map-pill" data-back style="border:0;cursor:pointer">${icons.back} ${t('common.back')}</button>
+                <span class="map-pill tabular" id="distance-pill" style="background:${canRegister ? 'var(--accent)' : 'var(--forest)'};color:#fff">${t('hike.metersAway', { dist })}</span>
+                <button class="map-pill" type="button" id="gps-toggle" aria-pressed="${state.gpsActive}" style="border:0;cursor:pointer">${state.gpsActive ? t('hike.gpsOn') : t('hike.useGps')}</button>
               </div>
               <div class="map-canvas">
                 ${sculptureArtwork(trail.artVariant, 540)}
@@ -4655,21 +4503,21 @@
                 <div class="sheet-grabber"></div>
                 <div class="row between">
                   <div>
-                    <b style="font-size:17px">Se deg rundt</b>
+                    <b style="font-size:17px">${t('hike.seeAround')}</b>
                     ${state.selectedHead ? `<p class="xs" style="margin-top:2px"><b>${escapeHtml(state.selectedHead.name)}</b> · ${escapeHtml(state.selectedHead.zone)}</p>` : ''}
                     <p class="xs muted mt-2" id="proximity-status" style="color:${canRegister ? 'var(--accent)' : 'var(--forest)'};font-weight:700">${statusLabel}</p>
                     <p class="xs muted" id="gps-status" role="status" aria-live="polite" style="margin-top:4px" ${state.gpsActive ? '' : 'hidden'}></p>
                   </div>
-                  <button class="chip" id="toggle-hike-hint">${state.showHintInHike ? 'Skjul hint' : 'Vis hint'}</button>
+                  <button class="chip" id="toggle-hike-hint">${state.showHintInHike ? t('hike.hideHint') : t('hike.showHint')}</button>
                 </div>
                 <div id="hike-hint">
                   ${state.showHintInHike
-                    ? `<p class="small muted mt-3"><b>Hint:</b> ${trail.hint}</p>`
-                    : `<p class="small muted mt-3">Når du er innenfor 30 meter får du et varsel. Registrering åpnes automatisk ved 5 meter.</p>`}
+                    ? `<p class="small muted mt-3"><b>${t('funnet.hint')}:</b> ${trail.hint}</p>`
+                    : `<p class="small muted mt-3">${t('hike.hintWhenNear')}</p>`}
                 </div>
 
                 <button class="btn btn-primary mt-4${state.unlockedPulse ? ' unlocked' : ''}" id="quick-checkin-btn" ${canRegister ? '' : 'disabled'}>
-                  ${icons.check} ${canRegister ? 'Sjekk inn ved hodet' : `Låst · Gå innenfor 5 m (${dist} m)`}
+                  ${icons.check} ${canRegister ? t('hike.checkIn') : t('hike.locked', { dist })}
                 </button>
               </div>
             </div>`;
@@ -5185,6 +5033,13 @@
     };
     const NEAR_ME_MAX_METERS = 2000;
 
+    const HEAD_AREA_LABELS = { 'Ved sjøen': 'area.sea', 'Skog og berg': 'area.forest', 'Fjell': 'area.mountain', 'Sentrum': 'area.town' };
+    function areaLabel(area) {
+      return HEAD_AREA_LABELS[area] ? t(HEAD_AREA_LABELS[area]) : area;
+    }
+    function difficultyLabel(value) {
+      return value === 'Lett' ? t('access.easy') : value === 'Middels' ? t('access.medium') : value === 'Krevende' ? t('access.demanding') : value;
+    }
     function headAccess(head) {
       return HEAD_ACCESS_BY_ZONE[head && head.zone] || 'Sti og terreng';
     }
@@ -5388,7 +5243,7 @@
           <b>${escapeHtml(head.name)}</b>
           <span class="head-card-zone">${escapeHtml(head.zone)}</span>
           <div class="head-card-meta">
-            <span class="head-card-state ${found ? 'is-found' : 'is-missing'}">${found ? 'Funnet' : 'Ikke funnet'}</span>
+            <span class="head-card-state ${found ? 'is-found' : 'is-missing'}">${found ? t('filter.found') : t('filter.notFound')}</span>
             <span class="head-card-distance tabular">${distance}</span>
           </div>
         </div>
@@ -5759,7 +5614,7 @@
     const BLOB_STROKE_OPACITY = 0.35;
 
     function mapStyleLabel() {
-      return state.mapStyle === 'topograatone' ? 'Gråtone' : 'Topografisk';
+      return state.mapStyle === 'topograatone' ? t('map.grayscale') : t('map.topographic');
     }
 
     function headAccent(head, found) {
@@ -6579,13 +6434,13 @@
 
     function sheetNearestHtml() {
       if (!mapGpsActive) {
-        return `<button class="nearest" type="button" id="sheet-gps-cta">${icons.pin}Slå på GPS</button>`;
+        return `<button class="nearest" type="button" id="sheet-gps-cta">${icons.pin}${t('map.turnOnGps')}</button>`;
       }
       const best = sheetNearestHead();
       if (!best) {
-        return `<span class="nearest xs muted">${mapGpsLastFix ? 'Alle funnet' : 'Søker GPS …'}</span>`;
+        return `<span class="nearest xs muted">${mapGpsLastFix ? t('map.allFound') : t('map.searchingGps')}</span>`;
       }
-      return `<button class="nearest" type="button" data-sheet-nearest="${escapeHtml(best.head.id)}"><span class="xs muted">Nærmeste:</span><b>${escapeHtml(best.head.name)}</b><span class="tabular">· ${formatSheetDistance(best.meters)}</span></button>`;
+      return `<button class="nearest" type="button" data-sheet-nearest="${escapeHtml(best.head.id)}"><span class="xs muted">${t('map.nearest')}:</span><b>${escapeHtml(best.head.name)}</b><span class="tabular">· ${formatSheetDistance(best.meters)}</span></button>`;
     }
 
     function syncSheetNearest() {
@@ -6597,11 +6452,11 @@
     // sola línea de 10-11 px sin caja. Se va con la hoja al abrir una ficha o
     // entrar en modo búsqueda. «Hidden heads» es una colección, nunca un test.
     function sheetLegendHtml() {
-      return `<p class="sheet-legend" id="sheet-legend" aria-label="Tegnforklaring">
-        <span><i class="legend-dot is-found" aria-hidden="true"></i>Funnet</span>
+      return `<p class="sheet-legend" id="sheet-legend" aria-label="${t('map.legend')}">
+        <span><i class="legend-dot is-found" aria-hidden="true"></i>${t('filter.found')}</span>
         <span class="legend-sep" aria-hidden="true">·</span>
-        <span><i class="legend-dot is-missing" aria-hidden="true"></i>Ikke funnet</span>
-        ${previewModeEnabled() ? '<span class="legend-sep" aria-hidden="true">·</span><span><i class="legend-ring" aria-hidden="true"></i>Hidden heads</span>' : ''}
+        <span><i class="legend-dot is-missing" aria-hidden="true"></i>${t('filter.notFound')}</span>
+        ${previewModeEnabled() ? `<span class="legend-sep" aria-hidden="true">·</span><span><i class="legend-ring" aria-hidden="true"></i>${t('filter.hiddenHeads')}</span>` : ''}
       </p>`;
     }
 
@@ -6912,7 +6767,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v33';
+    const APP_VERSION_FALLBACK = 'jernhoder-v34';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -7184,14 +7039,14 @@
             }
           });
         }
-        showToast(state.mapStyle === 'topo' ? 'Topografisk kart' : 'Gråtonekart');
+        showToast(state.mapStyle === 'topo' ? t('map.topographicMap') : t('map.grayscaleMap'));
         return;
       }
 
       if (e.target.closest('#toggle-hike-hint')) {
         state.showHintInHike = !state.showHintInHike;
         const btn = e.target.closest('#toggle-hike-hint');
-        if (btn) btn.textContent = state.showHintInHike ? 'Skjul hint' : 'Vis hint';
+        if (btn) btn.textContent = state.showHintInHike ? t('hike.hideHint') : t('hike.showHint');
         const hint = document.getElementById('hike-hint');
         if (hint) {
           hint.innerHTML = state.showHintInHike
@@ -7829,6 +7684,5 @@
       refreshAccount();
       fetchAchievements();
       applyLangToDom();
-      loadI18n();
     };
   

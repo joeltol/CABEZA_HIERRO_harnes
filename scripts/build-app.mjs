@@ -83,6 +83,19 @@ const gzipTotal = require('node:zlib').gzipSync(Buffer.from(everything)).length;
 // F10: onboarding (auto-idioma, selector NO|EN en bienvenida, CTA de instalar
 // en pantalla de inicio y CTA de cuenta) añade ~6 KB reales. Topes: JS 196 KB,
 // CSS 52 KB y total 265.000 B; las traducciones largas viven en en.json.
+// F14: el diccionario EN completo vive en assets/i18n/en.js (script síncrono
+// antes del runtime) y app-runtime.js ya no lo duplica. build:app valida que
+// existe y está enlazado, y regenera assets/i18n/en.json desde esa única
+// fuente para no mantener dos copias a mano.
+const I18N_EN = 'assets/i18n/en.js';
+if (!fs.existsSync(I18N_EN)) throw new Error(`${I18N_EN} is missing`);
+if (!html.includes('assets/i18n/en.js')) throw new Error('src/app.html does not load assets/i18n/en.js');
+const vm = require('node:vm');
+const i18nSandbox = { window: {} };
+vm.runInNewContext(fs.readFileSync(I18N_EN, 'utf8'), i18nSandbox);
+const enTable = i18nSandbox.window.__HH_I18N_EN || {};
+fs.writeFileSync('assets/i18n/en.json', JSON.stringify(enTable, null, 2) + '\n', 'utf8');
+
 const BUDGET = {
   html: 120 * 1024,
   css: 52 * 1024,
@@ -102,6 +115,8 @@ console.log(JSON.stringify({
   jsLinked: html.includes('src="./app-runtime.js"'),
   cssLinked: html.includes('href="./app.css"'),
   dataUris,
+  i18nKeys: Object.keys(enTable).length,
+  i18nBytes: Buffer.byteLength(fs.readFileSync(I18N_EN, 'utf8')),
   gpsPresent: everything.includes('gps-toggle') || everything.includes('watchPosition')
 }, null, 2));
 

@@ -1,7 +1,7 @@
 // Service worker mínimo de Jernhoder.
 // Navegación, código y datos: red primero (la app nunca se queda vieja) y caché como
 // respaldo sin conexión. Las imágenes siguen saliendo del caché para ahorrar datos.
-const CACHE = 'jernhoder-v33';
+const CACHE = 'jernhoder-v34';
 // Una red lenta no debe dejar la app en blanco ni congelar la carga: pasado este
 // tiempo se responde con la copia guardada.
 const NETWORK_TIMEOUT = 4500;
@@ -14,8 +14,9 @@ const SHELL = [
   './assets/icon-192.png',
   './assets/placeholder-heads.webp',
   './data/jernhoder-verified.json',
-  // F7: recurso de idioma (NO / EN) precacheado para cambiar sin cobertura.
-  './assets/i18n/en.json',
+  // F14: diccionario EN completo, cargado de forma síncrona con <script> antes
+  // del runtime (sin fetch). Se precachea para funcionar offline.
+  './assets/i18n/en.js',
   // v18: Leaflet e Inter vendorizados. Al estar en el shell, la app funciona sin
   // conexión desde la primera instalación (antes dependía de unpkg/Google Fonts).
   './vendor/leaflet.js',

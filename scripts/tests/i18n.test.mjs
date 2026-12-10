@@ -1,11 +1,17 @@
 // i18n + onboarding: autodetección, selector NO|EN, textos EN y CTAs de
 // instalar/cuenta. El idioma del navegador headless se fija con `lang`.
 // Usage: node i18n.test.mjs <file-url> [port-offset]
+import fs from 'node:fs';
+import path from 'node:path';
 import { createChecks, openBrowser, sleep } from './lib/cdp.mjs';
 
 const APP = process.argv[2];
 if (!APP) throw new Error('usage: node i18n.test.mjs <file-url> [port-offset]');
 const PORT = 9350 + (Number(process.argv[3]) || 0);
+// F14: el diccionario EN vive en assets/i18n/en.js. Se inyecta como stub para
+// que la prueba funcione igual con src/app.html (ruta relativa distinta) y con
+// el app.html compilado, sin depender del fetch.
+const EN_DICT_STUB = fs.readFileSync(path.resolve('assets/i18n/en.js'), 'utf8');
 
 const checks = createChecks();
 const { expect } = checks;
@@ -15,7 +21,7 @@ const results = { app: APP };
 // A. Navegador en noruego (nb-NO): NO por defecto, selector y CTAs visibles.
 // ---------------------------------------------------------------------------
 {
-  const browser = await openBrowser({ url: APP, port: PORT, lang: 'nb-NO' });
+  const browser = await openBrowser({ url: APP, port: PORT, lang: 'nb-NO', stub: EN_DICT_STUB });
   try {
     const initial = await browser.evaluate(`JSON.stringify({
       lang: document.documentElement.lang,
@@ -132,7 +138,76 @@ const results = { app: APP };
       await sleep(350);
     }
 
-    // Persistencia tras recarga.
+    // F14 · Barrido de UI en EN: ningún control visible con noruego.
+    const scanUI = () => browser.evaluate(`(() => {
+      const WHITE = /Flekkefjord|Sentrum|Hidra|Andabeløy|Kyst|Brufjell|Gyland|Sira|Fjell|Knaben|Kvinesdal|Knabeheia|Åseral|Rødløper|Tollbodplassen|Christian Sunde|Sparebank|Jernhoder|HiddenHeads|Hidden Heads|GDPR/gi;
+      const LEAK = /(?:^|\\s)(Alle|Funnet|Ikke|Slå på|GPS av|samlinger|I gang|søsterappen|kapittel|Tilpasninger|Reiseplan|Støttespillere|Oppdag sammen|Lukk|Tilbake|Avbryt|Lagre|Vurderinger|Milepæler|Neste|Forrige|Ingen|Vis|Åpne|Feil|Venter|Slett|Tegnforklaring|Nærmeste|Lengde|Stigning|Anslått|Veibeskrivelse|Høydeprofil|Eksempelprofil|Last ned|Sjekk inn|Låst|Middels|Været)(?:$|\\s|[.,;:!?])/;
+      const nodes = document.querySelectorAll('button, h1, h2, .section-label, .chip, .pill-badge, .seg-btn, .sheet-legend span, .nav-top > span, .map-pill, .stat-box span, .guest-link, .welcome-title, .welcome-sub, .install-cta b, .install-cta span');
+      const bad = [];
+      nodes.forEach(node => {
+        let txt = (node.innerText || node.textContent || '').replace(/\\s+/g, ' ').trim();
+        if (!txt) return;
+        txt = ' ' + txt.replace(WHITE, ' ') + ' ';
+        if (/[æøåÆØÅ]/.test(txt) || LEAK.test(txt)) bad.push(txt.trim().slice(0, 90));
+      });
+      return bad;
+    })()`);
+    const recordScreen = async (name) => {
+      const leaks = await scanUI();
+      results['ui_' + name] = leaks;
+      expect(leaks.length === 0, 'no Norwegian UI controls in «' + name + '» in EN, got ' + JSON.stringify(leaks));
+    };
+
+    await recordScreen('profil');
+    await browser.evaluate(`document.querySelector('[data-jump="velkommen"]')?.click()`);
+    await sleep(350);
+    await recordScreen('velkommen');
+    await browser.evaluate(`document.querySelector('[data-jump="utforsk"]')?.click()`);
+    await sleep(450);
+    await recordScreen('utforsk');
+    await browser.evaluate(`document.querySelector('[data-jump="kart"]')?.click()`);
+    await browser.waitFor(`!!document.getElementById('map-sheet') || !!document.querySelector('.sheet-legend')`, 8000);
+    await sleep(400);
+    await browser.evaluate(`(() => { const t = document.getElementById('sheet-toggle'); if (t && document.getElementById('sheet-body')?.hidden) t.click(); return true; })()`);
+    await sleep(450);
+    await recordScreen('kart');
+    // Popup «Mer info» abierto (espera a que el mapa pinte los glifos).
+    const glyphsReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length > 0`, 12000);
+    results.glyphsReady = glyphsReady;
+    expect(glyphsReady, 'the map should paint head glyphs before opening the popup');
+    await browser.evaluate(`(() => {
+      const glyph = Array.from(document.querySelectorAll('.search-zone-glyph:not(.is-hidden-head)'))
+        .find(node => !node.classList.contains('is-found')) || document.querySelector('.search-zone-glyph');
+      if (glyph) glyph.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
+      return true;
+    })()`);
+    const popupReady = await browser.waitFor(`!!document.querySelector('.head-popup-card')`, 8000);
+    results.popupReady = popupReady;
+    expect(popupReady, 'the head popup should open from a map glyph');
+    await recordScreen('popup');
+    // Panel «Mer info» desde el popup.
+    await browser.evaluate(`document.querySelector('.head-popup-info')?.click()`);
+    const infoReady = await browser.waitFor(`!!document.getElementById('head-info')`, 6000);
+    results.infoReady = infoReady;
+    expect(infoReady, 'the Mer info panel should open from the popup');
+    await recordScreen('info');
+    await browser.evaluate(`document.getElementById('head-info-close')?.click()`);
+    await sleep(250);
+    await browser.evaluate(`document.querySelector('[data-jump="filtre"]')?.click()`);
+    await sleep(400);
+    await recordScreen('filtre');
+    await browser.evaluate(`document.querySelector('[data-jump="samling"]')?.click()`);
+    await sleep(450);
+    await recordScreen('samling');
+    // Modal de cuenta (registro) y su contenido.
+    await browser.evaluate(`document.querySelector('[data-jump="profil"]')?.click()`);
+    await sleep(400);
+    await browser.evaluate(`document.getElementById('account-register-open')?.click()`);
+    await sleep(400);
+    await recordScreen('cuenta');
+    await browser.evaluate(`document.querySelectorAll('[data-account-close], #account-close, .modal-sheet [data-close]').forEach(b => b.click())`);
+    await sleep(250);
+
     await browser.reload();
     await browser.waitFor(`!!document.querySelector('[data-jump="underveis"]')`, 15000);
     await sleep(450);
@@ -167,7 +242,7 @@ const results = { app: APP };
 // B. Navegador NO noruego (en-US) sin elección guardada: autodetección a EN.
 // ---------------------------------------------------------------------------
 {
-  const browser = await openBrowser({ url: APP, port: PORT + 40, lang: 'en-US' });
+  const browser = await openBrowser({ url: APP, port: PORT + 40, lang: 'en-US', stub: EN_DICT_STUB });
   try {
     const auto = await browser.evaluate(`JSON.stringify({
       lang: document.documentElement.lang,

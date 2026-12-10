@@ -71,6 +71,11 @@ DirectoryIndex index.html
 const FILES = ['index.html', 'landing.html', 'app.html', 'app.css', 'app-runtime.js', 'app.js', 'web.html', 'base.css', 'style.css', 'manifest.webmanifest', 'sw.js'];
 // `api/` viaja al hosting: la API PHP (F0) se sirve junto al sitio estático.
 const DIRS = ['assets', 'vendor', 'data', 'api'];
+// F14: assets/i18n/en.js es el diccionario EN síncrono (lo carga app.html con
+// <script>). Viaja dentro de `assets/`; debe existir antes de publicar.
+if (!fs.existsSync(path.join(root, 'assets', 'i18n', 'en.js'))) {
+  throw new Error('assets/i18n/en.js missing — run npm run build:app first');
+}
 
 function copyDir(from, to) {
   fs.mkdirSync(to, { recursive: true });
