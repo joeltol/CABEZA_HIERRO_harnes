@@ -521,8 +521,11 @@ try {
       text: (btn?.textContent || '').trim(),
       label: btn?.getAttribute('aria-label') || '',
       title: btn?.getAttribute('title') || '',
-      width: rect ? Math.round(rect.width) : 0,
-      height: rect ? Math.round(rect.height) : 0,
+      // offsetWidth/offsetHeight = tamaño de caja CSS (44 px), inmune al
+      // transform de la animación de entrada de la pantalla (que a veces aún
+      // está escalando a 0,967 y hacía fallar la medición táctil).
+      width: btn ? btn.offsetWidth : 0,
+      height: btn ? btn.offsetHeight : 0,
       svg: Boolean(btn?.querySelector('svg'))
     };
   })()`);
@@ -558,7 +561,7 @@ try {
     'the layer control should be icon-only, got ' + JSON.stringify(results.layerButton));
   expect(results.layerButton.label === 'Bytt kartlag · Gråtone' && results.layerButton.title === results.layerButton.label,
     'the layer control should announce its state through aria-label/title, got ' + JSON.stringify(results.layerButton));
-  expect(results.layerButton.width >= 43.5 && results.layerButton.height >= 43.5,
+  expect(results.layerButton.width >= 44 && results.layerButton.height >= 44,
     'the layer control should be at least 44×44, got ' + results.layerButton.width + '×' + results.layerButton.height);
   // (c) GPS apagado: la píldora dice el estado, no queda vacía ni oculta.
   results.gpsOffPill = await browser.evaluate(`(() => {
@@ -2590,20 +2593,35 @@ try {
   await browser.evaluate(`(() => {
     ['[data-map-collection="Alle"]', '[data-map-zone="Alle"]', '[data-status="Alle"]', '[data-access="Alle"]']
       .forEach(sel => document.querySelector(sel)?.click());
+    const sheet = document.getElementById('draggable-sheet');
     const toggle = document.getElementById('sheet-toggle');
-    if (toggle && document.getElementById('draggable-sheet')?.dataset.sheetMode === 'compact') toggle.click();
+    if (toggle && sheet?.dataset.sheetMode === 'peek') toggle.click();
     return true;
   })()`);
-  await sleep(800);
+  await sleep(900);
   results.mobileSheetMode = await browser.evaluate(`document.getElementById('draggable-sheet')?.dataset.sheetMode || ''`);
-  expect(results.mobileSheetMode !== 'compact',
-    'mobile: the sheet should stay open while switching zone chips, got ' + results.mobileSheetMode);
+  expect(['compact', 'expanded'].includes(results.mobileSheetMode),
+    'mobile: the sheet should be open while switching zone chips, got ' + results.mobileSheetMode);
+  // Instrumenta fitBounds para capturar el padding real que recibe Leaflet.
+  await browser.evaluate(`(() => {
+    const map = window.__testMap;
+    window.__fitOpts = [];
+    if (map && !map.__fitWrapped) {
+      map.__fitWrapped = true;
+      const original = map.fitBounds.bind(map);
+      map.fitBounds = function (bounds, options) {
+        window.__fitOpts.push(options || {});
+        return original(bounds, options);
+      };
+    }
+    return true;
+  })()`);
   const zoneCheck = async (zoneName) => {
     const pts = data.points
       .filter(point => point.zone === zoneName && Number.isFinite(Number(point.latitude)) && Number.isFinite(Number(point.longitude)))
       .map(point => ({ lat: Number(point.latitude), lng: Number(point.longitude) }));
     await browser.evaluate(`document.querySelector('[data-map-zone="${zoneName}"]').click(), true`);
-    await sleep(1300);
+    await sleep(1500);
     return browser.evaluate(`(() => {
       const map = window.__testMap;
       if (!map) return null;
@@ -2617,6 +2635,11 @@ try {
       const pts = ${JSON.stringify(pts)};
       const bounds = map.getBounds();
       const proj = pts.map(p => map.latLngToContainerPoint([p.lat, p.lng]));
+      const fit = (window.__fitOpts || []).slice(-1)[0] || null;
+      const capV = Math.ceil(size.y * 0.38);
+      const capH = Math.ceil(size.x * 0.25);
+      const padV = fit && fit.paddingTopLeft && fit.paddingBottomRight ? fit.paddingTopLeft[1] + fit.paddingBottomRight[1] : null;
+      const padH = fit && fit.paddingTopLeft && fit.paddingBottomRight ? fit.paddingTopLeft[0] + fit.paddingBottomRight[0] : null;
       return {
         zoom: map.getZoom(),
         total: pts.length,
@@ -2624,20 +2647,30 @@ try {
         visible: proj.filter(p => p.x >= 0 && p.x <= size.x && p.y >= topLimit && p.y <= bottomLimit).length,
         topLimit: Math.round(topLimit), bottomLimit: Math.round(bottomLimit),
         sizeX: Math.round(size.x), sizeY: Math.round(size.y),
+        fit, padV, padH, capV, capH,
+        withinCaps: padV !== null && padH !== null && padV <= capV && padH <= capH,
         sheetMode: document.getElementById('draggable-sheet')?.dataset.sheetMode || ''
       };
     })()`);
   };
   results.mobileHidra = await zoneCheck('Hidra & Andabeløy');
+  results.mobileSheetModeAfterHidra = await browser.evaluate(`document.getElementById('draggable-sheet')?.dataset.sheetMode || ''`);
   results.mobileGyland = await zoneCheck('Gyland');
-  expect(results.mobileHidra && results.mobileHidra.zoom < 14,
-    'mobile Hidra should frame the island area at an area zoom (<14), got ' + JSON.stringify(results.mobileHidra));
-  expect(results.mobileHidra && results.mobileHidra.inBounds === results.mobileHidra.total
-    && results.mobileHidra.visible === results.mobileHidra.total,
-    'mobile Hidra heads should all be inside bounds and the visible rect, got ' + JSON.stringify(results.mobileHidra));
-  expect(results.mobileGyland && results.mobileGyland.inBounds === results.mobileGyland.total
-    && results.mobileGyland.visible === results.mobileGyland.total,
-    'mobile Gyland heads should all be inside bounds and the visible rect, got ' + JSON.stringify(results.mobileGyland));
+  results.mobileSheetModeAfterGyland = await browser.evaluate(`document.getElementById('draggable-sheet')?.dataset.sheetMode || ''`);
+  const assertZoneFraming = (label, view) => {
+    expect(view && view.zoom < 14,
+      'mobile ' + label + ' should frame the area at an area zoom (<14), got ' + JSON.stringify(view));
+    expect(view && view.inBounds === view.total && view.visible === view.total,
+      'mobile ' + label + ' heads should all be inside bounds and the visible rect, got ' + JSON.stringify(view));
+    expect(view && view.withinCaps,
+      'mobile ' + label + ' padding must respect the 38% vertical / 25% horizontal caps, got ' + JSON.stringify(view && view.fit));
+  };
+  assertZoneFraming('Hidra & Andabeløy', results.mobileHidra);
+  assertZoneFraming('Gyland', results.mobileGyland);
+  expect(['compact', 'expanded'].includes(results.mobileSheetModeAfterHidra),
+    'mobile: the sheet must stay open after switching to Hidra, got ' + results.mobileSheetModeAfterHidra);
+  expect(['compact', 'expanded'].includes(results.mobileSheetModeAfterGyland),
+    'mobile: the sheet must stay open after switching to Gyland, got ' + results.mobileSheetModeAfterGyland);
 
   // 12b. F15 · La cámara se mueve de verdad al filtrar y buscar (getBounds/getCenter).
   await browser.evaluate(`(() => {
