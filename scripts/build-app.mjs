@@ -105,11 +105,14 @@ vm.runInNewContext(fs.readFileSync(I18N_EN, 'utf8'), i18nSandbox);
 const enTable = i18nSandbox.window.__HH_I18N_EN || {};
 fs.writeFileSync('assets/i18n/en.json', JSON.stringify(enTable, null, 2) + '\n', 'utf8');
 
+// F16: encuadre móvil medido + guardia de escala geográfica (HiddenHeads
+// multi-región) suben el runtime ~5 KB reales. Topes: JS 204 KB y total
+// 272.000 B; CSS se mantiene en 52 KB.
 const BUDGET = {
   html: 120 * 1024,
   css: 52 * 1024,
-  js: 196 * 1024,
-  total: 265000
+  js: 204 * 1024,
+  total: 272000
 };
 
 console.log(JSON.stringify({

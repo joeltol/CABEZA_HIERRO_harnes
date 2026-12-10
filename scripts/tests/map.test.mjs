@@ -2582,6 +2582,63 @@ try {
     'the distance must never be ellipsized while the zone can shrink, got ' + JSON.stringify(results.v17eDistance));
   await browser.evaluate(`window.__testMap?.closePopup(); true`);
 
+  // 12a. F16 · Móvil 390×844 con el cajón ABIERTO: Hidra y Gyland encuadran su
+  // extensión real (zoom de área, nunca colapsado a 15 en un punto vacío) y sus
+  // cabezas quedan dentro del viewport visible (sin tapar por cajón ni barra).
+  await browser.evaluate(`document.querySelector('[data-jump="kart"]').click(), true`);
+  await sleep(500);
+  await browser.evaluate(`(() => {
+    ['[data-map-collection="Alle"]', '[data-map-zone="Alle"]', '[data-status="Alle"]', '[data-access="Alle"]']
+      .forEach(sel => document.querySelector(sel)?.click());
+    const toggle = document.getElementById('sheet-toggle');
+    if (toggle && document.getElementById('draggable-sheet')?.dataset.sheetMode === 'compact') toggle.click();
+    return true;
+  })()`);
+  await sleep(800);
+  results.mobileSheetMode = await browser.evaluate(`document.getElementById('draggable-sheet')?.dataset.sheetMode || ''`);
+  expect(results.mobileSheetMode !== 'compact',
+    'mobile: the sheet should stay open while switching zone chips, got ' + results.mobileSheetMode);
+  const zoneCheck = async (zoneName) => {
+    const pts = data.points
+      .filter(point => point.zone === zoneName && Number.isFinite(Number(point.latitude)) && Number.isFinite(Number(point.longitude)))
+      .map(point => ({ lat: Number(point.latitude), lng: Number(point.longitude) }));
+    await browser.evaluate(`document.querySelector('[data-map-zone="${zoneName}"]').click(), true`);
+    await sleep(1300);
+    return browser.evaluate(`(() => {
+      const map = window.__testMap;
+      if (!map) return null;
+      const box = map.getContainer().getBoundingClientRect();
+      const size = map.getSize();
+      const top = document.querySelector('.map-floating-top')?.getBoundingClientRect();
+      const pill = document.getElementById('map-focus-pill');
+      const sheet = document.getElementById('draggable-sheet')?.getBoundingClientRect();
+      const topLimit = Math.max(0, top ? top.bottom - box.top : 0, pill && !pill.hidden ? pill.getBoundingClientRect().bottom - box.top : 0);
+      const bottomLimit = sheet && sheet.top < box.bottom ? sheet.top - box.top : size.y;
+      const pts = ${JSON.stringify(pts)};
+      const bounds = map.getBounds();
+      const proj = pts.map(p => map.latLngToContainerPoint([p.lat, p.lng]));
+      return {
+        zoom: map.getZoom(),
+        total: pts.length,
+        inBounds: pts.filter(p => bounds.contains([p.lat, p.lng])).length,
+        visible: proj.filter(p => p.x >= 0 && p.x <= size.x && p.y >= topLimit && p.y <= bottomLimit).length,
+        topLimit: Math.round(topLimit), bottomLimit: Math.round(bottomLimit),
+        sizeX: Math.round(size.x), sizeY: Math.round(size.y),
+        sheetMode: document.getElementById('draggable-sheet')?.dataset.sheetMode || ''
+      };
+    })()`);
+  };
+  results.mobileHidra = await zoneCheck('Hidra & Andabeløy');
+  results.mobileGyland = await zoneCheck('Gyland');
+  expect(results.mobileHidra && results.mobileHidra.zoom < 14,
+    'mobile Hidra should frame the island area at an area zoom (<14), got ' + JSON.stringify(results.mobileHidra));
+  expect(results.mobileHidra && results.mobileHidra.inBounds === results.mobileHidra.total
+    && results.mobileHidra.visible === results.mobileHidra.total,
+    'mobile Hidra heads should all be inside bounds and the visible rect, got ' + JSON.stringify(results.mobileHidra));
+  expect(results.mobileGyland && results.mobileGyland.inBounds === results.mobileGyland.total
+    && results.mobileGyland.visible === results.mobileGyland.total,
+    'mobile Gyland heads should all be inside bounds and the visible rect, got ' + JSON.stringify(results.mobileGyland));
+
   // 12b. F15 · La cámara se mueve de verdad al filtrar y buscar (getBounds/getCenter).
   await browser.evaluate(`(() => {
     ['[data-map-collection="Alle"]', '[data-map-zone="Alle"]', '[data-status="Alle"]', '[data-access="Alle"]']
@@ -2624,9 +2681,10 @@ try {
   await browser.evaluate(`document.getElementById('search-map-btn').click(), true`);
   const searchCameraReady = await browser.waitFor(`(() => {
     if (!window.__testMap || !document.querySelector('.map-screen')) return false;
+    if (document.querySelectorAll('.search-zone-glyph.is-highlighted').length === 0) return false;
     const b = window.__testMap.getBounds();
     return ${JSON.stringify(gylandPoints)}.every(p => b.contains([p.lat, p.lng]));
-  })()`, 10000);
+  })()`, 12000);
   results.searchCamera = await browser.evaluate(`(() => {
     const map = window.__testMap; const b = map.getBounds(); const pts = ${JSON.stringify(gylandPoints)};
     return { inside: pts.filter(p => b.contains([p.lat, p.lng])).length, total: pts.length, highlighted: document.querySelectorAll('.search-zone-glyph.is-highlighted').length };

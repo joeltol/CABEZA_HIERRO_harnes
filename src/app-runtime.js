@@ -5185,26 +5185,77 @@
     // sólo cabezas con lat/lng válidas; 1 -> setView(15), 2+ -> fitBounds con
     // margen inferior según el cajón (destacadas sin quedar tapadas). Espera a
     // que el mapa exista/sea visible cuando se llega desde otra pestaña.
+    function headsDiagonalKm(list) {
+      let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+      list.forEach(h => { a = Math.min(a, h.latitude); b = Math.max(b, h.latitude); c = Math.min(c, h.longitude); d = Math.max(d, h.longitude); });
+      return haversineMeters(a, c, b, d) / 1000;
+    }
+
+    // F16: padding real medido en pantalla (nunca 330 fijo). Compara el canvas
+    // con la barra superior/pastilla y con el cajón; si #map ya termina encima
+    // del cajón, el inferior base es 24. Clamp: vertical <= 38 %, horizontal <=
+    // 25 % del tamaño del mapa (Leaflet nunca recibe área útil negativa).
+    function mapPadding() {
+      const size = leafletMap.getSize();
+      const box = leafletMap.getContainer().getBoundingClientRect();
+      const rect = el => { const r = el && el.getBoundingClientRect(); return r && r.height ? r : null; };
+      let top = 24;
+      [rect(document.querySelector('.map-floating-top')), rect(document.getElementById('map-focus-pill'))]
+        .forEach(r => { if (r) top = Math.max(top, r.bottom - box.top + 12); });
+      let bottom = 24;
+      const sheet = rect(document.getElementById('draggable-sheet'));
+      if (sheet && sheet.top < box.bottom) bottom = Math.max(24, box.bottom - sheet.top + 12);
+      const maxV = Math.max(24, Math.round(size.y * 0.38));
+      top = Math.min(top, maxV - 12);
+      bottom = Math.max(12, Math.min(bottom, maxV - top));
+      let left = 28, right = 28;
+      const maxH = Math.max(16, Math.round(size.x * 0.25));
+      if (left + right > maxH) left = right = Math.max(8, Math.floor(maxH / 2));
+      return { top, bottom, left, right };
+    }
+
+    // F16: escala futura. Un filtro transversal (Status/Adkomst/colección) no
+    // debe alejar el mapa a un país entero: si el conjunto abarca > 80 km, se
+    // encuadra el grupo cercano al centro actual o al GPS.
+    function narrowHeads(list) {
+      const fix = mapGpsLastFix && (mapGpsActive || state.gpsActive) ? mapGpsLastFix : null;
+      const ref = fix || (leafletMap ? leafletMap.getCenter() : null);
+      if (!ref) return list;
+      const near = list.filter(h => haversineMeters(ref.lat, ref.lng, h.latitude, h.longitude) <= 80000);
+      if (near.length) return near;
+      let best = list[0], bestM = Infinity;
+      list.forEach(h => {
+        const m = haversineMeters(ref.lat, ref.lng, h.latitude, h.longitude);
+        if (m < bestM) { bestM = m; best = h; }
+      });
+      return [best];
+    }
+
     function focusHeadsOnMap(heads, opts) {
       const o = opts || {};
-      const list = (heads || []).filter(head => head && isFiniteNumber(head.latitude) && isFiniteNumber(head.longitude));
+      let list = (heads || []).filter(head => head && isFiniteNumber(head.latitude) && isFiniteNumber(head.longitude));
       if (!list.length) return false;
+      if (!o.exact && list.length > 1 && headsDiagonalKm(list) > 80) list = narrowHeads(list);
       const run = () => {
-        try { leafletMap.invalidateSize({ animate: false, pan: false }); } catch {}
+        if (!leafletMap) return false;
+        const size = leafletMap.getSize();
+        if (size.x <= 0 || size.y <= 0) return false;
+        leafletMap.invalidateSize(false);
         const reduce = prefersReducedMotion();
         if (list.length === 1) {
           const head = list[0];
           leafletMap.setView([head.latitude, head.longitude], 15, { animate: !reduce });
-          return;
+          return true;
         }
-        const bottomPad = state.sheetMode === 'compact' ? 150 : 330;
+        const pad = mapPadding();
         leafletMap.fitBounds(L.latLngBounds(list.map(head => [head.latitude, head.longitude])), {
-          paddingTopLeft: [28, 72], paddingBottomRight: [28, bottomPad], maxZoom: 15, animate: !reduce
+          paddingTopLeft: [pad.left, pad.top], paddingBottomRight: [pad.right, pad.bottom], maxZoom: 14, animate: !reduce
         });
+        return true;
       };
       let tries = 0;
       const attempt = () => {
-        if (leafletMap && state.screen === 'kart') { run(); return; }
+        if (leafletMap && state.screen === 'kart' && run()) return;
         if (tries++ < 40) setTimeout(attempt, 80);
       };
       if (o.fromTab) requestAnimationFrame(() => setTimeout(attempt, 60));
@@ -5214,7 +5265,7 @@
 
     function focusSearchOnMap() {
       navigate('kart', 'push');
-      focusHeadsOnMap(focusHeads(), { fromTab: true });
+      focusHeadsOnMap(focusHeads(), { fromTab: true, exact: true });
     }
 
     function focusLabel() {
@@ -5244,12 +5295,12 @@
       if (text) text.textContent = active ? focusLabel() : '';
     }
 
-    function refreshMapFocus() {
+    function refreshMapFocus(opts) {
       syncFocusPill();
       updateFilterCount();
       if (leafletMap && state.screen === 'kart') {
         drawVerifiedHeads(false);
-        if (hasActiveFocus()) focusHeadsOnMap(focusHeads());
+        if (hasActiveFocus()) focusHeadsOnMap(focusHeads(), opts);
       }
     }
 
@@ -5301,7 +5352,7 @@
       }
       state.nearMe = true;
       applyChipStates();
-      refreshMapFocus();
+      refreshMapFocus({ exact: true });
     }
 
     function updateFilterCount() {
@@ -6907,7 +6958,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v35';
+    const APP_VERSION_FALLBACK = 'jernhoder-v36';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -7322,7 +7373,7 @@
       if (zoneButton) {
         state.mapZone = zoneButton.dataset.mapZone;
         applyChipStates();
-        refreshMapFocus();
+        refreshMapFocus({ exact: true });
         return;
       }
 
