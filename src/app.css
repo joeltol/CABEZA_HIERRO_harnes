@@ -710,6 +710,28 @@
       touch-action: pan-y;
     }
     .map-near-banner[hidden] { display: none; }
+    /* F18: mientras la tarjeta de «Let her»/proximidad esté visible, los
+       controles GPS se ocultan: 0 px de solape con «Min posisjon/Slå av». */
+    .map-screen.has-near-banner .map-gps-controls { display: none; }
+    .near-target-name {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .near-target-meta {
+      display: block;
+      margin-top: 2px;
+      font-size: 11.5px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .map-near-open[disabled] { opacity: 0.55; cursor: not-allowed; }
     .map-near-banner p { margin: 0; flex: 1; min-width: 0; font-size: 12.5px; font-weight: 500; line-height: 1.4; }
     .map-near-open {
       border: none;
@@ -765,6 +787,11 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    .near-found-distance {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
     }
     .map-near-banner[data-state="found"] .map-near-open {
       min-height: 32px;
@@ -2116,6 +2143,15 @@
       letter-spacing: -0.01em;
       justify-content: center;
       white-space: nowrap;
+    }
+    .head-popup-actions .popup-hike-secondary {
+      background: rgba(36, 61, 49, 0.06);
+      border: 1px solid rgba(32, 44, 40, 0.10);
+      color: var(--forest);
+      box-shadow: none;
+    }
+    .head-popup-actions.has-found-actions .popup-directions {
+      grid-column: 1 / -1;
     }
     .head-popup-actions .popup-directions {
       display: inline-flex;

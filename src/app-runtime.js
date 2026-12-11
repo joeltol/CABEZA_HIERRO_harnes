@@ -493,6 +493,10 @@
         'map.searchFailed': 'Søket fungerte ikke. Prøv igjen.',
         'map.showNearestHeads': 'Vis nærmeste hoder',
         'map.placeCollection': '{place} · {collection}',
+        'distance.meters': '{meters} m unna',
+        'distance.kilometers': '{km} km unna',
+        'nearTargetLocked': 'Låst · gå innenfor 5 m',
+        'nearTargetReady': 'Klar · registrer funnet',
         'map.noHeadsHereMessage': 'Ingen hoder registrert her ennå. Utforsk kartet fritt, eller gå tilbake til hodene.',
         'profile.aboutTitle': 'Om Jernhoder · Christian Sunde',
         'profile.about': 'Christian Sunde har formet 107 jernhoder gjemt i stein, skog og byrom rundt Flekkefjord. Hvert hode har sitt eget uttrykk, og stedene er en del av verket — ta vare på naturen.',
@@ -2879,6 +2883,8 @@
     // móvil de los últimos 5 fixes, redondeada a 5 m.
     const MAP_NEAR_SHOW = 20;
     const MAP_NEAR_KEEP = 28;
+    // F18: radio de check-in del objetivo explícito de «Let her».
+    const NEAR_CHECKIN_METERS = 5;
     // «Jeg fant hodet!» admite el margen del GPS (±4 m) sobre esos 20 m.
     const FOUND_VALIDATION_METERS = 22;
     const MAP_SMOOTH_WINDOW = 5;
@@ -2906,6 +2912,8 @@
     function hideMapNearBanner() {
       const banner = document.getElementById('map-near-banner');
       if (banner) banner.hidden = true;
+      const screen = document.querySelector('.map-screen');
+      if (screen) screen.classList.remove('has-near-banner');
     }
 
     // Descarte manual (× o swipe): se recuerda por cabeza hasta salir del radio.
@@ -2914,6 +2922,15 @@
       if (!banner || banner.hidden) return;
       const id = banner.dataset.headId || '';
       if (id) nearDismissed.set(id, true);
+      // F18: cerrar la tarjeta de «Let her» limpia el objetivo activo; sin él,
+      // ninguna cabeza puede seguir anclando la barra inferior.
+      if (mapSearchActive) {
+        mapSearchActive = false;
+        state.selectedHead = null;
+        setSearchChrome(false);
+        mapGpsNearest = null;
+        syncSheetNearest();
+      }
       hideMapNearBanner();
       triggerHaptic(8);
     }
@@ -2934,36 +2951,59 @@
     //   - Cabeza NUEVA: banner destacado con la acción principal («Jeg fant hodet!»).
     //   - Cabeza YA encontrada: aviso compacto de baja jerarquía (etiqueta + nombre
     //     en dos líneas limpias y enlace «Vis i samlingen»), sin robar protagonismo.
-    function showProximityBar(kind, meters, head) {
+    function showProximityBar(kind, meters, head, opts) {
       if (!mapSearchActive || mapFichaOpen) return;
+      const pinned = Boolean(opts && opts.pinned);
       const banner = document.getElementById('map-near-banner');
       const text = document.getElementById('map-near-text');
       const open = document.getElementById('map-near-open');
       if (!banner || !text) return;
       const headId = head ? String(head.id) : '';
-      if (headId && nearDismissed.has(headId)) {
+      if (!pinned && headId && nearDismissed.has(headId)) {
         hideMapNearBanner();
         return;
       }
       if (meters != null) mapGpsNearest = head ? { head, meters } : mapGpsNearest;
       banner.dataset.headId = headId;
+      banner.dataset.pinned = String(pinned);
+      const distance = formatDistanceMeters(meters);
       if (kind === 'found') {
-        text.innerHTML = `<span class="near-found-tag">${escapeHtml(t('nearBarFoundTag'))}</span><b class="near-found-name">${escapeHtml(head ? head.name : '')}</b>`;
+        // F18: la etiqueta queda en una sola línea y la distancia viaja dentro de
+        // la línea del nombre (con elipsis), para conservar la altura compacta.
+        text.innerHTML = `<span class="near-found-tag">${escapeHtml(t('nearBarFoundTag'))}</span> <b class="near-found-name">${escapeHtml(head ? head.name : '')}${pinned && distance ? ` <span class="near-found-distance tabular">${escapeHtml(distance)}</span>` : ''}</b>`;
         if (open) {
           open.hidden = false;
+          open.disabled = false;
           open.textContent = t('foundCtaFound');
           open.dataset.action = 'collection';
+        }
+      } else if (pinned && head) {
+        // Objetivo explícito de «Let her»: nombre, distancia y estado de check-in.
+        const unlocked = meters != null && meters <= NEAR_CHECKIN_METERS;
+        text.innerHTML = `<b class="near-target-name">${escapeHtml(head.name)}</b> <span class="near-target-meta tabular">${escapeHtml(distance)}`
+          + `${unlocked ? ' · ' + escapeHtml(t('nearTargetReady')) : ' · ' + escapeHtml(t('nearTargetLocked'))}</span>`;
+        if (open) {
+          open.hidden = false;
+          open.textContent = t('foundCta');
+          open.dataset.action = 'unlock';
+          // Fuera del radio de 5 m el check-in está bloqueado (salvo modo campo).
+          open.disabled = !unlocked && !fieldModeEnabled();
+          open.setAttribute('aria-disabled', String(open.disabled));
         }
       } else {
         text.textContent = t('nearBarTitle');
         if (open) {
           open.hidden = false;
+          open.disabled = false;
+          open.removeAttribute('aria-disabled');
           open.textContent = t('foundCta');
           open.dataset.action = 'unlock';
         }
       }
       banner.dataset.state = kind;
       banner.hidden = false;
+      const screen = document.querySelector('.map-screen');
+      if (screen) screen.classList.add('has-near-banner');
       clearTimeout(banner._timer);
     }
 
@@ -3023,11 +3063,29 @@
       send();
     }
 
-    function updateMapGpsProximity(meters, head, alreadyFound) {
+    // F18: objetivo explícito de la búsqueda abierta con «Let her». Mientras
+    // exista, la barra inferior sólo habla de esa pieza y ninguna otra cabeza
+    // (encontrada o no) puede sobrescribirla por proximidad del GPS.
+    function activeSearchTargetHead() {
+      if (!mapSearchActive || !state.selectedHead) return null;
+      const id = String(state.selectedHead.id);
+      return (Array.isArray(verifiedHeads) ? verifiedHeads : []).find(head => String(head.id) === id) || null;
+    }
+
+    function updateMapGpsProximity(meters, head, alreadyFound, pinned) {
       // Sin búsqueda activa no hay panel, ni aviso, ni pulso: la proximidad es
       // una respuesta al gesto «Let her», no una alarma permanente del mapa.
       if (!mapSearchActive) {
         hideMapNearBanner();
+        return;
+      }
+      const activeTarget = activeSearchTargetHead();
+      // F18: con objetivo explícito, cualquier aviso de OTRA cabeza se ignora.
+      if (activeTarget && (!pinned || !head || String(head.id) !== String(activeTarget.id))) return;
+      if (pinned) {
+        const target = head || activeTarget;
+        if (!target) return;
+        showProximityBar(isHeadFound(target) ? 'found' : 'near', meters, target, { pinned: true });
         return;
       }
       // Fuera del radio (con margen) se reactiva el aviso descartado de esa cabeza.
@@ -3083,6 +3141,14 @@
     // inmediato; después manda el watch, que lo actualiza con la media móvil.
     function showSearchProximity() {
       if (!mapSearchActive || !mapGpsLastFix) return;
+      const pinned = activeSearchTargetHead();
+      if (pinned) {
+        const meters = haversineMeters(mapGpsLastFix.lat, mapGpsLastFix.lng, pinned.latitude, pinned.longitude);
+        const smoothed = smoothMapDistance(meters, pinned.id);
+        mapGpsNearest = { head: pinned, meters: roundedMapDistance(smoothed) };
+        updateMapGpsProximity(roundedMapDistance(smoothed), pinned, isHeadFound(pinned), true);
+        return;
+      }
       const target = mapProximityTarget(mapGpsLastFix.lat, mapGpsLastFix.lng);
       if (!target) return;
       mapGpsNearest = target;
@@ -3105,7 +3171,11 @@
       mapSilentStart = false;
       // Prioridad: una cabeza NUEVA más cercana; si no hay, una ya encontrada.
       // Si la ya encontrada está más cerca que la nueva, manda la barra «Funnet».
-      const target = mapProximityTarget(lat, lng);
+      // F18: si hay un objetivo explícito de «Let her», ese manda por encima del GPS.
+      const pinned = mapSearchActive ? activeSearchTargetHead() : null;
+      const target = pinned
+        ? { head: pinned, meters: haversineMeters(lat, lng, pinned.latitude, pinned.longitude) }
+        : mapProximityTarget(lat, lng);
       mapGpsNearest = target || nearestVerifiedHead(lat, lng);
       releaseNearDismissals(lat, lng);
       setMapGpsStatus(t('map.gpsOn'), 'active', t('map.gpsAccuracy', { accuracy }));
@@ -3115,7 +3185,7 @@
       if (target) {
         // Distancia suavizada y redondeada: la barra no parpadea en metros.
         const smoothed = smoothMapDistance(target.meters, target.head.id);
-        updateMapGpsProximity(roundedMapDistance(smoothed), target.head, isHeadFound(target.head));
+        updateMapGpsProximity(roundedMapDistance(smoothed), target.head, isHeadFound(target.head), Boolean(pinned));
       } else {
         hideMapNearBanner();
       }
@@ -3325,7 +3395,12 @@
     // rechazar a quien está de verdad junto a la pieza. En ?field=1 valida
     // directo, sin restricción de radio (trabajo de campo).
     function confirmFoundFromMap() {
-      let entry = mapGpsNearest;
+      const pinned = activeSearchTargetHead();
+      let entry = pinned
+        ? (mapGpsLastFix
+          ? { head: pinned, meters: haversineMeters(mapGpsLastFix.lat, mapGpsLastFix.lng, pinned.latitude, pinned.longitude) }
+          : null)
+        : mapGpsNearest;
       if (!entry && fieldModeEnabled()) {
         const ref = distanceReference();
         entry = nearestHeadsByState(ref.lat, ref.lng).unfound;
@@ -3339,10 +3414,11 @@
         showNearestHeadInCollection();
         return;
       }
-      if (!fieldModeEnabled() && entry.meters > FOUND_VALIDATION_METERS) {
+      const limit = pinned ? NEAR_CHECKIN_METERS : FOUND_VALIDATION_METERS;
+      if (!fieldModeEnabled() && entry.meters > limit) {
         showToast(t('foundTooFar', {
           meters: roundedMapDistance(entry.meters),
-          limit: FOUND_VALIDATION_METERS
+          limit
         }));
         return;
       }
@@ -5737,8 +5813,8 @@
     function formatDistanceMeters(meters) {
       if (meters == null || !isFinite(meters)) return '';
       const rounded = Math.round(meters);
-      if (rounded < 1000) return `${rounded} m unna`;
-      return `${(meters / 1000).toFixed(1).replace('.', ',')} km unna`;
+      if (rounded < 1000) return t('distance.meters', { meters: rounded });
+      return t('distance.kilometers', { km: (meters / 1000).toFixed(1).replace('.', ',') });
     }
 
     // Sin GPS el orden es estable por zona y nombre; con fix manda la cercanía.
@@ -6096,6 +6172,12 @@
         : found
           ? `<button class="btn btn-primary popup-primary" type="button" data-share-head="${escapeHtml(head.id)}">${t('shareFromHead')}</button>`
           : `<button class="btn btn-primary popup-primary" type="button" data-hike-head="${escapeHtml(head.id)}">${t('letHer')}</button>`;
+      // F18: una pieza ya encontrada también puede volver a buscarse; así «Let
+      // her» tiene un objetivo explícito también en esa ficha.
+      const foundHike = found && !hidden
+        ? `<button class="btn popup-hike-secondary" type="button" data-hike-head="${escapeHtml(head.id)}">${t('letHer')}</button>`
+        : '';
+      const actionsClass = found && !hidden ? 'head-popup-actions has-found-actions' : 'head-popup-actions';
       return `<div class="head-popup-card" data-head-id="${escapeHtml(head.id)}" data-collection="${hidden ? 'hidden_head' : 'jernhode'}">
         <div class="head-popup-head">
           <div class="head-popup-thumb">${headPhotoHtml(head, 52)}</div>
@@ -6107,8 +6189,9 @@
           </div>
           <button class="head-popup-info" type="button" data-head-info="${escapeHtml(head.id)}" aria-label="${t('infoTitle')}" title="${t('infoTitle')}">${icons.info}</button>
         </div>
-        <div class="head-popup-actions">
+        <div class="${actionsClass}">
           ${primary}
+          ${foundHike}
           ${directions}
         </div>
       </div>`;
@@ -6280,6 +6363,12 @@
 
     function drawVerifiedHeads(fit = true) {
       if (!leafletMap || !window.L) return;
+      // F18: un redibujado (filtros, cambio de LOD, GPS, sincronización) no debe
+      // cerrar la ficha abierta: se recuerda su cabeza y se reabre al terminar.
+      let openPopupId = null;
+      headMarkers.forEach((marker, id) => {
+        if (marker && typeof marker.isPopupOpen === 'function' && marker.isPopupOpen()) openPopupId = id;
+      });
       if (!headLayer) headLayer = L.layerGroup().addTo(leafletMap);
       headLayer.clearLayers();
       headMarkers.clear();
@@ -6330,6 +6419,12 @@
       });
       if (fit && bounds.length) {
         leafletMap.fitBounds(L.latLngBounds(bounds), { padding: [26, 26] });
+      }
+      if (openPopupId) {
+        const reopen = headMarkers.get(openPopupId);
+        if (reopen && typeof reopen.openPopup === 'function') {
+          requestAnimationFrame(() => { try { reopen.openPopup(); } catch {} });
+        }
       }
       // La fila «Nærmeste» sigue al filtro activo (zona + colección).
       syncSheetNearest();
@@ -7311,7 +7406,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v37';
+    const APP_VERSION_FALLBACK = 'jernhoder-v38';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {

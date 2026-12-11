@@ -56,6 +56,18 @@ const results = { app: APP };
       'assets/i18n/en.js must load synchronously before app-runtime.js, got ' + JSON.stringify(initial.dictScript));
     expect(initial.dictKeys >= EN_DICT_KEYS.length,
       'window.__HH_I18N_EN must expose the full dictionary, got ' + initial.dictKeys + ' of ' + EN_DICT_KEYS.length);
+    // F18: textos nuevos del objetivo de «Let her» y distancias, sin noruego.
+    const f18En = await browser.evaluate(`JSON.stringify({
+      locked: window.__HH_I18N_EN['nearTargetLocked'],
+      ready: window.__HH_I18N_EN['nearTargetReady'],
+      meters: window.__HH_I18N_EN['distance.meters'],
+      km: window.__HH_I18N_EN['distance.kilometers']
+    })`).then(JSON.parse);
+    results.f18En = f18En;
+    expect(/^Locked/.test(f18En.locked) && /^Ready/.test(f18En.ready)
+      && /\{meters\} m away/.test(f18En.meters) && /\{km\} km away/.test(f18En.km)
+      && !/Låst|Klar|unna/.test([f18En.locked, f18En.ready, f18En.meters, f18En.km].join(' ')),
+      'the new Let-her/distance strings must be English, got ' + JSON.stringify(f18En));
 
     // Cambiar a EN desde la bienvenida, sin recargar.
     await browser.evaluate(`document.querySelector('.welcome-top [data-set-lang="en"]').click()`);

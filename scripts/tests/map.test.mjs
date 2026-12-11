@@ -2054,26 +2054,37 @@ try {
     const banner = document.getElementById('map-near-banner');
     const text = document.getElementById('map-near-text')?.textContent || '';
     const cta = document.getElementById('map-near-open')?.textContent || '';
-    return Boolean(banner && !banner.hidden) && /Du er i nærheten/.test(text) && /Jeg fant hodet!/.test(cta);
+    return Boolean(banner && !banner.hidden)
+      && text.indexOf(${JSON.stringify(REVEAL_TARGET.name)}) !== -1
+      && /\\d+ m unna/.test(text)
+      && /Jeg fant hodet!/.test(cta);
   })()`, 15000);
   results.proximityBar = await browser.evaluate(`(() => ({
-    text: (document.getElementById('map-near-text')?.textContent || '').trim(),
+    text: (document.getElementById('map-near-text')?.textContent || '').replace(/\\s+/g, ' ').trim(),
     cta: (document.getElementById('map-near-open')?.textContent || '').trim(),
+    ctaDisabled: Boolean(document.getElementById('map-near-open')?.disabled),
+    headId: document.getElementById('map-near-banner')?.dataset.headId || '',
     hidden: document.getElementById('map-near-banner')?.hidden,
     state: document.getElementById('map-near-banner')?.dataset.state || '',
     close: Boolean(document.getElementById('map-near-close')),
     height: Math.round(document.getElementById('map-near-banner')?.getBoundingClientRect().height || 0),
     nearest: (document.getElementById('map-gps-status')?.textContent || '').trim()
   }))()`);
-  expect(barReady, 'at ~18 m the calm proximity bar should appear, got ' + JSON.stringify(results.proximityBar));
-  expect(results.proximityBar.text === 'Du er i nærheten. Se deg rundt i steinen.',
-    'the bar should speak calmly, got "' + results.proximityBar.text + '"');
+  expect(barReady, 'at ~18 m the target bar should name the head, got ' + JSON.stringify(results.proximityBar));
+  // F18: la barra pertenece al objetivo de «Let her»: nombre + distancia + estado.
+  expect(results.proximityBar.text.indexOf(REVEAL_TARGET.name) !== -1
+    && /\d+ m unna|Ditt mål/.test(results.proximityBar.text),
+    'the bar should show the target head name and distance, got "' + results.proximityBar.text + '"');
+  expect(results.proximityBar.headId === String(REVEAL_TARGET.id),
+    'the bar must stay anchored to the «Let her» target, got ' + results.proximityBar.headId);
+  expect(results.proximityBar.ctaDisabled === true,
+    'outside 5 m the target check-in must be locked, got ' + JSON.stringify(results.proximityBar));
   // v17e: una cabeza NUEVA usa la jerarquía alta: banner destacado con la acción
   // principal y cierre explícito.
   expect(results.proximityBar.state === 'near' && results.proximityBar.close && results.proximityBar.height >= 56,
     'an unfound head should use the prominent banner with a close control, got ' + JSON.stringify(results.proximityBar));
 
-  // 20 m: la barra sigue y «Jeg fant hodet!» valida (margen del GPS hasta 22 m).
+  // 20 m: la barra sigue anclada al objetivo y el check-in sigue bloqueado.
   await browser.send('Emulation.setGeolocationOverride', {
     latitude: metersNorth(REVEAL_TARGET, PROXIMITY.valid).lat,
     longitude: metersNorth(REVEAL_TARGET, PROXIMITY.valid).lng,
@@ -2087,15 +2098,41 @@ try {
   expect(searchAt20, 'the second scenario should also enter search through «Let her»');
   const barStill = await browser.waitFor(`(() => {
     const banner = document.getElementById('map-near-banner');
-    return Boolean(banner && !banner.hidden) && /Jeg fant hodet!/.test(document.getElementById('map-near-open')?.textContent || '');
+    const txt = document.getElementById('map-near-text')?.textContent || '';
+    return Boolean(banner && !banner.hidden) && txt.indexOf(${JSON.stringify(REVEAL_TARGET.name)}) !== -1;
   })()`, 15000);
   results.proximityValid = await browser.evaluate(`(() => ({
     bar: !document.getElementById('map-near-banner')?.hidden,
+    text: (document.getElementById('map-near-text')?.textContent || '').replace(/\\s+/g, ' ').trim(),
+    locked: Boolean(document.getElementById('map-near-open')?.disabled),
     nearest: (document.getElementById('map-gps-status')?.textContent || '').trim(),
     badge: (document.getElementById('nav-badge')?.textContent || '').trim(),
     found: JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}').foundHeadIds || []
   }))()`);
-  expect(barStill, 'at ~20 m the bar should still be there and validate');
+  expect(barStill && results.proximityValid.locked, 'at ~20 m the target bar should remain and stay locked, got ' + JSON.stringify(results.proximityValid));
+  // Acercarse a ≤ 5 m desbloquea el check-in del MISMO objetivo. Se inyectan
+  // varios fixes seguidos para superar la media móvil de distancia (v17c).
+  await browser.evaluate(`(() => {
+    const cbs = window.__gpsCbs || [];
+    for (let i = 0; i < 8; i++) {
+      cbs.forEach(cb => cb({ coords: { latitude: ${metersNorth(REVEAL_TARGET, 3).lat}, longitude: ${metersNorth(REVEAL_TARGET, 3).lng}, accuracy: 4 }, timestamp: Date.now() + i }));
+    }
+    return true;
+  })()`);
+  const unlockReady = await browser.waitFor(`(() => {
+    const banner = document.getElementById('map-near-banner');
+    const btn = document.getElementById('map-near-open');
+    return Boolean(banner && !banner.hidden) && Boolean(btn) && btn.disabled === false
+      && /Klar · registrer funnet/.test(document.getElementById('map-near-text')?.textContent || '');
+  })()`, 8000);
+  results.proximityUnlocked = await browser.evaluate(`(() => ({
+    text: (document.getElementById('map-near-text')?.textContent || '').replace(/\\s+/g, ' ').trim(),
+    locked: Boolean(document.getElementById('map-near-open')?.disabled),
+    headId: document.getElementById('map-near-banner')?.dataset.headId || ''
+  }))()`);
+  expect(unlockReady && results.proximityUnlocked.locked === false
+    && results.proximityUnlocked.headId === String(REVEAL_TARGET.id),
+    'within 5 m the same target check-in should unlock, got ' + JSON.stringify(results.proximityUnlocked));
   await installHaptics();
   await browser.evaluate(`document.getElementById('map-near-open').click(), true`);
   const revealReady = await browser.waitFor(`(() => {
@@ -2469,19 +2506,29 @@ try {
   await browser.evaluate(`document.getElementById('share-card-close').click(), true`);
   await browser.waitFor(`document.getElementById('share-card')?.hidden === true`, 4000);
 
-  // 16g. v17e: aviso de una pieza YA encontrada (jerarquía baja y compacta),
-  // descarte con × y swipe, supresión por cabeza/radio y tray siempre visible.
+  // 16g. F18 · una pieza YA encontrada también puede ser objetivo explícito de
+  // «Let her»: la barra inferior muestra ESA pieza (etiqueta + nombre + distancia)
+  // y × limpia el objetivo sin dejar modo filtro.
   await browser.evaluate(`window.__testMap?.closePopup(); true`);
-  await sleep(500);
-  expect(await enterSearchForNearest(), 'v17e search should start from «Let her»');
-  await browser.evaluate(`(window.__gpsCbs || []).forEach(cb => cb({ coords: { latitude: ${metersNorth(ISOLATED_TARGET, PROXIMITY.near).lat}, longitude: ${metersNorth(ISOLATED_TARGET, PROXIMITY.near).lng}, accuracy: 4 }, timestamp: Date.now() }))`);
-  await sleep(600);
+  await sleep(400);
+  const foundTargetId = String(ISOLATED_TARGET.id);
+  const startFoundSearch = () => browser.evaluate(`(() => {
+    const btn = document.createElement('button');
+    btn.dataset.hikeHead = ${JSON.stringify(String(ISOLATED_TARGET.id))};
+    document.body.appendChild(btn);
+    btn.click();
+    btn.remove();
+    return true;
+  })()`);
+  await startFoundSearch();
   const foundBarReady = await browser.waitFor(`(() => {
     const b = document.getElementById('map-near-banner');
-    return Boolean(b && !b.hidden && b.dataset.state === 'found');
+    const txt = document.getElementById('map-near-text')?.textContent || '';
+    return Boolean(b && !b.hidden && b.dataset.state === 'found'
+      && b.dataset.headId === ${JSON.stringify(String(ISOLATED_TARGET.id))}
+      && txt.indexOf(${JSON.stringify(ISOLATED_TARGET.name)}) !== -1);
   })()`, 12000);
-  // Asentar: hay dos watchers (global + mapa) y el segundo fix llega tarde.
-  await sleep(900);
+  await sleep(700);
   results.v17eFound = await browser.evaluate(`(() => {
     const banner = document.getElementById('map-near-banner');
     const sheet = document.getElementById('draggable-sheet');
@@ -2506,14 +2553,16 @@ try {
       gap: Math.round(sr.top - br.bottom),
       toggleBottom: Math.round(gr.bottom),
       tabTop: Math.round(tr.top),
-      screenClass: document.querySelector('.map-screen') ? document.querySelector('.map-screen').className : '',
       bannerId: banner.dataset.headId || ''
     };
   })()`);
-  expect(foundBarReady && results.v17eFound.state === 'found' && results.v17eFound.close,
-    'a found head should show the compact found banner, got ' + JSON.stringify(results.v17eFound));
-  expect(/Allerede i samlingen/i.test(results.v17eFound.text) && !/din\./.test(results.v17eFound.text),
-    'the found banner should be clean, without an orphan «din.», got "' + results.v17eFound.text + '"');
+  expect(foundBarReady && results.v17eFound.state === 'found' && results.v17eFound.close
+    && results.v17eFound.bannerId === foundTargetId,
+    'a found head should show the compact found banner for that same target, got ' + JSON.stringify(results.v17eFound));
+  expect(/Allerede i samlingen/i.test(results.v17eFound.text)
+    && results.v17eFound.text.indexOf(ISOLATED_TARGET.name) !== -1
+    && /(m|km) (unna|away)/.test(results.v17eFound.text) && !/din\./.test(results.v17eFound.text),
+    'the found banner should show tag + its own name + distance, got "' + results.v17eFound.text + '"');
   expect(results.v17eFound.lines <= 2 && results.v17eFound.height <= 84,
     'the found banner must stay compact (max 2 lines), got ' + JSON.stringify(results.v17eFound));
   expect(results.v17eFound.cta === 'Vis i samlingen',
@@ -2525,28 +2574,22 @@ try {
   expect(results.v17eFound.toggleBottom <= results.v17eFound.tabTop + 1,
     'the peek ^ toggle must not be clipped by the tab bar, got ' + JSON.stringify(results.v17eFound));
 
-  // Descarte con ×: no vuelve mientras se siga dentro del radio.
+  // × limpia el objetivo explícito: barra oculta y modo búsqueda cerrado.
   await browser.evaluate(`document.getElementById('map-near-close').click(), true`);
-  await sleep(400);
-  const afterCloseHidden = await browser.evaluate(`document.getElementById('map-near-banner').hidden`);
-  const nearFixInject = `(window.__gpsCbs || []).forEach(cb => cb({ coords: { latitude: ${metersNorth(ISOLATED_TARGET, PROXIMITY.near).lat}, longitude: ${metersNorth(ISOLATED_TARGET, PROXIMITY.near).lng}, accuracy: 4 }, timestamp: Date.now() }))`;
-  await browser.evaluate(nearFixInject);
-  await sleep(1200);
-  results.v17eDismiss = await browser.evaluate(`({ hidden: document.getElementById('map-near-banner').hidden })`);
-  expect(afterCloseHidden === true && results.v17eDismiss.hidden === true,
-    'dismissing the found notice must keep it hidden while inside the radius, got ' + JSON.stringify(results.v17eDismiss));
+  await sleep(500);
+  results.v17eDismiss = await browser.evaluate(`(() => ({
+    hidden: document.getElementById('map-near-banner').hidden,
+    searchMode: !!document.querySelector('.map-screen.is-search-mode')
+  }))()`);
+  expect(results.v17eDismiss.hidden === true && results.v17eDismiss.searchMode === false,
+    'closing the target notice must clear the active «Let her» target, got ' + JSON.stringify(results.v17eDismiss));
 
-  // Salir del radio y volver: se reactiva.
-  await browser.evaluate(`(window.__gpsCbs || []).forEach(cb => cb({ coords: { latitude: ${metersNorth(ISOLATED_TARGET, 400).lat}, longitude: ${metersNorth(ISOLATED_TARGET, 400).lng}, accuracy: 4 }, timestamp: Date.now() }))`);
-  await sleep(1200);
-  await browser.evaluate(nearFixInject);
-  const reactivated = await browser.waitFor(`(() => {
+  // Swipe hacia abajo: vuelve a iniciarse el objetivo y se descarta igualmente.
+  await startFoundSearch();
+  await browser.waitFor(`(() => {
     const b = document.getElementById('map-near-banner');
     return Boolean(b && !b.hidden && b.dataset.state === 'found');
   })()`, 8000);
-  expect(reactivated, 'leaving the radius and coming back should show the notice again');
-
-  // Swipe hacia abajo: descarta.
   await browser.evaluate(`(() => {
     const banner = document.getElementById('map-near-banner');
     const r = banner.getBoundingClientRect();
@@ -2877,6 +2920,188 @@ try {
     '«Vis nærmeste hoder» should return to the heads area with all collections, got ' + JSON.stringify(results.f17Nearest));
   await browser.evaluate(`document.getElementById('map-search-pill-close')?.click(); true`);
 
+  // 14. F18 · «Let her» ancla la tarjeta a SU cabeza: otra cabeza ya encontrada
+  // cerca del GPS no puede pisar el aviso, y la tarjeta no se solapa con los
+  // controles GPS en 390×844.
+  const f18Found = data.points.find(point => point.name === 'Hidragaten');
+  const f18Far = data.points.find(point => point.name === 'Hommefjellet');
+  expect(Boolean(f18Found && f18Far), 'F18 needs Hidragaten and Hommefjellet in the catalogue');
+  // Sembrar el hallazgo ANTES de que arranque la app, con un init script: así el
+  // autoguardado de la página actual no puede pisar el estado de prueba.
+  const f18Seed = `(() => {
+    try {
+      const foundId = ${JSON.stringify(String(f18Found.id))};
+      localStorage.removeItem('jernhoder_app_v3');
+      // Clave real de progreso por capítulo: hiddenheads_progress_v1.<chapter>.
+      localStorage.setItem('hiddenheads_progress_v1.flekkefjord', JSON.stringify({
+        chapter: 'flekkefjord',
+        parentBrand: 'hiddenheads',
+        total: 107,
+        foundCount: 1,
+        foundHeadIds: [foundId],
+        updatedAt: new Date().toISOString()
+      }));
+    } catch (error) { /* almacenamiento opcional */ }
+  })();`;
+  const initScript = await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: f18Seed });
+  await browser.send('Emulation.setGeolocationOverride', {
+    latitude: metersNorth(f18Found, 3).lat,
+    longitude: metersNorth(f18Found, 3).lng,
+    accuracy: 4
+  });
+  await browser.goto(`${base}${appPath}?field=0`);
+  if (initScript && initScript.identifier) {
+    await browser.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: initScript.identifier });
+  }
+  await browser.evaluate(`window.__permState = 'granted'; window.__geoReal = true; true`);
+  expect(await patchLeaflet(), 'F18 page should expose Leaflet before mounting the map');
+  expect(await openMapScreen(), 'F18 map screen should mount Leaflet');
+  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length > 0`, 12000);
+  await sleep(1300);
+  await browser.evaluate(`(window.__gpsCbs || []).forEach(cb => cb({ coords: { latitude: ${metersNorth(f18Found, 3).lat}, longitude: ${metersNorth(f18Found, 3).lng}, accuracy: 4 }, timestamp: Date.now() }))`);
+  await sleep(900);
+  const f18PopupOpened = await browser.evaluate(`(() => {
+    const map = window.__testMap;
+    let opened = false;
+    let markers = 0;
+    map.eachLayer(layer => {
+      if (typeof layer.getLatLng === 'function') markers += 1;
+      if (opened || typeof layer.getLatLng !== 'function') return;
+      const ll = layer.getLatLng();
+      if (Math.abs(ll.lat - ${Number(f18Far.latitude)}) < 1e-5 && Math.abs(ll.lng - ${Number(f18Far.longitude)}) < 1e-5) {
+        if (typeof layer.openPopup === 'function') layer.openPopup();
+        else layer.fire('click');
+        opened = true;
+      }
+    });
+    return JSON.stringify({ opened, markers, glyphs: document.querySelectorAll('.search-zone-glyph').length });
+  })()`);
+  results.f18Popup = JSON.parse(f18PopupOpened);
+  const f18PopupReady = await browser.waitFor(`(() => {
+    const popup = document.querySelector('.leaflet-popup-content [data-head-id]');
+    return Boolean(popup) && popup.getAttribute('data-head-id') === ${JSON.stringify(String(f18Far.id))};
+  })()`, 8000);
+  expect(f18PopupReady,
+    'F18 should open the far unfound Hommefjellet popup, got ' + JSON.stringify(results.f18Popup));
+  await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-hike-head]')?.click(), true`);
+  const f18BarReady = await browser.waitFor(`(() => {
+    const banner = document.getElementById('map-near-banner');
+    const text = document.getElementById('map-near-text')?.textContent || '';
+    return Boolean(banner && !banner.hidden) && text.indexOf(${JSON.stringify(f18Far.name)}) !== -1;
+  })()`, 12000);
+  await sleep(600);
+  results.f18Target = await browser.evaluate(`(() => {
+    const banner = document.getElementById('map-near-banner');
+    const text = (document.getElementById('map-near-text')?.textContent || '').replace(/\\s+/g, ' ').trim();
+    const cta = document.getElementById('map-near-open');
+    const bannerRect = banner.getBoundingClientRect();
+    const gps = document.querySelector('.map-gps-controls');
+    const gpsRect = gps.getBoundingClientRect();
+    const gpsStyle = gps ? getComputedStyle(gps) : null;
+    const overlap = gpsStyle && gpsStyle.display !== 'none'
+      ? Math.max(0, Math.min(bannerRect.right, gpsRect.right) - Math.max(bannerRect.left, gpsRect.left))
+        * Math.max(0, Math.min(bannerRect.bottom, gpsRect.bottom) - Math.max(bannerRect.top, gpsRect.top))
+      : 0;
+    return {
+      text,
+      state: banner.dataset.state,
+      headId: banner.dataset.headId || '',
+      ctaDisabled: Boolean(cta && cta.disabled),
+      gpsDisplay: gpsStyle ? gpsStyle.display : '',
+      overlapArea: Math.round(overlap),
+      searchMode: !!document.querySelector('.map-screen.is-search-mode')
+    };
+  })()`);
+  expect(f18BarReady && results.f18Target.state === 'near'
+    && results.f18Target.headId === String(f18Far.id),
+    'the bottom card must belong to the «Let her» target (Hommefjellet), got ' + JSON.stringify(results.f18Target));
+  expect(results.f18Target.text.indexOf('Hommefjellet') !== -1
+    && results.f18Target.text.indexOf('Hidragaten') === -1
+    && !/allerede i samlingen/i.test(results.f18Target.text),
+    'another found head must never overwrite the target card, got "' + results.f18Target.text + '"');
+  expect(results.f18Target.ctaDisabled === true,
+    'check-in must stay locked while the target is > 5 m away, got ' + JSON.stringify(results.f18Target));
+  expect(results.f18Target.gpsDisplay === 'none' || results.f18Target.overlapArea === 0,
+    'the target card must not overlap the GPS controls at 390×844, got ' + JSON.stringify(results.f18Target));
+  // La posición GPS junto a Hidragaten (encontrada) no debe pisar el objetivo.
+  await browser.evaluate(`(window.__gpsCbs || []).forEach(cb => cb({ coords: { latitude: ${metersNorth(f18Found, 2).lat}, longitude: ${metersNorth(f18Found, 2).lng}, accuracy: 4 }, timestamp: Date.now() }))`);
+  await sleep(900);
+  results.f18StillTarget = await browser.evaluate(`(() => ({
+    text: (document.getElementById('map-near-text')?.textContent || '').replace(/\\s+/g, ' ').trim(),
+    headId: document.getElementById('map-near-banner')?.dataset.headId || '',
+    state: document.getElementById('map-near-banner')?.dataset.state || '',
+    hidden: document.getElementById('map-near-banner')?.hidden
+  }))()`);
+  expect(results.f18StillTarget.hidden !== true
+    && results.f18StillTarget.headId === String(f18Far.id)
+    && results.f18StillTarget.text.indexOf('Hidragaten') === -1,
+    'a GPS fix over a different found head must not replace the target card, got ' + JSON.stringify(results.f18StillTarget));
+  // × limpia el objetivo activo.
+  await browser.evaluate(`document.getElementById('map-near-close').click(), true`);
+  await sleep(450);
+  results.f18Closed = await browser.evaluate(`(() => ({
+    hidden: document.getElementById('map-near-banner').hidden,
+    searchMode: !!document.querySelector('.map-screen.is-search-mode')
+  }))()`);
+  expect(results.f18Closed.hidden === true && results.f18Closed.searchMode === false,
+    'closing the target card must clear the active «Let her» target, got ' + JSON.stringify(results.f18Closed));
+  // Caso legítimo: «Let her» sobre una cabeza YA encontrada (su ficha ahora
+  // también ofrece Let her) muestra SU aviso de «Allerede i samlingen».
+  const f18FoundPopupOpen = await browser.evaluate(`(() => {
+    const map = window.__testMap;
+    let opened = false;
+    map.eachLayer(layer => {
+      if (opened || typeof layer.getLatLng !== 'function') return;
+      const ll = layer.getLatLng();
+      if (Math.abs(ll.lat - ${Number(f18Found.latitude)}) < 1e-5 && Math.abs(ll.lng - ${Number(f18Found.longitude)}) < 1e-5) {
+        if (typeof layer.openPopup === 'function') layer.openPopup();
+        else layer.fire('click');
+        opened = true;
+      }
+    });
+    return opened;
+  })()`);
+  const f18FoundPopupReady = await browser.waitFor(`(() => {
+    const popup = document.querySelector('.leaflet-popup-content [data-head-id]');
+    return Boolean(popup) && popup.getAttribute('data-head-id') === ${JSON.stringify(String(f18Found.id))}
+      && Boolean(document.querySelector('.leaflet-popup-content [data-share-head]'))
+      && Boolean(document.querySelector('.leaflet-popup-content [data-hike-head]'));
+  })()`, 8000);
+  results.f18FoundPopup = await browser.evaluate(`(() => ({
+    share: (document.querySelector('.leaflet-popup-content [data-share-head]')?.textContent || '').trim(),
+    hike: (document.querySelector('.leaflet-popup-content [data-hike-head]')?.textContent || '').trim()
+  }))()`);
+  expect(f18FoundPopupOpen && f18FoundPopupReady
+    && results.f18FoundPopup.share === 'Del oppdagelsen'
+    && results.f18FoundPopup.hike === 'Let her',
+    'a found ficha should offer «Del oppdagelsen» and «Let her», got ' + JSON.stringify(results.f18FoundPopup));
+  await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-hike-head]').click(), true`);
+  const f18FoundReady = await browser.waitFor(`(() => {
+    const banner = document.getElementById('map-near-banner');
+    const text = document.getElementById('map-near-text')?.textContent || '';
+    return Boolean(banner && !banner.hidden) && banner.dataset.state === 'found'
+      && banner.dataset.headId === ${JSON.stringify(String(f18Found.id))}
+      && text.indexOf(${JSON.stringify(f18Found.name)}) !== -1;
+  })()`, 8000);
+  results.f18FoundTarget = await browser.evaluate(`(() => ({
+    text: (document.getElementById('map-near-text')?.textContent || '').replace(/\\s+/g, ' ').trim(),
+    headId: document.getElementById('map-near-banner')?.dataset.headId || '',
+    cta: (document.getElementById('map-near-open')?.textContent || '').trim()
+  }))()`);
+  expect(f18FoundReady && results.f18FoundTarget.headId === String(f18Found.id)
+    && /allerede i samlingen/i.test(results.f18FoundTarget.text)
+    && results.f18FoundTarget.text.indexOf('Hommefjellet') === -1,
+    'a found target must show its own «Allerede i samlingen» notice, got ' + JSON.stringify(results.f18FoundTarget));
+  await browser.evaluate(`document.getElementById('map-near-close').click(), true`);
+  await sleep(350);
+  // Limpiar cualquier popup huérfano de la simulación para no ensuciar el resto
+  // de la suite (los marcadores se redibujan al cambiar de objetivo).
+  await browser.evaluate(`(() => {
+    try { window.__testMap?.closePopup(); } catch (error) { /* sin popup */ }
+    document.querySelectorAll('.leaflet-popup').forEach(element => element.remove());
+    return true;
+  })()`);
+
   // 12b. F15 · La cámara se mueve de verdad al filtrar y buscar (getBounds/getCenter).
   await browser.evaluate(`(() => {
     ['[data-map-collection="Alle"]', '[data-map-zone="Alle"]', '[data-status="Alle"]', '[data-access="Alle"]']
@@ -2930,7 +3155,6 @@ try {
   expect(searchCameraReady && results.searchCamera.inside > 0 && results.searchCamera.highlighted > 0,
     'Utforsk search + jump to map should frame the matching heads, got ' + JSON.stringify(results.searchCamera));
 
-  // Tocar una tarjeta de Utforsk: mapa centrado en su coordenada real + popup.
   await browser.evaluate(`document.querySelector('[data-jump="utforsk"]').click(), true`);
   await sleep(500);
   const cardHeadId = await browser.evaluate(`(document.querySelector('#head-grid [data-head]')?.dataset.head) || ''`);
