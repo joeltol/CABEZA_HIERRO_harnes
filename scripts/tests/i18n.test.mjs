@@ -1,29 +1,50 @@
-// i18n + onboarding: autodetección, selector NO|EN, textos EN y CTAs de
-// instalar/cuenta. El idioma del navegador headless se fija con `lang`.
+// i18n: NO/EN completos en la UX F21 (4 pestañas, Utforsk, Kart, Samling, Profil),
+// sin fugas de noruego en EN ni vocabulario de senderismo. Incluye relieve F14/F19/F20.
 // Usage: node i18n.test.mjs <file-url> [port-offset]
-import fs from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
 import { createChecks, openBrowser, sleep } from './lib/cdp.mjs';
 
 const APP = process.argv[2];
 if (!APP) throw new Error('usage: node i18n.test.mjs <file-url> [port-offset]');
-const PORT = 9350 + (Number(process.argv[3]) || 0);
-// F14: el diccionario EN vive en assets/i18n/en.js y se carga de forma síncrona
-// con <script> antes del runtime. La prueba NO lo inyecta como stub: verifica la
-// carga real (también en src/app.html vía ../assets y en file://).
-const EN_DICT_KEYS = (() => {
-  const sandbox = { window: {} };
-  vm.runInNewContext(fs.readFileSync(path.resolve('assets/i18n/en.js'), 'utf8'), sandbox);
-  return Object.keys(sandbox.window.__HH_I18N_EN || {});
-})();
-
+const PORT = 9400 + (Number(process.argv[3]) || 0);
 const checks = createChecks();
 const { expect } = checks;
 const results = { app: APP };
 
+// Palabras/etiquetas noruegas que jamás deben aparecer en la interfaz EN.
+const NO_LEAK = /Tilbake|Lukk|Lagre|Angre|Fjernet|Gjenopprettet|Ingen lagrede|Trykk på|Utforsk hoder|Innstillinger|Konto og synkronisering|Personvern og dine data|Om Jernhoder|Installer appen|Logg inn|Min profil|Min samling|Milepæler|Nærmest|Ikke funnet|Kolleksjon|Adkomst|Område|Nullstill|Vis flere|Skjulte skulpturer|Start jakten|Utforsk kartet|Følg ledetrådene|Samle og del|Velkommen|Hodejakt i regionen|Støttespillere|Ønskeliste|Planlegging|Fellesskap|Søk sted|Personlig notat|Finn denne|Neste|Tilbake|Fjern fra|Lagt til|Lagret|Funnet|Filtre|Mangler|Samlingen|Hjem|Turer|Turgåer|Reiseliste/;
+
+// Textos visibles clave de la pantalla; ignora nombres propios de cabezas/zonas.
+async function screenText(browser) {
+  return browser.evaluate(`(() => {
+    const selectors = [
+      '.tab-item', '.screen-title', '.section-label', '.chip', '.pill-badge', '.seg-btn', '.nav-top > span',
+      '.explore-name', '.explore-meta', '.explore-hint', '#explore-count', '.explore-more', '.explore-map-fab',
+      '.profile-row b', '.profile-row .xs', '.profile-head b', '.profile-head .xs', '.profile-version', '#app-version',
+      '.samling-main b', '.samling-main .xs', '.samling-empty', '.samling-row', '#samling-progress .small', '#samling-progress .xs',
+      '.filter-label', '.filter-sheet-card b', '.filter-sheet-card .chip', '.filter-actions .btn',
+      '.map-chips-row .chip', '.map-pill', '#map-search-input', '.map-search-submit', '.map-search-pill',
+      '.head-popup-name', '.head-popup-zone', '.head-popup-actions .btn', '.head-popup-meta', '.head-popup-coords',
+      '.welcome-title', '.welcome-sub', '.welcome-step b', '.welcome-step span', '.welcome-kicker', '#welcome-start',
+      '.install-cta b', '.install-cta span', '.account-actions .btn', '#account-card .small', '#account-card .xs',
+      '.transfer-code', '#install-sheet-title', '#install-sheet-ok', '#filter-sheet-title',
+      '.explore-found', '.head-popup-kicker', '.map-search-notice b', '.map-search-notice p', '.map-search-notice .btn'
+    ].join(',');
+    const nodes = Array.from(document.querySelectorAll(selectors));
+    return nodes.filter(el => el && el.getClientRects().length > 0)
+      .map(el => (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim())
+      .filter(Boolean).join(' | ');
+  })()`);
+}
+async function recordScreen(browser, name) {
+  const text = await screenText(browser);
+  results['screen_' + name] = text.slice(0, 240);
+  const leaks = text.match(new RegExp(NO_LEAK.source, 'g')) || [];
+  expect(leaks.length === 0, 'Norwegian UI leaked in EN on «' + name + '»: ' + JSON.stringify(leaks) + ' — ' + text.slice(0, 220));
+  expect(!/\btur\b|turgå|reiseliste|turvisning/i.test(text), 'hiking vocabulary leaked on «' + name + '»: ' + text.slice(0, 200));
+}
+
 // ---------------------------------------------------------------------------
-// A. Navegador en noruego (nb-NO): NO por defecto, selector y CTAs visibles.
+// A. Navegador noruego (nb-NO): NO por defecto y EN completo sin fugas.
 // ---------------------------------------------------------------------------
 {
   const browser = await openBrowser({ url: APP, port: PORT, lang: 'nb-NO' });
@@ -31,458 +52,313 @@ const results = { app: APP };
     const initial = await browser.evaluate(`JSON.stringify({
       lang: document.documentElement.lang,
       title: (document.querySelector('.welcome-title')?.textContent || '').trim(),
-      steps: document.querySelectorAll('.welcome-step').length,
-      stepTitles: Array.from(document.querySelectorAll('.welcome-step b')).map(el => el.textContent.trim()),
-      startCta: (document.getElementById('welcome-start')?.textContent || '').trim(),
+      steps: Array.from(document.querySelectorAll('.welcome-step b')).map(el => el.textContent.trim()),
+      start: (document.getElementById('welcome-start')?.textContent || '').trim(),
       kicker: (document.querySelector('.welcome-kicker')?.textContent || '').trim(),
-      hasSelector: !!document.querySelector('.welcome-top [data-set-lang="no"]') && !!document.querySelector('.welcome-top [data-set-lang="en"]'),
+      selector: !!document.querySelector('.welcome-top [data-set-lang="no"]') && !!document.querySelector('.welcome-top [data-set-lang="en"]'),
       install: !!document.getElementById('welcome-install'),
       account: !!document.getElementById('welcome-account'),
       stored: localStorage.getItem('jernhoder_lang'),
       dictKeys: Object.keys(window.__HH_I18N_EN || {}).length,
       dictScript: (() => {
         const scripts = Array.from(document.querySelectorAll('script[src]'));
-        const i18nIndex = scripts.findIndex(s => /assets\\/i18n\\/en\\.js$/.test(s.getAttribute('src')));
-        const runtimeIndex = scripts.findIndex(s => /app-runtime\\.js$/.test(s.getAttribute('src')));
-        return { found: i18nIndex !== -1, beforeRuntime: i18nIndex !== -1 && runtimeIndex !== -1 && i18nIndex < runtimeIndex };
+        const i = scripts.findIndex(s => /assets\\/i18n\\/en\\.js$/.test(s.getAttribute('src')));
+        const r = scripts.findIndex(s => /app-runtime\\.js$/.test(s.getAttribute('src')));
+        return { found: i !== -1, before: i !== -1 && r !== -1 && i < r };
       })()
     })`).then(JSON.parse);
     results.initialNo = initial;
-    expect(initial.lang === 'nb-NO', 'a Norwegian browser should start in NO, got ' + initial.lang);
-    expect(initial.title === 'Skjulte skulpturer i virkelige omgivelser', 'welcome title should be the F20 hook in Norwegian, got ' + initial.title);
-    expect(initial.steps === 3 && initial.stepTitles.join('|') === 'Utforsk kartet|Følg ledetrådene|Samle og del',
-      'welcome should show the 3 onboarding steps in Norwegian, got ' + JSON.stringify(initial.stepTitles));
-    expect(/Start jakten/.test(initial.startCta) && /Jernhoder/.test(initial.kicker) && /HiddenHeads/.test(initial.kicker),
-      'welcome should offer the direct «Start jakten» CTA and Jernhoder · HiddenHeads context, got ' + JSON.stringify({ start: initial.startCta, kicker: initial.kicker }));
-    expect(initial.hasSelector, 'the NO | EN selector should be visible on the welcome screen');
-    expect(initial.install, 'the welcome screen should offer the Add-to-Home-Screen CTA');
-    expect(initial.account, 'the welcome screen should offer the account CTA');
-    expect(initial.stored === null || initial.stored === 'no', 'no stored language on first visit, got ' + initial.stored);
-    // F14: el diccionario EN debe cargarse de verdad, de forma síncrona y antes
-    // del runtime (nada de stub ni de fetch diferido).
-    expect(initial.dictScript.found && initial.dictScript.beforeRuntime,
-      'assets/i18n/en.js must load synchronously before app-runtime.js, got ' + JSON.stringify(initial.dictScript));
-    expect(initial.dictKeys >= EN_DICT_KEYS.length,
-      'window.__HH_I18N_EN must expose the full dictionary, got ' + initial.dictKeys + ' of ' + EN_DICT_KEYS.length);
-    // F18: textos nuevos del objetivo de «Let her» y distancias, sin noruego.
-    const f18En = await browser.evaluate(`JSON.stringify({
-      locked: window.__HH_I18N_EN['nearTargetLocked'],
-      ready: window.__HH_I18N_EN['nearTargetReady'],
-      meters: window.__HH_I18N_EN['distance.meters'],
-      km: window.__HH_I18N_EN['distance.kilometers']
-    })`).then(JSON.parse);
-    results.f18En = f18En;
-    expect(/^Locked/.test(f18En.locked) && /^Ready/.test(f18En.ready)
-      && /\{meters\} m away/.test(f18En.meters) && /\{km\} km away/.test(f18En.km)
-      && !/Låst|Klar|unna/.test([f18En.locked, f18En.ready, f18En.meters, f18En.km].join(' ')),
-      'the new Let-her/distance strings must be English, got ' + JSON.stringify(f18En));
-    // F19: textos nuevos de rol, Modo Campo y login de piloto, sin noruego.
-    const f19En = await browser.evaluate(`JSON.stringify({
-      role: window.__HH_I18N_EN['account.role'],
-      fieldMode: window.__HH_I18N_EN['access.fieldMode'],
-      admin: window.__HH_I18N_EN['access.admin'],
-      tools: window.__HH_I18N_EN['access.tools'],
-      pilotTitle: window.__HH_I18N_EN['pilot.accountTitle'],
-      pilotText: window.__HH_I18N_EN['pilot.accountText'],
-      pilotSubmit: window.__HH_I18N_EN['pilot.accountSubmit'],
-      pilotError: window.__HH_I18N_EN['pilot.accountError']
-    })`).then(JSON.parse);
-    results.f19En = f19En;
-    expect(f19En.role === 'Role' && f19En.fieldMode === 'Field mode' && f19En.admin === 'Admin' && f19En.tools === 'Tools'
-      && /pilot account/i.test(f19En.pilotTitle) && /Sign in with a pilot/.test(f19En.pilotText)
-      && /Sign in with account/.test(f19En.pilotSubmit) && /could not unlock the pilot/.test(f19En.pilotError)
-      && !/Rolle|Feltmodus|Verktøy|Logg inn|Kunne ikke/.test(Object.values(f19En).join(' ')),
-      'the new role/field/pilot strings must be English, got ' + JSON.stringify(f19En));
-    // F20: onboarding, Mer, GDPR y pictograma GPS en EN, sin noruego.
-    const f20En = await browser.evaluate(`JSON.stringify({
+    expect(initial.lang === 'nb-NO' && initial.title === 'Skjulte skulpturer i virkelige omgivelser'
+      && initial.steps.join('|') === 'Utforsk kartet|Følg ledetrådene|Samle og del'
+      && /Start jakten/.test(initial.start) && /Jernhoder/.test(initial.kicker) && /HiddenHeads/.test(initial.kicker)
+      && initial.selector && initial.install && initial.account && (initial.stored === null || initial.stored === 'no'),
+      'NO welcome should be complete and step-based, got ' + JSON.stringify(initial));
+    expect(initial.dictScript.found && initial.dictScript.before, 'assets/i18n/en.js must load synchronously before app-runtime.js, got ' + JSON.stringify(initial.dictScript));
+    expect(initial.dictKeys >= 540, 'the EN dictionary must be complete, got ' + initial.dictKeys + ' keys');
+
+    const enKeys = await browser.evaluate(`JSON.stringify({
+      tabProfil: window.__HH_I18N_EN['tab.profil'],
       welcomeTitle: window.__HH_I18N_EN['welcome.title'],
       step1: window.__HH_I18N_EN['welcome.step1Title'],
       step2: window.__HH_I18N_EN['welcome.step2Title'],
       step3: window.__HH_I18N_EN['welcome.step3Title'],
       start: window.__HH_I18N_EN['welcome.start'],
-      mer: window.__HH_I18N_EN['mer.title'],
-      plan: window.__HH_I18N_EN['mer.planTitle'],
-      about: window.__HH_I18N_EN['mer.aboutTitle'],
-      settings: window.__HH_I18N_EN['mer.settingsTitle'],
+      filters: window.__HH_I18N_EN['explore.filters'],
+      nearest: window.__HH_I18N_EN['explore.nearest'],
+      nearNone: window.__HH_I18N_EN['explore.nearNone'],
+      more: window.__HH_I18N_EN['explore.more'],
+      mapCta: window.__HH_I18N_EN['explore.mapCta'],
+      savedAdd: window.__HH_I18N_EN['saved.add'],
+      savedRemove: window.__HH_I18N_EN['saved.remove'],
+      savedRemoved: window.__HH_I18N_EN['saved.removed'],
+      savedUndo: window.__HH_I18N_EN['saved.undo'],
+      savedEmptyTitle: window.__HH_I18N_EN['saved.emptyTitle'],
+      savedEmptyText: window.__HH_I18N_EN['saved.emptyText'],
+      savedRestored: window.__HH_I18N_EN['saved.restored'],
+      collectionTitle: window.__HH_I18N_EN['collection.title'],
+      collectionSaved: window.__HH_I18N_EN['collection.saved'],
+      profileTitle: window.__HH_I18N_EN['profile.title'],
+      rowSettings: window.__HH_I18N_EN['profile.settingsRow'],
+      rowAccount: window.__HH_I18N_EN['profile.accountRow'],
+      rowAbout: window.__HH_I18N_EN['profile.aboutRow'],
+      rowPrivacy: window.__HH_I18N_EN['profile.privacyRow'],
+      rowInstall: window.__HH_I18N_EN['profile.installRow'],
+      guestCta: window.__HH_I18N_EN['profile.guestCta'],
+      kontoTitle: window.__HH_I18N_EN['konto.title'],
+      privacyTitle: window.__HH_I18N_EN['privacy.title'],
+      aboutTitle: window.__HH_I18N_EN['about.title'],
+      aboutChristian: window.__HH_I18N_EN['about.christian'],
+      settingsTitle: window.__HH_I18N_EN['settings.title'],
+      layerToggle: window.__HH_I18N_EN['map.layerToggle'],
+      gpsOff: window.__HH_I18N_EN['map.gpsAriaOff'],
+      gpsActive: window.__HH_I18N_EN['map.gpsAriaActive'],
+      gpsTurnOff: window.__HH_I18N_EN['map.gpsAriaTurnOff'],
+      filterCollection: window.__HH_I18N_EN['filter.collection'],
+      filterClear: window.__HH_I18N_EN['filter.clear'],
+      filterClose: window.__HH_I18N_EN['filter.close'],
       gdprExport: window.__HH_I18N_EN['gdpr.export'],
       gdprDelete: window.__HH_I18N_EN['gdpr.delete'],
       gdprBody: window.__HH_I18N_EN['gdpr.deleteBody'],
       gdprConfirm: window.__HH_I18N_EN['gdpr.deleteConfirm'],
-      gpsOff: window.__HH_I18N_EN['map.gpsAriaOff'],
-      gpsActive: window.__HH_I18N_EN['map.gpsAriaActive'],
-      gpsTurnOff: window.__HH_I18N_EN['map.gpsAriaTurnOff'],
-      wishUndo: window.__HH_I18N_EN['wish.undo'],
-      wishRemoved: window.__HH_I18N_EN['wish.removed'],
-      wishProgress: window.__HH_I18N_EN['wish.zoneProgress'],
-      wishPending: window.__HH_I18N_EN['wish.pending']
+      role: window.__HH_I18N_EN['account.role'],
+      fieldMode: window.__HH_I18N_EN['access.fieldMode'],
+      admin: window.__HH_I18N_EN['access.admin'],
+      pilotTitle: window.__HH_I18N_EN['pilot.accountTitle']
     })`).then(JSON.parse);
-    results.f20En = f20En;
-    expect(f20En.welcomeTitle === 'Hidden sculptures in real places' && f20En.step1 === 'Explore the map'
-      && f20En.step2 === 'Follow the clues' && f20En.step3 === 'Collect and share' && f20En.start === 'Start exploring'
-      && f20En.mer === 'More' && f20En.plan === 'Planning & community' && f20En.about === 'About & region'
-      && f20En.settings === 'Settings, account & GDPR'
-      && /Download my data/.test(f20En.gdprExport) && /Close account and delete/.test(f20En.gdprDelete)
-      && /cannot be undone/i.test(f20En.gdprBody) && /Close account and delete everything/.test(f20En.gdprConfirm)
-      && f20En.gpsOff === 'Turn on GPS' && /^My location/.test(f20En.gpsActive) && f20En.gpsTurnOff === 'Turn off GPS'
-      && f20En.wishUndo === 'Undo' && /Removed from watchlist/.test(f20En.wishRemoved)
-      && /\{found\} of \{total\} heads/.test(f20En.wishProgress) && /^Not found yet$/.test(f20En.wishPending)
-      && !/Skjulte skulpturer|Utforsk kartet|Følg ledetrådene|Samle og del|Start jakten|Last ned|Lukk kontoen|Slå på GPS|Min posisjon|Angre|Fjernet fra/.test(Object.values(f20En).join(' ')),
-      'the new F20/F21 strings must be fully English, got ' + JSON.stringify(f20En));
+    results.enKeys = enKeys;
+    expect(enKeys.tabProfil === 'Profile' && enKeys.welcomeTitle === 'Hidden sculptures in real places'
+      && enKeys.step1 === 'Explore the map' && enKeys.step2 === 'Follow the clues' && enKeys.step3 === 'Collect and share'
+      && enKeys.start === 'Start exploring'
+      && enKeys.filters === 'Filters' && enKeys.nearest === 'Nearest' && enKeys.mapCta === 'Map'
+      && /^No heads nearby yet · Explore Jernhoder in Flekkefjord$/.test(enKeys.nearNone)
+      && /^Show more \(\{shown\} of \{total\}\)$/.test(enKeys.more)
+      && enKeys.savedAdd === 'Save' && /Remove from Saved/.test(enKeys.savedRemove) && /Removed from Saved/.test(enKeys.savedRemoved)
+      && enKeys.savedUndo === 'Undo' && /No saved heads yet/.test(enKeys.savedEmptyTitle) && /Tap ♡/.test(enKeys.savedEmptyText)
+      && /Restored to Saved/.test(enKeys.savedRestored)
+      && enKeys.collectionTitle === 'Collection' && enKeys.collectionSaved === 'Saved' && enKeys.profileTitle === 'Profile'
+      && enKeys.rowSettings === 'Settings' && enKeys.rowAccount === 'Account & sync' && enKeys.rowAbout === 'About Jernhoder & HiddenHeads'
+      && enKeys.rowPrivacy === 'Privacy & your data' && enKeys.rowInstall === 'Install the app' && /Sign in/.test(enKeys.guestCta)
+      && enKeys.kontoTitle === 'Account & sync' && enKeys.privacyTitle === 'Privacy & your data'
+      && enKeys.aboutTitle === 'About Jernhoder & HiddenHeads' && /Christian Sunde/.test(enKeys.aboutChristian)
+      && enKeys.settingsTitle === 'Settings' && /\{style\}/.test(enKeys.layerToggle)
+      && enKeys.gpsOff === 'Turn on GPS' && /^My location$/.test(enKeys.gpsActive) && enKeys.gpsTurnOff === 'Turn off GPS'
+      && enKeys.filterCollection === 'Collection' && enKeys.filterClear === 'Reset' && enKeys.filterClose === 'Close'
+      && /Download my data/.test(enKeys.gdprExport) && /Close account and delete/.test(enKeys.gdprDelete)
+      && /cannot be undone/i.test(enKeys.gdprBody) && /Close account and delete everything/.test(enKeys.gdprConfirm)
+      && enKeys.role === 'Role' && enKeys.fieldMode === 'Field mode' && enKeys.admin === 'Admin' && /pilot account/i.test(enKeys.pilotTitle)
+      && !/Skjulte skulpturer|Utforsk kartet|Følg ledetrådene|Samle og del|Start jakten|Last ned|Lukk kontoen|Slå på GPS|Min posisjon|Angre|Fjernet|Ingen lagrede|Nærmest|Filtre|Innstillinger|Personvern|Om Jernhoder|Installer appen|Logg inn|Milepæler|Funnet|Lagret|Tilbake|Lukk/.test(Object.values(enKeys).join(' ')),
+      'the EN dictionary must be fully English for all F21 strings, got ' + JSON.stringify(enKeys));
 
-    // Cambiar a EN desde la bienvenida, sin recargar.
+    // --- Cambiar a EN desde la bienvenida ---
     await browser.evaluate(`document.querySelector('.welcome-top [data-set-lang="en"]').click()`);
-    await sleep(450);
-    const en = await browser.evaluate(`JSON.stringify({
-      lang: document.documentElement.lang,
-      stored: localStorage.getItem('jernhoder_lang'),
+    await sleep(550);
+    const enWelcome = await browser.evaluate(`JSON.stringify({
+      lang: document.documentElement.lang, stored: localStorage.getItem('jernhoder_lang'),
       title: (document.querySelector('.welcome-title')?.textContent || '').trim(),
-      stepsEn: Array.from(document.querySelectorAll('.welcome-step b')).map(el => el.textContent.trim()),
-      start: document.body.textContent.includes('Start exploring'),
+      steps: Array.from(document.querySelectorAll('.welcome-step b')).map(el => el.textContent.trim()),
+      start: (document.getElementById('welcome-start')?.textContent || '').trim(),
       install: document.body.textContent.includes('Add to Home Screen'),
       account: document.body.textContent.includes('Create account / Sign in'),
-      navNo: /Min samling|Min profil|Filtrer hoder|Milepæler|Hodejakt|Skjulte skulpturer|Utforsk kartet|Følg ledetrådene|Samle og del|Start jakten/.test(document.body.textContent)
+      leak: /Skjulte skulpturer|Start jakten|Utforsk kartet/.test(document.body.textContent)
     })`).then(JSON.parse);
-    results.welcomeEn = en;
-    expect(en.lang === 'en', 'switching to EN should set document lang, got ' + en.lang);
-    expect(en.stored === 'en', 'the manual language choice should persist, got ' + en.stored);
-    expect(en.title === 'Hidden sculptures in real places', 'welcome title should be the F20 hook in English, got ' + en.title);
-    expect(en.stepsEn.join('|') === 'Explore the map|Follow the clues|Collect and share',
-      'welcome steps should be English, got ' + JSON.stringify(en.stepsEn));
-    expect(en.start, 'welcome start should be English');
-    expect(en.install, 'the install CTA should be English');
-    expect(en.account, 'the account CTA should be English');
-    expect(!en.navNo, 'no key Norwegian strings should remain on the welcome screen in EN');
+    results.welcomeEn = enWelcome;
+    expect(enWelcome.lang === 'en' && enWelcome.stored === 'en' && enWelcome.title === 'Hidden sculptures in real places'
+      && enWelcome.steps.join('|') === 'Explore the map|Follow the clues|Collect and share' && /Start exploring/.test(enWelcome.start)
+      && enWelcome.install && enWelcome.account && !enWelcome.leak,
+      'welcome EN should be complete, got ' + JSON.stringify(enWelcome));
+    await browser.evaluate(`document.getElementById('welcome-start').click()`);
+    await browser.waitFor(`document.querySelectorAll('#head-grid [data-head]').length === 8`, 10000);
+    await sleep(600);
 
-    // Filtros en EN.
-    await browser.evaluate(`document.querySelector('[data-jump="filtre"]').click()`);
-    await sleep(450);
-    const filters = await browser.evaluate(`JSON.stringify({
-      title: (document.querySelector('.nav-top')?.textContent || ''),
-      body: document.body.textContent.includes('Filter heads')
-        && document.body.textContent.includes('Access')
-        && document.body.textContent.includes('Trail & terrain')
-        && document.body.textContent.includes('Demanding')
-        && document.body.textContent.includes('Near me')
-        && document.body.textContent.includes('Not found')
-        && document.body.textContent.includes('Found')
-    })`).then(JSON.parse);
-    results.filters = filters;
-    expect(/Filter heads/.test(filters.title), 'filter title should be English, got ' + filters.title);
-    expect(filters.body, 'filter sections should be English');
-
-    // F20 · pestaña Mer → Min profil en EN.
-    await browser.evaluate(`document.querySelector('[data-jump="mer"]').click()`);
-    await sleep(450);
-    const merEn = await browser.evaluate(`JSON.stringify({
-      title: (document.querySelector('.screen-title')?.textContent || '').trim(),
-      cards: Array.from(document.querySelectorAll('.mer-screen .card-interactive')).map(el => el.dataset.nav),
-      labels: Array.from(document.querySelectorAll('.mer-screen .card-interactive b')).map(el => el.textContent.trim())
-    })`).then(JSON.parse);
-    results.merEn = merEn;
-    expect(merEn.title === 'More' && merEn.cards.join(',') === 'profil,planlegging,om,innstillinger',
-      'the Mer menu should list the 4 sections in English, got ' + JSON.stringify(merEn));
-    await browser.evaluate(`document.getElementById('mer-profile').click()`);
+    // --- Utforsk EN ---
+    const tabsEn = await browser.evaluate(`Array.from(document.querySelectorAll('.tab-item')).map(t => ({ route: t.dataset.route, label: t.innerText.replace(/\\s+/g, ' ').replace(/\\s*\\d+$/, '').trim() }))`);
+    results.tabsEn = tabsEn;
+    expect(tabsEn.map(t => t.label).join('|') === 'Explore|Map|Collection|Profile', 'tabs must be EN, got ' + JSON.stringify(tabsEn));
+    const exploreEn = await browser.evaluate(`(() => {
+      const cards = Array.from(document.querySelectorAll('#head-grid [data-head]'));
+      return {
+        cards: cards.length,
+        hint: (document.getElementById('explore-hint')?.textContent || '').trim(),
+        more: (document.getElementById('explore-more-btn')?.textContent || '').trim(),
+        chips: Array.from(document.querySelectorAll('.explore-chips .chip')).map(el => el.innerText.trim()),
+        heartAria: cards[0]?.querySelector('[data-save-head]')?.getAttribute('aria-label') || '',
+        saveLabel: cards[0]?.querySelector('[data-save-head]')?.title || ''
+      };
+    })()`);
+    results.exploreEn = exploreEn;
+    expect(exploreEn.cards === 8 && exploreEn.hint === 'No heads nearby yet · Explore Jernhoder in Flekkefjord'
+      && /^Show more \(8 of \d+\)$/.test(exploreEn.more) && exploreEn.chips.join('|') === 'Filters|Nearest|Not found|Easy'
+      && /^Save$/.test(exploreEn.heartAria) && /^Save$/.test(exploreEn.saveLabel),
+      'Utforsk EN should be fully English, got ' + JSON.stringify(exploreEn));
+    await recordScreen(browser, 'utforsk');
+    // Panel de filtros EN.
+    await browser.evaluate(`document.getElementById('explore-filters-btn').click()`);
     await sleep(550);
-    const profile = await browser.evaluate(`JSON.stringify({
-      title: (document.querySelector('.screen-title')?.textContent || ''),
-      milestones: document.body.textContent.includes('Milestones'),
-      language: document.body.textContent.includes('Language'),
-      install: !!document.getElementById('profil-install'),
-      back: !!document.querySelector('[data-back]'),
-      navNo: (document.body.textContent.match(/Min profil|Mine vurderinger|Milepæler|Språk/g) || [])
-    })`).then(JSON.parse);
-    results.profile = profile;
-    expect(/My profile/.test(profile.title) && profile.back, 'profile title should be English with a back button, got ' + JSON.stringify(profile));
-    expect(profile.milestones, 'Milestones should be translated');
-    expect(!profile.language && !profile.install, 'language and install belong to Settings, not My profile, got ' + JSON.stringify(profile));
-    expect(profile.navNo.length === 0, 'no key Norwegian strings should remain in the profile in EN, got ' + profile.navNo.join(', '));
-
-    // F13 · Contadores coherentes: cabecera del perfil, badge de Samling y
-    // progreso de Explorer (Milestones) muestran exactamente la misma cifra.
-    const counters = await browser.evaluate(`(() => {
-      const header = (document.querySelector('.stat-box b')?.textContent || '').trim();
-      const badge = (document.getElementById('nav-badge')?.textContent || '').trim();
-      const rows = Array.from(document.querySelectorAll('.achievement-row'));
-      const explorer = rows.find(row => /Explorer/.test(row.textContent || ''));
-      const progress = explorer ? (explorer.querySelector('.tabular')?.textContent || '').trim() : '';
-      return { header, badge, progress };
-    })()`);
-    results.counters = counters;
-    const headerNum = (counters.header.match(/^(\d+)/) || [])[1] || '';
-    const progressNum = (counters.progress.match(/^(\d+)/) || [])[1] || '';
-    expect(headerNum !== '' && headerNum === counters.badge,
-      'profile header and Samling badge counts should match, got ' + JSON.stringify(counters));
-    expect(headerNum !== '' && headerNum === progressNum,
-      'profile header and Explorer progress should match, got ' + JSON.stringify(counters));
-
-    // F20 · Subvistas de Mer sin fugas noruegas + guía de instalación en Ajustes.
-    const leakRe = /Tilpasninger|Reiseplan|Reiseliste|reiseliste|turgåer|turvisning|Støttespillere|Oppdag sammen|Høyere|Varsler|Avbryt|Planer for neste|Fullført|Nullstill|Sikkerhetskopi|Bekreftet turforhold|Minner fra turene|Felles opplevelser|Sammen om lokale|Utforsker i Flekkefjord|Lokal hodejeger|Skjulte skulpturer|Utforsk kartet|Følg ledetrådene|Samle og del|Start jakten|Lukk kontoen|Last ned mine data|Ønskeliste|Planlegging & fellesskap|Om prosjektet|Innstillinger, konto/;
-    for (const nav of ['profil', 'planlegging', 'om', 'innstillinger']) {
-      await browser.evaluate(`document.querySelector('[data-jump="${nav}"]')?.click()`);
-      await sleep(500);
-      const view = await browser.evaluate(`JSON.stringify({
-        title: (document.querySelector('.screen-title')?.textContent || '').trim(),
-        back: !!document.querySelector('[data-back]'),
-        leaks: (document.body.textContent.match(new RegExp(${JSON.stringify(leakRe.source)})) || [])
-      })`).then(JSON.parse);
-      results['view_' + nav] = view;
-      expect(view.title.length > 0 && view.back, 'Mer section «' + nav + '» should have a title and back button, got ' + JSON.stringify(view));
-      expect(view.leaks.length === 0, 'no Norwegian UI leaks in «' + nav + '» in EN, got ' + JSON.stringify(view));
-    }
-    // La guía de instalación abre con 2 pasos y se cierra limpiamente.
-    await browser.evaluate(`document.getElementById('settings-install').click()`);
-    const sheet = await browser.waitFor(`!!document.getElementById('install-sheet') && !document.getElementById('install-sheet').hidden`, 4000);
-    results.installSheet = await browser.evaluate(`JSON.stringify({
-      open: !document.getElementById('install-sheet')?.hidden,
-      steps: document.querySelectorAll('#install-sheet .install-steps li').length
-    })`).then(JSON.parse);
-    expect(sheet && results.installSheet.steps === 2,
-      'the install guide should open with 2 steps, got ' + JSON.stringify(results.installSheet));
-    await browser.evaluate(`document.getElementById('install-sheet-ok')?.click()`);
-    await sleep(200);
-
-    // F14 · Barrido de UI en EN: ningún control visible con noruego.
-    const scanUI = () => browser.evaluate(`(() => {
-      const WHITE = /Flekkefjord|Sentrum|Hidra|Andabeløy|Kyst|Brufjell|Gyland|Sira|Fjell|Knaben|Kvinesdal|Knabeheia|Åseral|Rødløper|Tollbodplassen|Christian Sunde|Sparebank|Jernhoder|HiddenHeads|Hidden Heads|GDPR/gi;
-      const LEAK = /(?:^|\\s)(Alle|Funnet|Ikke|Slå på|GPS av|samlinger|I gang|søsterappen|kapittel|Tilpasninger|Reiseplan|Støttespillere|Oppdag sammen|Lukk|Tilbake|Avbryt|Lagre|Vurderinger|Milepæler|Neste|Forrige|Ingen|Vis|Åpne|Feil|Venter|Slett|Tegnforklaring|Nærmeste|Lengde|Stigning|Anslått|Veibeskrivelse|Høydeprofil|Eksempelprofil|Last ned|Sjekk inn|Låst|Middels|Været)(?:$|\\s|[.,;:!?])/;
-      const nodes = document.querySelectorAll('button, h1, h2, .section-label, .chip, .pill-badge, .seg-btn, .sheet-legend span, .nav-top > span, .map-pill, .stat-box span, .guest-link, .welcome-title, .welcome-sub, .install-cta b, .install-cta span');
-      const bad = [];
-      nodes.forEach(node => {
-        let txt = (node.innerText || node.textContent || '').replace(/\\s+/g, ' ').trim();
-        if (!txt) return;
-        txt = ' ' + txt.replace(WHITE, ' ') + ' ';
-        if (/[æøåÆØÅ]/.test(txt) || LEAK.test(txt)) bad.push(txt.trim().slice(0, 90));
-      });
-      return bad;
-    })()`);
-    const recordScreen = async (name) => {
-      const leaks = await scanUI();
-      results['ui_' + name] = leaks;
-      expect(leaks.length === 0, 'no Norwegian UI controls in «' + name + '» in EN, got ' + JSON.stringify(leaks));
-    };
-
-    // F20 · Barrido extra de las 4 secciones de Mer en EN.
-    for (const nav of ['profil', 'planlegging', 'om', 'innstillinger']) {
-      await browser.evaluate(`document.querySelector('[data-jump="${nav}"]')?.click()`);
-      await sleep(450);
-      await recordScreen('mer_' + nav);
-    }
-    await browser.evaluate(`document.querySelector('[data-jump="profil"]')?.click()`);
-    await sleep(400);
-    await recordScreen('profil');
-    await browser.evaluate(`document.querySelector('[data-jump="velkommen"]')?.click()`);
+    await recordScreen(browser, 'filtro');
+    const panelEn = await browser.evaluate(`({ labels: Array.from(document.querySelectorAll('.filter-label')).map(el => el.textContent.trim()), apply: document.getElementById('filter-apply')?.textContent || '', zones: Array.from(document.querySelectorAll('#map-zone-chips [data-map-zone]')).map(el => el.dataset.mapZone) })`);
+    results.panelEn = panelEn;
+    expect(panelEn.labels.join('|') === 'Collection|Status|Access|Area' && /^Show \d+ heads$/.test(panelEn.apply) && panelEn.zones.includes('Gyland'),
+      'filter panel EN should be English with dynamic zones, got ' + JSON.stringify(panelEn));
+    await browser.evaluate(`document.getElementById('filter-sheet-close').click()`);
     await sleep(350);
-    await recordScreen('velkommen');
-    await browser.evaluate(`document.querySelector('[data-jump="utforsk"]')?.click()`);
-    await sleep(450);
-    await recordScreen('utforsk');
-    await browser.evaluate(`document.querySelector('[data-jump="kart"]')?.click()`);
-    await browser.waitFor(`!!document.getElementById('map-sheet') || !!document.querySelector('.sheet-legend')`, 8000);
-    await sleep(400);
-    await browser.evaluate(`(() => { const t = document.getElementById('sheet-toggle'); if (t && document.getElementById('sheet-body')?.hidden) t.click(); return true; })()`);
-    await sleep(450);
-    await recordScreen('kart');
-    // F14 · cajón inferior + chips + leyenda + estado GPS en inglés.
-    const draweren = await browser.evaluate(`(() => {
-      const sheet = document.getElementById('map-sheet');
-      const text = (sheet?.innerText || document.body.innerText || '');
-      const chips = Array.from(document.querySelectorAll('.chip, .seg-btn, .filter-chips button')).map(b => (b.innerText || '').trim());
-      const legend = Array.from(document.querySelectorAll('.sheet-legend span, .map-legend span')).map(s => (s.innerText || '').trim()).join(' | ');
-      const gpsBtn = document.getElementById('map-gps-btn') || document.getElementById('gps-toggle');
-      const gpsStatus = document.getElementById('map-gps-status');
-      const gpsCta = document.getElementById('sheet-gps-cta');
-      const statusText = (gpsStatus?.innerText || gpsStatus?.textContent || '').trim();
-      const ctaText = (gpsCta?.innerText || gpsCta?.textContent || '').trim();
-      const gpsCandidates = Array.from(document.querySelectorAll('[id*="gps"], [class*="gps"]'))
-        .map(el => ({ id: el.id || '', text: (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 60) }))
-        .filter(item => item.text);
-      return {
-        chips,
-        allChips: chips.filter(c => c === 'All').length,
-        chipsAllEnglish: chips.every(c => c !== 'Alle'),
-        legend,
-        legendEnglish: /Found/.test(legend) && /Not found/.test(legend) && /Hidden heads/.test(legend),
-        gps: statusText + ' / ' + ctaText + ' / ' + ((gpsBtn?.innerText || gpsBtn?.textContent || '').trim()),
-        gpsCandidates,
-        gpsEnglish: /^GPS (on|off)$/.test(statusText) && /Turn on GPS|Turn off/.test(ctaText),
-        noGpsNorwegian: !/GPS av|Slå på GPS|Slå av GPS/.test(text)
-      };
-    })()`);
-    results.drawerEn = draweren;
-    expect(draweren.allChips >= 1, 'collection/zone «Alle» chips should become «All», got ' + JSON.stringify(draweren));
-    expect(draweren.chipsAllEnglish, 'map chips must not keep Norwegian labels in EN, got ' + JSON.stringify(draweren));
-    expect(draweren.legendEnglish, 'map legend must read Found · Not found · Hidden heads, got ' + JSON.stringify(draweren.legend));
-    expect(draweren.gpsEnglish && draweren.noGpsNorwegian, 'GPS control must be English (GPS off / Turn on GPS), got ' + JSON.stringify(draweren.gps));
-    // Popup «Mer info» abierto (espera a que el mapa pinte los glifos).
-    const glyphsReady = await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length > 0`, 12000);
-    results.glyphsReady = glyphsReady;
-    expect(glyphsReady, 'the map should paint head glyphs before opening the popup');
-    await browser.evaluate(`(() => {
-      const glyph = Array.from(document.querySelectorAll('.search-zone-glyph:not(.is-hidden-head)'))
-        .find(node => !node.classList.contains('is-found')) || document.querySelector('.search-zone-glyph');
-      if (glyph) glyph.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
-      return true;
-    })()`);
-    const popupReady = await browser.waitFor(`!!document.querySelector('.head-popup-card')`, 8000);
-    results.popupReady = popupReady;
-    expect(popupReady, 'the head popup should open from a map glyph');
-    await recordScreen('popup');
-    // Panel «Mer info» desde el popup.
-    await browser.evaluate(`document.querySelector('.head-popup-info')?.click()`);
-    const infoReady = await browser.waitFor(`!!document.getElementById('head-info')`, 6000);
-    results.infoReady = infoReady;
-    expect(infoReady, 'the Mer info panel should open from the popup');
-    await recordScreen('info');
-    await browser.evaluate(`document.getElementById('head-info-close')?.click()`);
-    await sleep(250);
 
-    // F17 · buscador del mapa EN: lupa/placeholder, resultado local con pastilla
-    // lugar · colección y aviso limpio de ciudad sin cabezas (Nominatim mock).
-    await browser.evaluate(`document.getElementById('map-search-toggle').click(), true`);
-    await sleep(350);
-    const mapSearchEn = await browser.evaluate(`JSON.stringify({
-      placeholder: document.getElementById('map-search-input')?.getAttribute('placeholder') || '',
-      aria: document.getElementById('map-search-toggle')?.getAttribute('aria-label') || '',
-      clear: document.getElementById('map-search-clear')?.getAttribute('aria-label') || '',
-      barOpen: !document.getElementById('map-search-bar').hidden,
-      toggleHidden: document.getElementById('map-search-toggle').hidden
-    })`).then(JSON.parse);
-    results.mapSearchEn = mapSearchEn;
-    expect(/Search place or head/i.test(mapSearchEn.placeholder) && mapSearchEn.barOpen && mapSearchEn.toggleHidden,
-      'the map search bar should open in English, got ' + JSON.stringify(mapSearchEn));
-    expect(/Close search/i.test(mapSearchEn.clear) && /Search place or head/i.test(mapSearchEn.aria),
-      'the map search controls should be English in EN, got ' + JSON.stringify(mapSearchEn));
-    await browser.evaluate(`(() => {
-      const input = document.getElementById('map-search-input');
-      input.value = 'Gyland';
-      document.getElementById('map-search-submit').click();
-      return true;
-    })()`);
-    await sleep(1400);
-    const localPillEn = await browser.evaluate(`JSON.stringify({
-      pill: !document.getElementById('map-search-pill').hidden,
-      text: document.getElementById('map-search-pill-text').textContent,
-      noNorwegian: !/Ingen hoder registrert|Vis nærmeste hoder|Lukk søket|Søk sted eller hode/i.test(
-        (document.querySelector('.map-screen')?.innerText || '')
-      ) && !/Søk sted eller hode|Lukk søket/i.test(
-        (document.getElementById('map-search-input')?.getAttribute('placeholder') || '') +
-        (document.getElementById('map-search-clear')?.getAttribute('aria-label') || '')
-      )
-    })`).then(JSON.parse);
-    results.mapSearchLocalEn = localPillEn;
-    expect(localPillEn.pill && /Gyland/.test(localPillEn.text) && /Iron Heads/.test(localPillEn.text),
-      'the local search pill should read place · collection in English, got ' + JSON.stringify(localPillEn));
-    expect(localPillEn.noNorwegian, 'no Norwegian search copy may leak in EN, got ' + JSON.stringify(localPillEn));
-    await browser.evaluate(`document.getElementById('map-search-pill-close')?.click(); true`);
-    await sleep(250);
-    await browser.evaluate(`(() => {
-      const original = window.fetch;
-      window.fetch = function (url) {
-        const href = String(url && url.url ? url.url : url);
-        if (href.indexOf('nominatim.openstreetmap.org') !== -1) {
-          return Promise.resolve(new Response(JSON.stringify([{
-            lat: '58.9699756', lon: '5.7331073',
-            display_name: 'Stavanger, Rogaland, Norway',
-            boundingbox: ['58.79', '59.06', '5.5', '5.9']
-          }]), { status: 200, headers: { 'Content-Type': 'application/json' } }));
-        }
-        return original.apply(this, arguments);
-      };
-      return true;
-    })()`);
-    await browser.evaluate(`document.getElementById('map-search-toggle').click(), true`);
-    await sleep(300);
-    await browser.evaluate(`(() => {
-      const input = document.getElementById('map-search-input');
-      input.value = 'Stavanger';
-      document.getElementById('map-search-submit').click();
-      return true;
-    })()`);
-    const noticeEnReady = await browser.waitFor(`(() => {
-      const n = document.getElementById('map-search-notice');
-      return n && !n.hidden;
-    })()`, 10000);
-    const noticeEn = await browser.evaluate(`JSON.stringify({
-      title: document.getElementById('map-search-notice-title').textContent,
-      body: document.getElementById('map-search-notice-body').textContent,
-      nearest: document.getElementById('map-search-nearest').textContent,
-      norwegian: /Ingen hoder registrert|Vis nærmeste hoder|Lukk søket/i.test(
-        (document.getElementById('map-search-notice')?.innerText || '')
-      )
-    })`).then(JSON.parse);
-    results.mapSearchGlobalEn = noticeEn;
-    expect(noticeEnReady && noticeEn.title === 'Stavanger · HiddenHeads',
-      'the empty-city notice title should be place · HiddenHeads in both languages, got ' + JSON.stringify(noticeEn));
-    expect(/No heads registered here yet/i.test(noticeEn.body) && /Show nearest heads/i.test(noticeEn.nearest),
-      'the empty-city notice should be fully English, got ' + JSON.stringify(noticeEn));
-    expect(!noticeEn.norwegian, 'the empty-city notice must not leak Norwegian, got ' + JSON.stringify(noticeEn));
-    await browser.evaluate(`document.getElementById('map-search-notice-close')?.click(); true`);
-    await sleep(250);
-    await browser.evaluate(`document.querySelector('[data-jump="filtre"]')?.click()`);
-    await sleep(400);
-    await recordScreen('filtre');
-    await browser.evaluate(`document.querySelector('[data-jump="samling"]')?.click()`);
-    await sleep(450);
-    await recordScreen('samling');
-    // F14 · bloque del pasaporte HiddenHeads completo en EN.
-    const passport = await browser.evaluate(`(() => {
-      const text = document.body.innerText || '';
-      return {
-        passport: /HiddenHeads passport/i.test(text),
-        collections: /\\b\\d+ collections?\\b/i.test(text),
-        chapterIntro: /Iron Heads is chapter 1 of HiddenHeads/i.test(text),
-        inProgress: /In progress/i.test(text),
-        explore: /Explore collection|Explore sister app|Coming soon/i.test(text),
-        subtitles: /Kvinesdal/i.test(text) && /mine history|mining history|Fjell og seterdaler|mountain/i.test(text),
-        norwegian: /HiddenHeads-passet|samlinger|I gang|søsterappen|kapittel/i.test(text)
-      };
-    })()`);
-    results.passportEn = passport;
-    expect(passport.passport && passport.collections, 'HiddenHeads passport and «N collections» must be English, got ' + JSON.stringify(passport));
-    expect(passport.chapterIntro && passport.inProgress, 'passport intro/state must be English, got ' + JSON.stringify(passport));
-    expect(passport.explore, 'passport action should be English (Explore collection / Coming soon), got ' + JSON.stringify(passport));
-    expect(!passport.norwegian, 'passport must not leak Norwegian strings, got ' + JSON.stringify(passport));
-    // Modal de cuenta (registro) y su contenido, dentro de Ajustes.
-    await browser.evaluate(`document.querySelector('[data-jump="innstillinger"]')?.click()`);
-    await sleep(450);
-    await browser.evaluate(`document.getElementById('account-register-open')?.click()`);
-    await sleep(400);
-    await recordScreen('cuenta');
-    await browser.evaluate(`document.querySelectorAll('[data-account-close], #account-close, .modal-sheet [data-close]').forEach(b => b.click())`);
-    await sleep(250);
+    // --- Kart EN ---
+    await browser.evaluate(`document.querySelector('.tab-item[data-route="kart"]').click()`);
+    await browser.waitFor(`!!document.querySelector('#app-leaflet-map .leaflet-pane')`, 12000);
+    await sleep(1500);
+    const mapEn = await browser.evaluate(`({
+      search: document.getElementById('map-search-input')?.getAttribute('placeholder') || '',
+      chips: Array.from(document.querySelectorAll('.map-chips-row .chip')).map(el => el.innerText.trim()),
+      layer: document.getElementById('toggle-map-layer')?.getAttribute('aria-label') || '',
+      gps: document.getElementById('map-gps-btn')?.getAttribute('aria-label') || '',
+      gpsTitle: document.getElementById('map-gps-btn')?.title || ''
+    })`);
+    results.mapEn = mapEn;
+    expect(mapEn.search === 'Search place or head' && mapEn.chips.join('|') === 'All|Iron Heads|Not found|Filters'
+      && /^Change map layer · /.test(mapEn.layer) && mapEn.gps === 'Turn on GPS' && mapEn.gpsTitle === 'Turn on GPS',
+      'Kart EN controls should be English, got ' + JSON.stringify(mapEn));
+    await recordScreen(browser, 'kart');
+    // Ficha EN desde Utforsk.
+    await browser.evaluate(`document.querySelector('.tab-item[data-route="utforsk"]').click()`);
+    await browser.waitFor(`document.querySelectorAll('#head-grid [data-head]').length === 8`, 9000);
+    await sleep(500);
+    await browser.evaluate(`document.querySelector('#head-grid [data-head]').click()`);
+    await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-head-id]')`, 12000);
+    await sleep(700);
+    const fichaEn = await browser.evaluate(`({
+      letHer: !!Array.from(document.querySelectorAll('.leaflet-popup-content .btn')).find(el => /^(Let her|Search here)$/.test(el.textContent.trim())),
+      save: document.querySelector('.leaflet-popup-content [data-save-label]')?.textContent || '',
+      actionLabels: Array.from(document.querySelectorAll('.leaflet-popup-content .btn')).map(el => el.textContent.replace(/\\s+/g, ' ').trim())
+    })`);
+    results.fichaEn = fichaEn;
+    expect(fichaEn.letHer && fichaEn.save === 'Save', 'ficha EN should offer Let her + ♡ Save, got ' + JSON.stringify(fichaEn));
+    await recordScreen(browser, 'ficha');
+    await browser.evaluate(`document.querySelector('.leaflet-popup-close-button').click()`);
+    await sleep(500);
+    await browser.evaluate(`document.querySelector('.tab-item[data-route="samling"]').click()`);
+    await browser.waitFor(`!!document.querySelector('[data-ctab="Funnet"]')`, 8000);
+    await sleep(600);
 
+    // --- Samling EN + pasaporte F14 ---
+    const samlingEn = await browser.evaluate(`({
+      title: document.querySelector('.screen-title')?.textContent || '',
+      tabs: Array.from(document.querySelectorAll('[data-ctab]')).map(el => el.innerText.trim()),
+      progress: document.getElementById('samling-progress-text')?.textContent || '',
+      milestones: /Milestones/.test(document.body.innerText),
+      passport: /HiddenHeads passport/i.test(document.body.innerText),
+      collections: /\\b\\d+ collections?\\b/i.test(document.body.innerText),
+      chapter: /Iron Heads is chapter 1 of HiddenHeads/i.test(document.body.innerText),
+      norwegian: /HiddenHeads-passet|samlinger|I gang|søsterappen|kapittel/i.test(document.body.innerText)
+    })`);
+    results.samlingEn = samlingEn;
+    expect(samlingEn.title === 'Collection' && samlingEn.tabs.join('|') === 'Found|Saved' && /^0 of 107 found$/.test(samlingEn.progress)
+      && samlingEn.milestones, 'Samling EN should show Found/Saved, progress and milestones, got ' + JSON.stringify(samlingEn));
+    expect(samlingEn.passport && samlingEn.collections && samlingEn.chapter && !samlingEn.norwegian,
+      'the HiddenHeads passport should stay English (F14), got ' + JSON.stringify(samlingEn));
+    await recordScreen(browser, 'samling_funnet');
+    await browser.evaluate(`document.querySelector('[data-ctab="Lagret"]').click()`);
+    await sleep(600);
+    const savedEn = await browser.evaluate(`({ empty: document.getElementById('saved-empty')?.innerText.replace(/\\s+/g, ' ').trim() || '', cta: document.querySelector('#saved-empty [data-nav="utforsk"]')?.textContent.trim() || '' })`);
+    results.savedEn = savedEn;
+    expect(/No saved heads yet/.test(savedEn.empty) && /Tap ♡/.test(savedEn.empty) && savedEn.cta === 'Explore heads',
+      'empty Saved must be English, got ' + JSON.stringify(savedEn));
+    await recordScreen(browser, 'samling_lagret');
+    await browser.evaluate(`document.querySelector('#saved-empty [data-nav="utforsk"]').click()`);
+    await sleep(600);
+
+    // --- Profil EN: lista plana y subvistas ---
+    await browser.evaluate(`document.querySelector('.tab-item[data-route="profil"]').click()`);
+    await browser.waitFor(`!!document.querySelector('.profile-row')`, 8000);
+    await sleep(550);
+    const profileEn = await browser.evaluate(`({
+      title: document.querySelector('.screen-title')?.textContent || '',
+      labels: Array.from(document.querySelectorAll('.profile-row b')).map(el => el.textContent.trim()),
+      version: document.getElementById('app-version')?.textContent || '',
+      guest: document.getElementById('profile-login')?.textContent.trim() || ''
+    })`);
+    results.profileEn = profileEn;
+    expect(profileEn.title === 'Profile' && profileEn.labels.join('|') === 'Settings|Account & sync|About Jernhoder & HiddenHeads|Privacy & your data|Install the app'
+      && /^Version: jernhoder-v\d+$/.test(profileEn.version) && /Sign in \/ account/.test(profileEn.guest),
+      'Profil EN should be a flat English list with version footer, got ' + JSON.stringify(profileEn));
+    await recordScreen(browser, 'profil');
+    // Innstillinger.
+    await browser.evaluate(`document.querySelector('.profile-row[data-nav="innstillinger"]').click()`);
+    await sleep(600);
+    const settingsEn = await browser.evaluate(`({ title: document.querySelector('.screen-title')?.textContent || '', lang: !!document.querySelector('[data-set-lang="no"]'), hints: /Show hints automatically/i.test(document.body.innerText), back: document.querySelector('[data-back]')?.getAttribute('aria-label') || '' })`);
+    results.settingsEn = settingsEn;
+    expect(settingsEn.title === 'Settings' && settingsEn.lang && settingsEn.hints && settingsEn.back === 'Back',
+      'Innstillinger EN should be English with a Back button, got ' + JSON.stringify(settingsEn));
+    await recordScreen(browser, 'innstillinger');
+    await browser.evaluate(`document.querySelector('[data-back]').click()`);
+    await sleep(500);
+    // Konto + formulario de registro EN.
+    await browser.evaluate(`document.querySelector('.profile-row[data-nav="konto"]').click()`);
+    await sleep(600);
+    const kontoEn = await browser.evaluate(`({ title: document.querySelector('.screen-title')?.textContent || '', login: document.getElementById('account-login-open')?.textContent.trim() || '', register: document.getElementById('account-register-open')?.textContent.trim() || '', transfer: /transfer code|FH/i.test(document.body.innerText), backup: /backup/i.test(document.body.innerText) })`);
+    results.kontoEn = kontoEn;
+    expect(kontoEn.title === 'Account & sync' && /Sign in/.test(kontoEn.login) && /Create account|Sign up/.test(kontoEn.register) && kontoEn.transfer && kontoEn.backup,
+      'Konto EN should hold sign in/up, FH transfer and backup, got ' + JSON.stringify(kontoEn));
+    await recordScreen(browser, 'konto');
+    await browser.evaluate(`document.getElementById('account-register-open').click()`);
+    await sleep(550);
+    const registerEn = await browser.evaluate(`({ title: document.querySelector('#account-card .small')?.textContent || '', submit: document.getElementById('account-form-submit')?.textContent.trim() || '', fields: !!document.getElementById('account-email') && !!document.getElementById('account-password') })`);
+    results.registerEn = registerEn;
+    expect(registerEn.fields && /Create account|Sign up/.test(registerEn.submit) && /create account|sign up/i.test(registerEn.title), 'the register form should be English, got ' + JSON.stringify(registerEn));
+    await recordScreen(browser, 'cuenta');
+    await browser.evaluate(`document.getElementById('account-form-cancel').click()`);
+    await sleep(400);
+    await browser.evaluate(`document.querySelector('[data-back]').click()`);
+    await sleep(500);
+    // Om.
+    await browser.evaluate(`document.querySelector('.profile-row[data-nav="om"]').click()`);
+    await sleep(600);
+    const omEn = await browser.evaluate(`({ title: document.querySelector('.screen-title')?.textContent || '', christian: /Christian Sunde/.test(document.getElementById('about-jernhoder')?.innerText || ''), sponsor: /Flekkefjord Sparebank/.test(document.getElementById('about-sponsor')?.innerText || ''), replay: document.getElementById('about-replay')?.textContent.replace(/\\s+/g, ' ').trim() || '' })`);
+    results.omEn = omEn;
+    expect(omEn.title === 'About Jernhoder & HiddenHeads' && omEn.christian && omEn.sponsor && /introduction/i.test(omEn.replay),
+      'Om EN should tell the story, sponsor and replay intro, got ' + JSON.stringify(omEn));
+    await recordScreen(browser, 'om');
+    await browser.evaluate(`document.querySelector('[data-back]').click()`);
+    await sleep(500);
+    // Personvern.
+    await browser.evaluate(`document.querySelector('.profile-row[data-nav="personvern"]').click()`);
+    await sleep(600);
+    const privacyEn = await browser.evaluate(`({ title: document.querySelector('.screen-title')?.textContent || '', exp: document.getElementById('gdpr-export')?.textContent.trim() || '', del: !!document.getElementById('gdpr-delete'), data: /GDPR/.test(document.body.innerText) })`);
+    results.privacyEn = privacyEn;
+    expect(privacyEn.title === 'Privacy & your data' && /Download my data/.test(privacyEn.exp) && !privacyEn.del && privacyEn.data,
+      'Personvern EN (guest) must offer GDPR export and no delete, got ' + JSON.stringify(privacyEn));
+    await recordScreen(browser, 'personvern');
+    await browser.evaluate(`document.querySelector('[data-back]').click()`);
+    await sleep(500);
+
+    // --- Recarga: EN persiste; volver a NO desde Ajustes ---
+    await browser.evaluate(`document.querySelector('[data-jump="velkommen"]')?.click(); true`);
+    await sleep(550);
     await browser.reload();
-    await browser.waitFor(`!!document.querySelector('[data-jump="underveis"]')`, 15000);
-    await sleep(450);
-    const reloaded = await browser.evaluate(`JSON.stringify({
-      lang: document.documentElement.lang,
-      stored: localStorage.getItem('jernhoder_lang'),
-      english: document.body.textContent.includes('Hidden sculptures in real places') || document.body.textContent.includes('My profile') || document.body.textContent.includes('Collection')
-    })`).then(JSON.parse);
+    await browser.waitFor(`!!document.querySelector('.welcome-title')`, 15000);
+    await sleep(550);
+    const reloaded = await browser.evaluate(`({ lang: document.documentElement.lang, stored: localStorage.getItem('jernhoder_lang'), title: document.querySelector('.welcome-title')?.textContent.trim() || '', english: document.body.textContent.includes('Start exploring') })`);
     results.reloaded = reloaded;
-    expect(reloaded.lang === 'en' && reloaded.stored === 'en', 'EN should persist after reload, got ' + JSON.stringify(reloaded));
-    expect(reloaded.english, 'the welcome screen should stay English after reload');
-
-    // Volver a NO y comprobar que persiste (selector en Ajustes).
-    await browser.evaluate(`document.querySelector('[data-jump="innstillinger"]').click()`);
-    await sleep(450);
+    expect(reloaded.lang === 'en' && reloaded.stored === 'en' && reloaded.english && reloaded.title === 'Hidden sculptures in real places',
+      'EN should persist after reload, got ' + JSON.stringify(reloaded));
+    await browser.evaluate(`document.getElementById('welcome-start').click()`);
+    await sleep(600);
+    await browser.evaluate(`document.querySelector('.tab-item[data-route="profil"]').click()`);
+    await sleep(550);
+    await browser.evaluate(`document.querySelector('.profile-row[data-nav="innstillinger"]').click()`);
+    await sleep(550);
     await browser.evaluate(`document.querySelector('[data-set-lang="no"]').click()`);
-    await sleep(450);
-    const back = await browser.evaluate(`JSON.stringify({
-      lang: document.documentElement.lang,
-      stored: localStorage.getItem('jernhoder_lang'),
-      title: (document.querySelector('.screen-title')?.textContent || '')
-    })`).then(JSON.parse);
-    results.backNo = back;
-    expect(back.lang === 'nb-NO' && back.stored === 'no', 'switching back to NO should persist, got ' + JSON.stringify(back));
-    expect(/Innstillinger, konto & GDPR/.test(back.title), 'settings title should return to Norwegian, got ' + back.title);
+    await sleep(550);
+    const backNo = await browser.evaluate(`({ lang: document.documentElement.lang, stored: localStorage.getItem('jernhoder_lang'), title: document.querySelector('.screen-title')?.textContent || '', tab: document.querySelector('.tab-item.active')?.innerText.replace(/\\s+/g, ' ').trim() || '' })`);
+    results.backNo = backNo;
+    expect(backNo.lang === 'nb-NO' && backNo.stored === 'no' && backNo.title === 'Innstillinger' && /Profil/.test(backNo.tab),
+      'switching back to NO should persist and translate the screen, got ' + JSON.stringify(backNo));
   } finally {
     browser.close();
   }
 }
 
 // ---------------------------------------------------------------------------
-// B. Navegador NO noruego (en-US) sin elección guardada: autodetección a EN.
+// B. Navegador en inglés (en-US) sin elección guardada: autodetección a EN.
 // ---------------------------------------------------------------------------
 {
   const browser = await openBrowser({ url: APP, port: PORT + 40, lang: 'en-US' });
@@ -491,13 +367,17 @@ const results = { app: APP };
       lang: document.documentElement.lang,
       stored: localStorage.getItem('jernhoder_lang'),
       title: (document.querySelector('.welcome-title')?.textContent || '').trim(),
-      english: document.body.textContent.includes('Start exploring') || document.body.textContent.includes('Add to Home Screen')
+      english: document.body.textContent.includes('Start exploring')
     })`).then(JSON.parse);
     results.autoEn = auto;
-    expect(auto.lang === 'en', 'an en-US browser should auto-detect English, got ' + auto.lang);
-    expect(/Hidden sculptures in real places/i.test(auto.title), 'welcome should be English on auto-detect, got ' + auto.title);
-    expect(auto.english, 'welcome CTAs should be English on auto-detect');
-    expect(auto.stored === null || auto.stored === 'en', 'auto-detection must not fabricate a manual choice, got ' + auto.stored);
+    expect(auto.lang === 'en' && auto.title === 'Hidden sculptures in real places' && auto.english
+      && (auto.stored === null || auto.stored === 'en'),
+      'an en-US browser should auto-detect English on the new welcome, got ' + JSON.stringify(auto));
+    await browser.evaluate(`document.getElementById('welcome-start').click()`);
+    await sleep(650);
+    const tabsAuto = await browser.evaluate(`Array.from(document.querySelectorAll('.tab-item')).map(t => (t.innerText || '').replace(/\\s+/g, ' ').replace(/\\s*\\d+$/, '').trim())`);
+    results.tabsAuto = tabsAuto;
+    expect(tabsAuto.join('|') === 'Explore|Map|Collection|Profile', 'auto-detected tabs should be English, got ' + JSON.stringify(tabsAuto));
   } finally {
     browser.close();
   }

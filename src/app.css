@@ -1259,128 +1259,6 @@
       gap: 6px;
     }
 
-    .bottom-sheet {
-      position: relative;
-      z-index: 500;
-      margin-top: -22px;
-      background: var(--surface-glass);
-      backdrop-filter: blur(22px) saturate(160%);
-      -webkit-backdrop-filter: blur(22px) saturate(160%);
-      border-top: 1px solid rgba(255, 255, 255, 0.75);
-      border-radius: 24px 24px 0 0;
-      /* F21: 78 px de barra + 16 px de aire para que la última fila nunca toque
-         la navegación inferior; el cuerpo además hace scroll interno. */
-      padding: 10px 20px 94px;
-      box-shadow: 0 -8px 30px rgba(24, 42, 34, 0.1);
-      transition: transform var(--t-settle) var(--ease-settle);
-      touch-action: none;
-    }
-    /* Asa: 20 px de alto para agarrar sin convertir el gesto en un toque. */
-    .sheet-grabber {
-      position: relative;
-      width: 100%;
-      height: 20px;
-      margin: -4px auto 2px;
-      background: transparent;
-      cursor: grab;
-      touch-action: none;
-    }
-    .sheet-grabber::after {
-      content: '';
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      width: 36px;
-      height: 4px;
-      border-radius: 999px;
-      background: rgba(32, 44, 40, 0.22);
-    }
-    .sheet-grabber:active { cursor: grabbing; }
-    .sheet-toggle {
-      width: 44px;
-      height: 44px;
-      display: grid;
-      place-items: center;
-      border: 0;
-      border-radius: 999px;
-      background: rgba(36, 61, 49, 0.06);
-      color: var(--forest);
-      cursor: pointer;
-      flex: 0 0 auto;
-    }
-    .sheet-toggle svg {
-      width: 18px;
-      height: 18px;
-      transition: transform var(--t-ui) var(--ease-ios);
-    }
-    /* Con el panel desplegado la flecha apunta abajo (plegar). */
-    .sheet-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-    .sheet-body {
-      /* F21: el cuerpo del cajón tiene scroll propio y reserva aire inferior;
-         en 390×844 el mapa conserva su altura mínima y el último chip (Nær meg)
-         queda por encima de la barra de pestañas. */
-      max-height: clamp(160px, calc(100dvh - 590px), 320px);
-      opacity: 1;
-      overflow-x: hidden;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      -webkit-overflow-scrolling: touch;
-      touch-action: pan-y;
-      padding: 2px 2px 14px;
-      scrollbar-width: thin;
-      transition: max-height var(--t-settle) var(--ease-settle), opacity var(--t-ui) var(--ease-out);
-    }
-    .bottom-sheet.collapsed .sheet-body {
-      max-height: 0;
-      opacity: 0;
-      /* F21: el aire inferior del cuerpo sólo existe desplegado; plegado mide 0. */
-      padding-top: 0;
-      padding-bottom: 0;
-    }
-    /* v17b: abrir una ficha pliega la hoja de golpe, sin transición, para que
-       el autoPan de Leaflet mida la altura final del mapa. */
-    .bottom-sheet.is-snap-instant,
-    .bottom-sheet.is-snap-instant .sheet-body { transition: none; }
-    /* Dos estados: plegada (selector + más cercana) y desplegada (zonas +
-       descarga). El cuerpo sólo se ve desplegado; nada de párrafos técnicos. */
-    .sheet-collections {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-      min-width: 0;
-      flex: 1 1 auto;
-    }
-    .sheet-collections .chip {
-      flex: 0 0 auto;
-      white-space: nowrap;
-      padding: 7px 10px;
-      font-size: 11.5px;
-    }
-    .sheet-nearest {
-      display: flex;
-      align-items: center;
-      min-height: 44px;
-    }
-    .sheet-nearest .nearest {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      width: 100%;
-      min-height: 44px;
-      padding: 0;
-      border: 0;
-      background: none;
-      font: inherit;
-      font-size: 13px;
-      color: var(--ink);
-      text-align: left;
-      cursor: pointer;
-    }
-    .sheet-nearest .nearest b { font-weight: 700; }
-    .sheet-nearest .tabular { color: var(--forest); font-weight: 700; }
-    .sheet-nearest .icon { width: 14px; height: 14px; color: var(--forest); }
-
     /* Range Slider */
     .ios-range {
       -webkit-appearance: none;
@@ -1994,42 +1872,6 @@
 
     /* ============ v16 · Flujo de hallazgo ============ */
 
-    /* Utforsk: una pieza protagonista manda; el catálogo queda más discreto. */
-    .spotlight-card {
-      display: flex;
-      flex-direction: column;
-      margin-top: 16px;
-      border-radius: 18px;
-      overflow: hidden;
-      background: var(--paper);
-      border: 1px solid var(--line);
-      box-shadow: 0 12px 28px rgba(20, 33, 27, 0.1);
-    }
-    .spotlight-photo .head-photo { border-radius: 0; }
-    .spotlight-body { padding: 16px; display: flex; flex-direction: column; }
-    .spotlight-kicker {
-      margin: 0;
-      font-size: 10.5px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-    .spotlight-name {
-      margin: 4px 0 0;
-      font-size: 22px;
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.15;
-      color: var(--ink);
-    }
-    .spotlight-meta { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
-    .spotlight-cta { margin-top: 14px; width: 100%; justify-content: center; }
-    .head-catalog { opacity: 0.92; }
-    .head-catalog .head-card-body b { font-size: 12.5px; }
-    .head-catalog .head-card-zone,
-    .head-catalog .head-card-meta span { font-size: 10px; }
-
     /* v17c · Ficha compacta anclada al pin (capa Apple Jernhoder).
        Una unidad: miniatura ~1/4, título protagonista con tracking negativo,
        zona + distancia subordinadas y acciones alineadas. El popup nace del
@@ -2070,7 +1912,7 @@
       padding: 12px;
       /* Ancho fijo de tarjeta, no shrink-to-fit: Leaflet mide scrollWidth y el
          grid de dos columnas colapsaría la de texto si el contenido mandara. */
-      width: 268px;
+      width: 286px;
       max-width: calc(100vw - 44px);
       transform-origin: 50% 100%;
       animation: fichaIn 240ms var(--ease-ios) both;
@@ -2081,7 +1923,7 @@
     }
     .head-popup-head {
       display: grid;
-      grid-template-columns: 52px minmax(0, 1fr) 32px;
+      grid-template-columns: 52px minmax(0, 1fr) auto;
       column-gap: 10px;
       align-items: start;
     }
@@ -2135,10 +1977,12 @@
     }
     .head-popup-distance { flex: 0 0 auto; white-space: nowrap; }
     .head-popup-coords { margin: 1px 0 0; font-size: 10.5px; color: var(--muted); opacity: 0.9; }
+    .head-popup-tools { display: flex; align-items: center; gap: 2px; margin: -2px -2px 0 0; }
+    .head-popup-close,
     .head-popup-info {
       width: 32px;
       height: 32px;
-      margin: -2px -2px 0 0;
+      margin: 0;
       display: grid;
       place-items: center;
       justify-self: end;
@@ -2194,23 +2038,6 @@
        para que el aviso de proximidad flote justo encima. */
     .map-screen.is-ficha-open .map-gps-controls,
     .map-screen.is-ficha-open .map-near-banner { display: none; }
-
-    /* v17d: «peek». Tira mínima con tirador y un toque para reabrir la hoja:
-       el mapa offline y las utilidades de campo siguen a un gesto. */
-    .bottom-sheet[data-sheet-mode="peek"] {
-      margin-top: 0;
-      /* 78 px de barra de pestañas + 6 px de aire: el botón ^ nunca se recorta. */
-      margin-bottom: 84px;
-      padding: 2px 16px 6px;
-      border-radius: 18px 18px 0 0;
-      box-shadow: 0 -6px 22px rgba(24, 42, 34, 0.08);
-    }
-    .bottom-sheet[data-sheet-mode="peek"] .sheet-grabber { margin-bottom: 0; }
-    .bottom-sheet[data-sheet-mode="peek"] .row.between { justify-content: center; }
-    .bottom-sheet[data-sheet-mode="peek"] .sheet-collections,
-    .bottom-sheet[data-sheet-mode="peek"] .sheet-nearest,
-    .bottom-sheet[data-sheet-mode="peek"] .sheet-legend,
-    .bottom-sheet[data-sheet-mode="peek"] .sheet-body { display: none; }
 
     /* «Mer info»: hoja de consulta sobre papel cálido. No navega y no toca el
        zoom/centro del mapa; se cierra con ×, fondo o Esc. */
@@ -2672,30 +2499,6 @@
     }
     .gdpr-modal-card .account-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
-    /* ===== F21 · Ønskeliste inteligente (autocompletado + Undo) ===== */
-    .wish-search-wrap { position: relative; }
-    .wish-suggestions {
-      position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 60;
-      display: grid; gap: 2px; padding: 6px; max-height: 262px; overflow-y: auto;
-      background: var(--paper); border: 1px solid var(--line); border-radius: 14px;
-      box-shadow: 0 16px 36px rgba(20, 33, 27, 0.22);
-    }
-    .wish-suggestions[hidden] { display: none; }
-    .wish-suggestion {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer;
-      padding: 9px 10px; border-radius: 10px; font: inherit; color: var(--ink);
-    }
-    .wish-suggestion:active, .wish-suggestion:hover { background: rgba(36, 61, 49, 0.07); }
-    .wish-suggestion b { display: block; font-size: 12.5px; line-height: 1.3; }
-    .wish-suggestion span span { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
-    .wish-suggestion .icon { width: 14px; height: 14px; flex: 0 0 auto; color: var(--muted); }
-    .wish-main .wish-progress { margin-top: 6px; height: 4px; border-radius: 999px; background: rgba(36, 61, 49, 0.1); overflow: hidden; }
-    .wish-main .wish-progress i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
-    .wish-main .wish-link {
-      border: 0; background: transparent; color: var(--forest); font: inherit;
-      font-size: 11px; font-weight: 700; padding: 3px 0 0; cursor: pointer; display: inline-block;
-    }
     .wish-undo-bar {
       position: fixed; left: 14px; right: 14px; bottom: calc(88px + env(safe-area-inset-bottom, 0px));
       z-index: 1500; display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -2707,3 +2510,94 @@
       border: 0; background: rgba(255, 255, 255, 0.18); color: #fff; font: inherit; font-weight: 800;
       padding: 8px 14px; border-radius: 999px; cursor: pointer; min-height: 38px; min-width: 72px;
     }
+
+    /* ===== F21 · Reestructuración UX (Utforsk / Kart / Samling / Profil) ===== */
+    .explore-screen { padding-top: 14px; padding-bottom: 92px; }
+    .explore-search { margin: 0 0 10px; }
+    .explore-chips { display: flex; gap: 7px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; white-space: nowrap; }
+    .explore-chips::-webkit-scrollbar { display: none; }
+    .explore-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 12px; }
+    .explore-chip .icon { width: 14px; height: 14px; }
+    .explore-hint { margin: 8px 0 0; padding: 9px 12px; border-radius: 12px; background: rgba(184, 90, 58, 0.08); color: #8a4a30; font-size: 12px; font-weight: 600; line-height: 1.35; }
+    .explore-hint[hidden] { display: none; }
+    .explore-meta-row { margin: 10px 2px 2px; }
+    .explore-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+    .explore-card { display: flex; flex-direction: column; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; cursor: pointer; box-shadow: 0 6px 18px rgba(20, 33, 27, 0.07); }
+    .explore-card:active { transform: scale(0.985); }
+    .explore-photo { position: relative; }
+    .explore-photo .head-photo { border-radius: 0; height: 132px !important; }
+    .explore-photo .head-photo img { width: 100%; height: 100%; object-fit: cover; }
+    .explore-body { padding: 9px 10px 11px; display: grid; gap: 2px; }
+    .explore-name { font-size: 13px; line-height: 1.25; letter-spacing: -0.01em; display: block; }
+    .explore-meta { margin: 0; font-size: 11px; line-height: 1.3; }
+    .explore-found { position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px; border-radius: 999px; background: rgba(20, 33, 27, 0.72); color: #fff; font-size: 10px; font-weight: 700; }
+    .explore-found .icon { width: 11px; height: 11px; }
+    .save-heart { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: var(--forest); box-shadow: 0 4px 12px rgba(20, 33, 27, 0.22); cursor: pointer; z-index: 2; }
+    .save-heart .icon { width: 19px; height: 19px; }
+    .save-heart.is-saved { color: #fff; background: var(--accent); }
+    .save-heart.is-saved .icon { fill: currentColor; }
+    .explore-more { width: 100%; margin: 14px 0 8px; justify-content: center; }
+    .explore-more[hidden] { display: none; }
+    .explore-map-fab { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(88px + env(safe-area-inset-bottom, 0px)); z-index: 800; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--forest); color: #fff; font: inherit; font-weight: 800; font-size: 13px; box-shadow: 0 10px 26px rgba(20, 33, 27, 0.32); cursor: pointer; }
+    .explore-map-fab .icon { width: 16px; height: 16px; }
+    .profile-head { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 4px 2px 14px; border-bottom: 1px solid var(--line-soft); }
+    .profile-head .avatar-circle { width: 46px; height: 46px; font-size: 15px; flex: 0 0 46px; }
+    .profile-head-main { flex: 1; min-width: 0; }
+    .profile-head .btn { width: auto; flex: 0 0 auto; padding: 10px 14px; font-size: 12.5px; border-radius: 999px; min-height: 40px; }
+    .profile-list { display: grid; margin-top: 6px; }
+    .profile-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; border: 0; border-bottom: 1px solid var(--line-soft); background: transparent; text-align: left; padding: 13px 2px; font: inherit; color: var(--ink); cursor: pointer; min-height: 56px; }
+    .profile-row:active { background: rgba(36, 61, 49, 0.05); }
+    .profile-row-main { display: grid; gap: 2px; min-width: 0; }
+    .profile-row-main b { font-size: 14px; letter-spacing: -0.01em; }
+    .profile-row-main .xs { font-size: 11.5px; line-height: 1.3; }
+    .profile-row > .icon { width: 16px; height: 16px; color: var(--muted); flex: 0 0 auto; }
+    .profile-version { text-align: center; opacity: 0.6; }
+    .samling-row { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--line-soft); }
+    .samling-thumb { flex: 0 0 56px; width: 56px; border-radius: 10px; overflow: hidden; }
+    .samling-thumb .head-photo { height: 56px !important; border-radius: 10px; }
+    .samling-main { flex: 1; min-width: 0; border: 0; background: transparent; text-align: left; padding: 0; font: inherit; color: var(--ink); display: grid; gap: 2px; cursor: pointer; }
+    .samling-main b { font-size: 13px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .samling-main .xs { font-size: 11px; }
+    .samling-icon { flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 999px; background: rgba(36, 61, 49, 0.07); color: var(--forest); cursor: pointer; font-size: 14px; }
+    .samling-icon .icon { width: 16px; height: 16px; }
+    .samling-remove { color: var(--accent); background: rgba(184, 90, 58, 0.08); }
+    .samling-empty { text-align: center; padding: 22px 18px; }
+    .map-screen { background: var(--paper); }
+    .map-header { flex: 0 0 auto; display: grid; gap: 8px; padding: 10px 14px 9px; background: var(--paper); border-bottom: 1px solid var(--line-soft); position: relative; z-index: 20; }
+    .map-header .map-search-row { display: flex; align-items: center; gap: 8px; }
+    .map-header .map-search-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 999px; background: rgba(36, 61, 49, 0.06); border: 1px solid rgba(32, 44, 40, 0.08); }
+    .map-header .map-search-field input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 13.5px; color: var(--ink); outline: none; height: 42px; }
+    .map-search-submit { flex: 0 0 44px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 999px; background: var(--forest); color: #fff; cursor: pointer; }
+    .map-search-submit .icon { width: 18px; height: 18px; color: #fff; }
+    .map-search-clear { width: 28px; height: 28px; border: 0; background: transparent; color: var(--muted); font-size: 14px; cursor: pointer; }
+    .map-meta-row { display: flex; align-items: center; gap: 8px; }
+    .map-meta-row .map-pill { position: static; }
+    .map-chips-row { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 1px 0 2px; white-space: nowrap; }
+    .map-chips-row::-webkit-scrollbar { display: none; }
+    .map-chips-row .chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 12px; }
+    .map-chips-row .chip .icon { width: 13px; height: 13px; }
+    .map-fab-stack { position: absolute; right: 14px; bottom: 94px; z-index: 650; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .map-fab-stack .map-gps-controls { position: static; right: auto; bottom: auto; z-index: auto; }
+    .map-fab { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px; border: 1px solid rgba(32, 44, 40, 0.12); background: var(--paper-glass); color: var(--forest); box-shadow: 0 6px 18px rgba(20, 33, 27, 0.22); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); cursor: pointer; }
+    .map-fab .icon { width: 21px; height: 21px; }
+    .map-screen.is-ficha-open .map-fab-stack,
+    .map-screen.has-near-banner .map-fab-stack { display: none; }
+    .map-near-banner { bottom: 94px; }
+    .map-screen > .map-search-pill,
+    .map-screen > .map-search-notice,
+    .map-screen > .map-focus-pill { top: 150px; }
+    .filter-sheet { position: fixed; inset: 0; z-index: 1400; display: flex; align-items: flex-end; justify-content: center; background: rgba(20, 33, 27, 0.42); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+    .filter-sheet[hidden] { display: none; }
+    .filter-sheet-card { width: 100%; max-width: 520px; max-height: 86vh; overflow-y: auto; background: var(--paper); border-radius: 22px 22px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 14px; box-shadow: 0 -18px 48px rgba(20, 33, 27, 0.28); }
+    .filter-sheet-card .row.between b { font-size: 17px; letter-spacing: -0.02em; }
+    .filter-group { display: grid; gap: 7px; }
+    .filter-group[hidden] { display: none; }
+    .filter-label { font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+    .filter-sheet .zone-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filter-sheet .zone-chips[hidden] { display: none; }
+    .filter-actions { display: flex; gap: 8px; margin-top: 4px; }
+    .filter-actions .btn { flex: 1; justify-content: center; min-height: 46px; }
+    .popup-save { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+    .popup-save .icon { width: 15px; height: 15px; }
+    .popup-save.is-saved { color: var(--accent); border-color: var(--accent); }
+    .popup-save.is-saved .icon { fill: currentColor; }

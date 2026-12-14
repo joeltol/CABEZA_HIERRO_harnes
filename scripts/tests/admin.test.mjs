@@ -239,11 +239,9 @@ try {
     })()`);
     await browser.evaluate(`location.reload(); true`);
     await sleep(2600);
-    // F20: la cuenta y los accesos viven en Mer → Min profil.
-    await browser.evaluate(`document.querySelector('.tab-item[data-route="mer"]')?.click(); true`);
-    await sleep(550);
-    await browser.evaluate(`document.getElementById('mer-profile')?.click(); true`);
-    await sleep(700);
+    // F21: la cuenta y los accesos viven en la pestaña Profil (lista plana).
+    await browser.evaluate(`document.querySelector('.tab-item[data-route="profil"]')?.click(); true`);
+    await sleep(800);
     const links = await browser.evaluate(`(() => ({
       locked: !!document.querySelector('.pilot-lock'),
       route: document.getElementById('current-screen-label')?.textContent || '',

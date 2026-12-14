@@ -233,11 +233,11 @@
         'nav.profil_rute': 'Høydeprofil',
         'nav.underveis': 'Underveis',
         'nav.funnet': 'Funnet og deling',
-        'nav.samling': 'Min samling',
+        'nav.samling': 'Samling',
         'nav.sammen': 'Oppdag sammen',
         'nav.region': 'Hodejakt i regionen',
         'nav.sponsor': 'Støttespillere',
-        'nav.profil': 'Min profil',
+        'nav.profil': 'Profil',
         'nav.bucketlist': 'Ønskeliste',
         'filter.title': 'Filtrer hoder',
         'filter.area': 'Område',
@@ -294,7 +294,7 @@
         'funnet.saveAccount': 'Ta vare på progresjonen med en konto',
         'utforsk.title': 'Ut på oppdagelse?',
         'utforsk.sub': '107 jernhoder gjemt i stein, skog og byrom rundt Flekkefjord.',
-        'utforsk.search': 'Søk etter sted eller Hidden Head …',
+        'utforsk.search': 'Søk sted eller hode',
         'utforsk.found': '{found} av {total} funnet',
         'utforsk.allFilters': 'Alle filtre',
         'utforsk.showAll': 'Vis alle Hidden Heads',
@@ -304,7 +304,49 @@
         'tab.utforsk': 'Utforsk',
         'tab.kart': 'Kart',
         'tab.samling': 'Samling',
-        'tab.profil': 'Min profil',
+        'tab.profil': 'Profil',
+        'explore.filters': 'Filtre',
+        'explore.nearest': 'Nærmest',
+        'explore.nearNone': 'Ingen hoder i nærheten ennå · Utforsk Jernhoder i Flekkefjord',
+        'explore.more': 'Vis flere ({shown} av {total})',
+        'explore.nearTitle': 'Nærmest deg',
+        'explore.featuredTitle': 'Utvalgte jernhoder',
+        'explore.mapCta': 'Kart',
+        'explore.count': '{count} hoder',
+        'explore.empty': 'Ingen hoder matcher søket eller filtrene.',
+        'explore.reset': 'Nullstill søk og filtre',
+        'explore.needGps': 'Slå på GPS i Kart for å sortere etter nærmeste.',
+        'explore.nearActive': 'Sortert etter nærmeste hode.',
+        'saved.add': 'Lagre',
+        'saved.added': 'Lagt til i Lagret',
+        'saved.remove': 'Fjern fra Lagret',
+        'saved.removed': 'Fjernet fra Lagret',
+        'saved.restored': 'Gjenopprettet i Lagret',
+        'saved.undo': 'Angre',
+        'saved.emptyTitle': 'Ingen lagrede hoder ennå',
+        'saved.emptyText': 'Trykk på ♡ på et hode i Utforsk eller Kart for å lagre det her.',
+        'saved.exploreCta': 'Utforsk hoder',
+        'collection.saved': 'Lagret',
+        'profile.settingsRow': 'Innstillinger',
+        'profile.settingsRowSub': 'Språk, pister, kontrast og varsler',
+        'profile.accountRow': 'Konto og synkronisering',
+        'profile.accountRowSub': 'Innlogging, FH-kode og lokal sikkerhetskopi',
+        'profile.aboutRow': 'Om Jernhoder og HiddenHeads',
+        'profile.aboutRowSub': 'Historien, Christian Sunde og støttespillere',
+        'profile.privacyRow': 'Personvern og dine data',
+        'profile.privacyRowSub': 'GDPR: eksporter eller slett kontoen',
+        'profile.installRow': 'Installer appen',
+        'profile.installRowSub': 'Legg til på hjemskjermen (PWA)',
+        'profile.guestCta': 'Logg inn / konto',
+        'profile.guestHint': 'Funn og lagrede hoder ligger på denne enheten.',
+        'konto.title': 'Konto og synkronisering',
+        'privacy.title': 'Personvern og dine data',
+        'about.christian': 'Jernhoder er skapt av billedhugger Christian Sunde i Flekkefjord.',
+        'settings.sub': 'Språk, pister, kontrast og varsler.',
+        'map.layerToggle': 'Bytt kartlag · {style}',
+        'filter.close': 'Lukk',
+        'filter.clear': 'Nullstill',
+        'filter.collection': 'Kolleksjon',
         'tab.navLabel': 'Hovednavigasjon',
         'map.gpsOff': 'GPS av',
         'map.turnOnGps': 'Slå på GPS',
@@ -604,7 +646,7 @@
         'ach.desc.region-aseral': 'Alle jernhodene i Åseral funnet.',
         'ach.desc.region-rodloper': 'Alle jernhodene på Rødløper funnet.',
         'ach.desc.found-50': 'Femti jernhoder funnet.',
-        'collection.title': 'Min samling',
+        'collection.title': 'Samling',
         'collection.all': 'Alle',
         'collection.found': 'Funnet',
         'collection.missing': 'Mangler',
@@ -613,7 +655,7 @@
         'collection.none': 'Ingen jernhoder i samlingen ennå — åpne kartet og følg en rød ring.',
         'collection.foundTag': 'Funnet',
         'collection.more': '+{count} flere i samlingen',
-        'profile.title': 'Min profil',
+        'profile.title': 'Profil',
         'profile.private': 'Privat oversikt',
         'profile.ironHeads': 'Jernhoder',
         'profile.walking': 'Til fots',
@@ -650,8 +692,10 @@
         'pilot.accountError': 'Kontoen kunne ikke åpne piloten. Sjekk e-posten og passordet.',
         'nav.mer': 'Mer',
         'nav.planlegging': 'Planlegging & fellesskap',
-        'nav.om': 'Om prosjektet & regionen',
-        'nav.innstillinger': 'Innstillinger, konto & GDPR',
+        'nav.om': 'Om Jernhoder og HiddenHeads',
+        'nav.innstillinger': 'Innstillinger',
+        'nav.konto': 'Konto og synkronisering',
+        'nav.personvern': 'Personvern og dine data',
         'tab.mer': 'Mer',
         'welcome.kicker': 'Jernhoder · HiddenHeads',
         'welcome.step1Title': 'Utforsk kartet',
@@ -673,13 +717,13 @@
         'plan.title': 'Planlegging & fellesskap',
         'plan.sub': 'Planlegg neste hodejakt og oppdag sammen med andre.',
         'plan.watchTitle': 'Ønskeliste',
-        'about.title': 'Om prosjektet & regionen',
+        'about.title': 'Om Jernhoder og HiddenHeads',
         'about.jernhoderTitle': 'Jernhoder · Christian Sunde',
         'about.jernhoderText': 'Jernhoder er Christian Sundes skulpturprosjekt i Flekkefjord: 107 unike jernhoder i landskapet, støpt og plassert med omhu.',
         'about.hiddenTitle': 'HiddenHeads',
         'about.hiddenText': 'HiddenHeads er nettverket av skjulte skulpturer i virkelige omgivelser. Jernhoder i Flekkefjord er kapittel 1; nye byer og regioner kommer til.',
         'about.replay': 'Se introduksjonen',
-        'settings.title': 'Innstillinger, konto & GDPR',
+        'settings.title': 'Innstillinger',
         'gdpr.export': 'Last ned mine data',
         'gdpr.exportLocal': 'Last ned lokale data',
         'gdpr.delete': 'Lukk kontoen og slett mine data',
@@ -925,11 +969,12 @@
       if (isStandalone()) return;
       if (deferredInstallPrompt && typeof deferredInstallPrompt.prompt === 'function') {
         try {
-          deferredInstallPrompt.prompt();
+          const pending = deferredInstallPrompt.prompt();
+          if (pending && typeof pending.catch === 'function') pending.catch(() => {});
           await deferredInstallPrompt.userChoice;
-        } catch {}
-        deferredInstallPrompt = null;
-        return;
+          deferredInstallPrompt = null;
+          return;
+        } catch { deferredInstallPrompt = null; }
       }
       openInstallSheet();
     }
@@ -966,7 +1011,7 @@
     }
     function openAccountForm() {
       accountForm = 'register';
-      navigate('profil', 'push');
+      navigate('konto', 'push');
     }
 
     const state = {
@@ -985,7 +1030,7 @@
       searchQuery: '',
       selectedTrailId: 'stein-og-skog',
       detailTab: 'Om',
-      collectionTab: 'Alle',
+      collectionTab: 'Funnet',
       mapStyle: 'topograatone',
       sharedChallenge: 3,
       // v16: el mapa abre plegado (selector + fila «Nærmeste»); la hoja entera
@@ -1046,11 +1091,7 @@
         syncStatus: 'idle', // idle | syncing | synced | error
         lastSyncAt: null
       },
-      bucketlist: [
-        { id: 'b1', trailId: 'hoyde-utsikt', title: 'Åpen hei og utsyn', titleKey: 'bucket.d1Title', meta: '3,4 km · Fjell', metaKey: 'bucket.d1Meta', done: false },
-        { id: 'b2', trailId: 'svaberg-fjord', title: 'Solnedgang ved svabergene', titleKey: 'bucket.d2Title', meta: '1,4 km · Ved sjøen', metaKey: 'bucket.d2Meta', done: true },
-        { id: 'b3', trailId: null, title: 'Besøke Knaben og gruveområdet', titleKey: 'bucket.d3Title', meta: 'Kvinesdal · Regionstur', metaKey: 'bucket.d3Meta', done: false }
-      ]
+      bucketlist: [],
     };
 
     // ---------- Guardado local: validación defensiva ----------
@@ -1345,6 +1386,8 @@
           state.trails = JSON.parse(JSON.stringify(initialTrails));
         }
         if (!Array.isArray(state.foundHeadIds)) state.foundHeadIds = [];
+        // F21: Lagret sólo guarda cabezas marcadas con ♡; fuera ítems demo antiguos.
+        state.bucketlist = (Array.isArray(state.bucketlist) ? state.bucketlist : []).filter(item => item && (item.kind === 'head' || item.headId));
         // F13: una sola fuente de verdad para los hallazgos: los ids locales.
         // Así la cabecera del perfil, el badge de Samling y Milepæler muestran
         // siempre la misma cifra real (antes el contador demo arrancaba en 24).
@@ -1526,7 +1569,7 @@
             zoneName: prev && prev.zoneName ? prev.zoneName : null,
             collectionKey: prev && prev.collectionKey ? prev.collectionKey : null
           };
-        });
+        }).filter(item => item.kind === 'head' && item.headId);
       }
       if (Array.isArray(data.newly_unlocked) && data.newly_unlocked.length) {
         if (!state.achievements || typeof state.achievements !== 'object') {
@@ -2490,24 +2533,21 @@
     }
 
     const screenMeta = [
-      { id: 'velkommen', num: '01', name: 'nav.velkommen', tab: null, darkStatus: true, hideBar: true },
-      { id: 'utforsk', num: '02', name: 'nav.utforsk', tab: 'utforsk' },
-      { id: 'kart', num: '03', name: 'nav.kart', tab: 'kart' },
-      { id: 'filtre', num: '04', name: 'nav.filtre', tab: 'utforsk', hideBar: true },
-      { id: 'detaljer', num: '05', name: 'nav.detaljer', tab: 'utforsk', hideBar: true },
-      { id: 'profil_rute', num: '06', name: 'nav.profil_rute', tab: 'utforsk', hideBar: true },
-      { id: 'underveis', num: '07', name: 'nav.underveis', tab: 'kart', hideBar: true },
-      { id: 'funnet', num: '08', name: 'nav.funnet', tab: 'samling', hideBar: true },
-      { id: 'samling', num: '09', name: 'nav.samling', tab: 'samling' },
-      // F20: el cuarto tab es «Mer»; las 4 secciones viven como subvistas con volver.
-      { id: 'mer', num: '10', name: 'nav.mer', tab: 'mer' },
-      { id: 'profil', num: '11', name: 'nav.profil', tab: 'mer', hideBar: true },
-      { id: 'planlegging', num: '12', name: 'nav.planlegging', tab: 'mer', hideBar: true },
-      { id: 'om', num: '13', name: 'nav.om', tab: 'mer', hideBar: true },
-      { id: 'innstillinger', num: '14', name: 'nav.innstillinger', tab: 'mer', hideBar: true }
-    ];
+        { id: 'velkommen', num: '01', name: 'nav.velkommen', tab: null, darkStatus: true, hideBar: true },
+        { id: 'utforsk', num: '02', name: 'nav.utforsk', tab: 'utforsk' },
+        { id: 'kart', num: '03', name: 'nav.kart', tab: 'kart' },
+        { id: 'detaljer', num: '04', name: 'nav.detaljer', tab: 'kart', hideBar: true },
+        { id: 'underveis', num: '05', name: 'nav.underveis', tab: 'kart', hideBar: true },
+        { id: 'funnet', num: '06', name: 'nav.funnet', tab: 'samling', hideBar: true },
+        { id: 'samling', num: '07', name: 'nav.samling', tab: 'samling' },
+        { id: 'profil', num: '08', name: 'nav.profil', tab: 'profil' },
+        { id: 'innstillinger', num: '09', name: 'nav.innstillinger', tab: 'profil', hideBar: true },
+        { id: 'konto', num: '10', name: 'nav.konto', tab: 'profil', hideBar: true },
+        { id: 'om', num: '11', name: 'nav.om', tab: 'profil', hideBar: true },
+        { id: 'personvern', num: '12', name: 'nav.personvern', tab: 'profil', hideBar: true }
+      ];
 
-    function computeConsensus(trail) {
+function computeConsensus(trail) {
       const list = trail.reviews;
       const total = list.length;
       if (!total) {
@@ -2969,15 +3009,7 @@
 
     // Los filtros de foco alimentan las tarjetas de Utforsk: un único repintado.
     function applyFilterVisibility() {
-      applyHeadVisibility();
-    }
-
-    function applyCollectionVisibility() {
-      document.querySelectorAll('#collection-grid [data-trail]').forEach(item => {
-        const t = state.trails.find(x => x.id === item.dataset.trail);
-        if (!t) return;
-        item.hidden = !(state.collectionTab === 'Alle' || (state.collectionTab === 'Funnet' ? t.found : !t.found));
-      });
+      if (state.screen === 'utforsk') renderExploreList();
     }
 
     function syncProximityUI() {
@@ -3150,7 +3182,6 @@
       updateProximity(Math.max(0, Math.round(smoothGpsDistance(meters))));
       syncProximityUI();
       syncGpsButton();
-      onFirstSpotlightFix(hadFix);
     }
 
     let gpsStarting = false;
@@ -3416,7 +3447,6 @@
         state.selectedHead = null;
         setSearchChrome(false);
         mapGpsNearest = null;
-        syncSheetNearest();
       }
       hideMapNearBanner();
       triggerHaptic(8);
@@ -3666,9 +3696,7 @@
       mapGpsNearest = target || nearestVerifiedHead(lat, lng);
       releaseNearDismissals(lat, lng);
       setMapGpsStatus(t('map.gpsOn'), 'active', t('map.gpsAccuracy', { accuracy }));
-      onFirstSpotlightFix(hadFix);
       refreshWeatherSoon();
-      syncSheetNearest();
       if (target) {
         // Distancia suavizada y redondeada: la barra no parpadea en metros.
         const smoothed = smoothMapDistance(target.meters, target.head.id);
@@ -3708,7 +3736,6 @@
       setSearchChrome(false);
       hideMapNearBanner();
       hideMapGpsStatus();
-      syncSheetNearest();
       const btn = document.getElementById('map-gps-btn');
       if (btn) {
         btn.disabled = false;
@@ -3743,7 +3770,6 @@
       mapGpsUnlockArmed = true;
       mapFoundArmed = true;
       setMapGpsStatus(t('map.gpsSearching'), 'searching');
-      syncSheetNearest();
       if (!options.silent) requestMapNotificationPermission();
       try {
         mapGpsWatch = navigator.geolocation.watchPosition(onMapGpsFix, onMapGpsError, MAP_GPS_OPTIONS);
@@ -4747,182 +4773,119 @@
       }
     }
 
-    // ---------- F21 · Ønskeliste inteligente: catálogo real + Undo ----------
-    let wishUndo = null;
-    let wishUndoTimer = null;
+    // ---------- F21 · Guardados (♡), Undo y lista de Utforsk ----------
+    let savedUndo = null;
+    let savedUndoTimer = null;
+    let exploreLimit = 8;
 
-    function wishHeadById(id) {
-      return (Array.isArray(verifiedHeads) ? verifiedHeads : []).find(head => String(head.id) === String(id)) || null;
+    function gpsFixNow() {
+      const last = mapGpsLastFix;
+      return last && isFiniteNumber(last.lat) && isFiniteNumber(last.lng) && (mapGpsActive || state.gpsActive) ? last : null;
     }
 
-    function wishZonesList() {
-      const zones = [];
-      (Array.isArray(verifiedHeads) ? verifiedHeads : []).forEach(head => {
-        const zone = head && head.zone ? String(head.zone).trim() : '';
-        if (zone && zones.indexOf(zone) === -1) zones.push(zone);
-      });
-      return zones;
-    }
-
-    function wishCollectionsList() {
-      return mapCollectionKeys().map(key => ({
-        key,
-        label: collectionLabel(key),
-        count: verifiedHeads.filter(head => headCollection(head) === key).length
-      }));
-    }
-
-    // Vista derivada de un elemento: una escultura se marca sola al encontrarla;
-    // una zona/colección enseña su progreso real (X av Y hoder).
-    function wishItemView(item) {
-      if (!item) return { kind: 'custom', title: '', meta: '', done: false };
-      if (item.kind === 'head' && item.headId) {
-        const head = wishHeadById(item.headId);
-        if (head) {
-          const found = isHeadFound(head);
-          return {
-            kind: 'head',
-            title: head.name,
-            meta: `${head.zone || ''} · ${t(found ? 'wish.found' : 'wish.pending')}`,
-            done: found,
-            head
-          };
-        }
+    function savedHeadForItem(item) {
+      if (!item || !item.headId) {
+        if (item && item.title) return verifiedHeads.find(head => head.name === item.title) || null;
+        return null;
       }
-      if (item.kind === 'zone' && item.zoneName) {
-        const heads = (Array.isArray(verifiedHeads) ? verifiedHeads : []).filter(head => head.zone === item.zoneName);
-        const found = heads.filter(isHeadFound).length;
-        return {
-          kind: 'zone',
-          title: item.zoneName,
-          meta: t('wish.zoneProgress', { found, total: heads.length }),
-          done: heads.length > 0 && found === heads.length,
-          found,
-          total: heads.length
-        };
+      return verifiedHeads.find(head => String(head.id) === String(item.headId)) || null;
+    }
+
+    function isHeadSaved(head) {
+      return Boolean(head) && state.bucketlist.some(item => {
+        const saved = savedHeadForItem(item);
+        return saved && String(saved.id) === String(head.id);
+      });
+    }
+
+    function savedEntries() {
+      return state.bucketlist.map((item, index) => ({ item, index, head: savedHeadForItem(item) })).filter(entry => entry.head);
+    }
+
+    function saveHeartHtml(head, extraClass) {
+      const saved = isHeadSaved(head);
+      const label = saved ? t('saved.remove') : t('saved.add');
+      return `<button class="save-heart${saved ? ' is-saved' : ''}${extraClass ? ' ' + extraClass : ''}" type="button" data-save-head="${escapeHtml(String(head.id))}" aria-pressed="${saved}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${icons.heart}</button>`;
+    }
+
+    function syncSaveButtons(head) {
+      document.querySelectorAll('[data-save-head]').forEach(button => {
+        if (head && String(button.dataset.saveHead) !== String(head.id)) return;
+        const saved = isHeadSaved(head || verifiedHeads.find(item => String(item.id) === String(button.dataset.saveHead)));
+        const label = saved ? t('saved.remove') : t('saved.add');
+        button.classList.toggle('is-saved', saved);
+        button.setAttribute('aria-pressed', String(saved));
+        button.setAttribute('aria-label', label);
+        button.title = label;
+        const text = button.querySelector('[data-save-label]');
+        if (text) text.textContent = saved ? t('collection.saved') : t('saved.add');
+      });
+    }
+
+    function refreshSavedUI() {
+      if (state.screen === 'samling') refreshFromScreen('#samling-content');
+      else if (state.screen === 'utforsk') syncSaveButtons();
+      else if (state.screen === 'kart') syncSaveButtons();
+    }
+
+    function hideSavedUndo() {
+      if (savedUndoTimer) { clearTimeout(savedUndoTimer); savedUndoTimer = null; }
+      savedUndo = null;
+      const bar = document.getElementById('saved-undo-bar');
+      if (bar) bar.hidden = true;
+    }
+
+    function showSavedUndo(item, index) {
+      if (!item) return;
+      savedUndo = { item: JSON.parse(JSON.stringify(item)), index: Math.max(0, Number(index) || 0) };
+      let bar = document.getElementById('saved-undo-bar');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'saved-undo-bar';
+        bar.className = 'wish-undo-bar';
+        bar.setAttribute('role', 'status');
+        bar.innerHTML = '<span id="saved-undo-text"></span><button type="button" id="saved-undo-btn"></button>';
+        document.body.appendChild(bar);
       }
-      if (item.kind === 'collection' && item.collectionKey) {
-        const heads = (Array.isArray(verifiedHeads) ? verifiedHeads : []).filter(head => headCollection(head) === item.collectionKey);
-        const found = heads.filter(isHeadFound).length;
-        return {
-          kind: 'collection',
-          title: collectionLabel(item.collectionKey),
-          meta: t('wish.zoneProgress', { found, total: heads.length }),
-          done: heads.length > 0 && found === heads.length,
-          found,
-          total: heads.length
-        };
+      const text = bar.querySelector('#saved-undo-text');
+      const button = bar.querySelector('#saved-undo-btn');
+      if (text) text.textContent = t('saved.removed');
+      if (button) { button.textContent = t('saved.undo'); button.setAttribute('aria-label', t('saved.undo')); }
+      bar.hidden = false;
+      if (savedUndoTimer) clearTimeout(savedUndoTimer);
+      savedUndoTimer = setTimeout(() => { savedUndoTimer = null; hideSavedUndo(); }, 6000);
+    }
+
+    function undoRemoveSaved() {
+      if (!savedUndo) return false;
+      const item = savedUndo.item;
+      const index = savedUndo.index;
+      if (!state.bucketlist.some(existing => existing.id === item.id)) {
+        const at = Math.max(0, Math.min(state.bucketlist.length, index));
+        state.bucketlist.splice(at, 0, item);
       }
-      return {
-        kind: 'custom',
-        title: item.titleKey ? t(item.titleKey) : (item.title || ''),
-        meta: item.metaKey ? t(item.metaKey) : (item.meta || ''),
-        done: !!item.done,
-        trailId: item.trailId || null
-      };
-    }
-
-    function wishListHtml() {
-      return (Array.isArray(state.bucketlist) ? state.bucketlist : []).map(item => {
-        const view = wishItemView(item);
-        const id = escapeHtml(String(item.id));
-        const pct = (view.kind === 'zone' || view.kind === 'collection') && view.total
-          ? Math.round((view.found / view.total) * 100)
-          : 0;
-        const groupAttr = view.kind === 'head'
-          ? `data-wish-head="${escapeHtml(String(item.headId))}"`
-          : view.kind === 'zone'
-            ? `data-wish-zone="${escapeHtml(item.zoneName)}"`
-            : view.kind === 'collection'
-              ? `data-wish-collection="${escapeHtml(item.collectionKey)}"`
-              : (view.trailId ? `data-trail="${escapeHtml(view.trailId)}"` : '');
-        const openLink = view.kind === 'head' || view.kind === 'zone' || view.kind === 'collection'
-          ? `<button class="wish-link" type="button" ${groupAttr}>${escapeHtml(t('wish.openOnMap'))} →</button>`
-          : `<button class="wish-link" type="button" data-wish-search="${escapeHtml(view.title)}">${escapeHtml(t('wish.searchMap', { query: view.title }))} →</button>`;
-        return `
-          <div class="bucket-item ${view.done ? 'done' : ''}" data-wish-item="${id}" data-wish-kind="${view.kind}">
-            <button class="bucket-check" data-toggle-bucket="${id}" aria-label="${escapeHtml(t('bucket.markDone'))}">
-              ${view.done ? icons.check : ''}
-            </button>
-            <div class="wish-main" style="flex:1;min-width:0;cursor:pointer" ${groupAttr}>
-              <b class="small" style="${view.done ? 'text-decoration:line-through' : ''}">${escapeHtml(view.title)}</b>
-              <p class="xs muted">${escapeHtml(view.meta)}</p>
-              ${view.kind === 'zone' || view.kind === 'collection' ? `<div class="wish-progress" aria-hidden="true"><i style="width:${pct}%"></i></div>` : ''}
-              ${openLink}
-            </div>
-            <button class="xs muted" data-del-bucket="${id}" style="border:0;background:none;cursor:pointer;padding:4px" aria-label="${escapeHtml(t('bucket.remove'))}">✕</button>
-          </div>`;
-      }).join('');
-    }
-
-    // Sugerencias reales: zonas, colecciones y esculturas del catálogo + búsqueda.
-    function wishSuggestions(query) {
-      const raw = String(query || '').trim();
-      if (!raw) return [];
-      const norm = normalizeHeadQuery(raw);
-      const out = [];
-      wishZonesList().forEach(zone => {
-        if (normalizeHeadQuery(zone).indexOf(norm) !== -1) {
-          out.push({ type: 'zone', title: zone, count: verifiedHeads.filter(head => head.zone === zone).length });
-        }
-      });
-      wishCollectionsList().forEach(collection => {
-        if (normalizeHeadQuery(collection.label).indexOf(norm) !== -1) {
-          out.push({ type: 'collection', title: collection.label, key: collection.key, count: collection.count });
-        }
-      });
-      const heads = Array.isArray(verifiedHeads) ? verifiedHeads : [];
-      const named = heads.filter(head => normalizeHeadQuery(head.name).indexOf(norm) !== -1);
-      const inZone = heads.filter(head => named.indexOf(head) === -1 && normalizeHeadQuery(head.zone || '').indexOf(norm) !== -1);
-      named.concat(inZone).slice(0, 6).forEach(head => {
-        out.push({ type: 'head', id: String(head.id), title: head.name, zone: head.zone || '', found: isHeadFound(head) });
-      });
-      out.push({ type: 'search', title: raw });
-      return out;
-    }
-
-    function wishCloseSuggestions() {
-      const box = document.getElementById('wish-suggestions');
-      if (box) { box.hidden = true; box.innerHTML = ''; }
-    }
-
-    function renderWishSuggestions() {
-      const box = document.getElementById('wish-suggestions');
-      const input = document.getElementById('new-bucket-input');
-      if (!box || !input) return;
-      const query = input.value.trim();
-      if (!query) { wishCloseSuggestions(); return; }
-      const list = wishSuggestions(query);
-      box.hidden = false;
-      box.innerHTML = list.map(suggestion => {
-        if (suggestion.type === 'head') {
-          return `<button class="wish-suggestion" type="button" role="option" data-wish-suggest="head" data-wish-id="${escapeHtml(suggestion.id)}"><span><b>${escapeHtml(suggestion.title)}</b><span>${escapeHtml(suggestion.zone)} · ${escapeHtml(t(suggestion.found ? 'wish.found' : 'wish.pending'))}</span></span>${icons.right}</button>`;
-        }
-        if (suggestion.type === 'zone') {
-          return `<button class="wish-suggestion" type="button" role="option" data-wish-suggest="zone" data-wish-zone="${escapeHtml(suggestion.title)}"><span><b>${escapeHtml(suggestion.title)}</b><span>${escapeHtml(t('wish.zoneCount', { count: suggestion.count }))}</span></span>${icons.right}</button>`;
-        }
-        if (suggestion.type === 'collection') {
-          return `<button class="wish-suggestion" type="button" role="option" data-wish-suggest="collection" data-wish-collection="${escapeHtml(suggestion.key)}"><span><b>${escapeHtml(suggestion.title)}</b><span>${escapeHtml(t('wish.zoneCount', { count: suggestion.count }))}</span></span>${icons.right}</button>`;
-        }
-        return `<button class="wish-suggestion" type="button" role="option" data-wish-suggest="search" data-wish-query="${escapeHtml(suggestion.title)}"><span><b>${escapeHtml(t('wish.searchMap', { query: suggestion.title }))}</b></span>${icons.search}</button>`;
-      }).join('');
-    }
-
-    function afterWishAdd(message) {
-      const input = document.getElementById('new-bucket-input');
-      if (input) input.value = '';
-      wishCloseSuggestions();
+      hideSavedUndo();
       AppStorage.save();
-      syncBucketUI();
       silentSync();
-      showToast(message);
+      refreshSavedUI();
+      showToast(t('saved.restored'));
+      return true;
     }
 
-    function wishAddHead(id) {
-      const head = wishHeadById(id);
+    // Un toque en ♡: añade o quita de Lagret sin salir de la pantalla.
+    function toggleSavedHead(head, options) {
       if (!head) return false;
-      if (state.bucketlist.some(item => item.kind === 'head' && String(item.headId) === String(head.id))) {
-        showToast(t('bucket.already'));
+      const idx = state.bucketlist.findIndex(item => {
+        const saved = savedHeadForItem(item);
+        return saved && String(saved.id) === String(head.id);
+      });
+      if (idx >= 0) {
+        const removed = state.bucketlist.splice(idx, 1)[0];
+        AppStorage.save();
+        silentSync();
+        if (options && options.undo) showSavedUndo(removed, idx);
+        else showToast(t('saved.removed'));
+        refreshSavedUI();
         return false;
       }
       state.bucketlist.unshift({
@@ -4931,162 +4894,221 @@
         headId: String(head.id),
         title: head.name,
         meta: head.zone || '',
-        done: isHeadFound(head)
-      });
-      afterWishAdd(t('bucket.added'));
-      return true;
-    }
-
-    function wishAddZone(zone) {
-      if (!zone) return false;
-      if (state.bucketlist.some(item => item.kind === 'zone' && item.zoneName === zone)) {
-        showToast(t('bucket.already'));
-        return false;
-      }
-      state.bucketlist.unshift({ id: 'b_' + Date.now(), kind: 'zone', zoneName: zone, title: zone, meta: '', done: false });
-      afterWishAdd(t('bucket.added'));
-      return true;
-    }
-
-    function wishAddCollection(key) {
-      if (!key) return false;
-      if (state.bucketlist.some(item => item.kind === 'collection' && item.collectionKey === key)) {
-        showToast(t('bucket.already'));
-        return false;
-      }
-      state.bucketlist.unshift({ id: 'b_' + Date.now(), kind: 'collection', collectionKey: key, title: collectionLabel(key), meta: '', done: false });
-      afterWishAdd(t('bucket.added'));
-      return true;
-    }
-
-    function wishAddCustom(title) {
-      const value = String(title || '').trim();
-      if (!value) return false;
-      state.bucketlist.unshift({
-        id: 'b_' + Date.now(),
-        kind: 'custom',
-        trailId: null,
-        title: value,
-        meta: t('wish.personalNote'),
         done: false
       });
-      afterWishAdd(t('bucket.addedGoal'));
-      return true;
-    }
-
-    // Pulsar «+»: enlaza a escultura/zona/colección si coincide; si no, nota.
-    function wishAddFromInput() {
-      const input = document.getElementById('new-bucket-input');
-      const value = input ? input.value.trim() : '';
-      if (!value) return false;
-      const norm = normalizeHeadQuery(value);
-      const exactHead = (Array.isArray(verifiedHeads) ? verifiedHeads : []).find(head => normalizeHeadQuery(head.name) === norm);
-      if (exactHead) return wishAddHead(exactHead.id);
-      const exactZone = wishZonesList().find(zone => normalizeHeadQuery(zone) === norm);
-      if (exactZone) return wishAddZone(exactZone);
-      const exactCollection = wishCollectionsList().find(collection => normalizeHeadQuery(collection.label) === norm);
-      if (exactCollection) return wishAddCollection(exactCollection.key);
-      // Coincidencia parcial: la primera zona/colección o escultura sugerida.
-      const suggestions = wishSuggestions(value).filter(item => item.type !== 'search');
-      if (suggestions.length) {
-        const best = suggestions.find(item => item.type === 'zone' || item.type === 'collection') || suggestions[0];
-        if (best.type === 'zone') return wishAddZone(best.title);
-        if (best.type === 'collection') return wishAddCollection(best.key);
-        if (best.type === 'head') return wishAddHead(best.id);
-      }
-      return wishAddCustom(value);
-    }
-
-    function hideWishUndo() {
-      if (wishUndoTimer) { clearTimeout(wishUndoTimer); wishUndoTimer = null; }
-      wishUndo = null;
-      const bar = document.getElementById('wish-undo-bar');
-      if (bar) bar.hidden = true;
-    }
-
-    function showWishUndo(item, index) {
-      if (!item) return;
-      wishUndo = { item: JSON.parse(JSON.stringify(item)), index: Math.max(0, Number(index) || 0) };
-      let bar = document.getElementById('wish-undo-bar');
-      if (!bar) {
-        bar = document.createElement('div');
-        bar.id = 'wish-undo-bar';
-        bar.className = 'wish-undo-bar';
-        bar.setAttribute('role', 'status');
-        bar.innerHTML = '<span id="wish-undo-text"></span><button type="button" id="wish-undo-btn"></button>';
-        document.body.appendChild(bar);
-      }
-      const text = bar.querySelector('#wish-undo-text');
-      const button = bar.querySelector('#wish-undo-btn');
-      if (text) text.textContent = t('wish.removed');
-      if (button) { button.textContent = t('wish.undo'); button.setAttribute('aria-label', t('wish.undo')); }
-      bar.hidden = false;
-      if (wishUndoTimer) clearTimeout(wishUndoTimer);
-      wishUndoTimer = setTimeout(() => { wishUndoTimer = null; hideWishUndo(); }, 6000);
-    }
-
-    function undoWishDelete() {
-      if (!wishUndo) return false;
-      const item = wishUndo.item;
-      const index = wishUndo.index;
-      if (!state.bucketlist.some(existing => existing.id === item.id)) {
-        const at = Math.max(0, Math.min(state.bucketlist.length, index));
-        state.bucketlist.splice(at, 0, item);
-      }
-      hideWishUndo();
       AppStorage.save();
-      syncBucketUI();
       silentSync();
-      showToast(t('wish.restored'));
+      showToast(t('saved.added'));
+      refreshSavedUI();
       return true;
     }
 
-    function openWishGroupOnMap(kind, key) {
-      if (!key) return;
-      const heads = kind === 'zone'
-        ? verifiedHeads.filter(head => head.zone === key)
-        : verifiedHeads.filter(head => headCollection(head) === key);
-      state.mapCollection = kind === 'zone' ? 'Alle' : key;
-      state.mapZone = kind === 'zone' ? key : 'Alle';
+    // ---------- Utforsk: orden real por cercanía, destacados y carga de 8 en 8 ----------
+    function exploreData() {
+      const fix = gpsFixNow();
+      let list = focusHeads();
+      if (fix) {
+        const scored = list.map(head => ({
+          head,
+          meters: haversineMeters(fix.lat, fix.lng, head.latitude, head.longitude)
+        })).sort((a, b) => a.meters - b.meters || headSort(a.head, b.head));
+        if (scored.length && scored[0].meters <= 50000) {
+          return { heads: scored.map(entry => entry.head), near: true, fix };
+        }
+        list = scored.map(entry => entry.head);
+      }
+      // Sin GPS o lejos (> 50 km): destacadas con foto real primero, luego pendientes.
+      list = list.slice().sort((a, b) =>
+        (Number(Boolean(b.image)) - Number(Boolean(a.image)))
+        || (Number(isHeadFound(a)) - Number(isHeadFound(b)))
+        || headSort(a, b));
+      return { heads: list, near: false, fix };
+    }
+
+    function exploreCardHtml(head, fix) {
+      const found = isHeadFound(head);
+      let meters = null;
+      if (fix) meters = haversineMeters(fix.lat, fix.lng, head.latitude, head.longitude);
+      const distance = formatDistanceMeters(meters);
+      const meta = `${escapeHtml(head.zone)}${distance ? ` · <span class="tabular">${escapeHtml(distance)}</span>` : ''}`;
+      const label = `${head.name}, ${head.zone}${distance ? ', ' + distance : ''}`;
+      return `<article class="explore-card" data-head="${escapeHtml(String(head.id))}" role="button" tabindex="0" aria-label="${escapeHtml(label)}">
+        <div class="explore-photo">
+          ${headPhotoHtml(head, 168, true)}
+          ${saveHeartHtml(head)}
+          ${found ? `<span class="explore-found">${icons.check} ${t('collection.foundTag')}</span>` : ''}
+        </div>
+        <div class="explore-body">
+          <b class="explore-name">${escapeHtml(head.name)}</b>
+          <p class="xs muted explore-meta">${meta}</p>
+        </div>
+      </article>`;
+    }
+
+    function renderExploreList() {
+      if (state.screen !== 'utforsk') return;
+      const grid = document.getElementById('head-grid');
+      if (!grid) return;
+      const data = exploreData();
+      const total = data.heads.length;
+      const shown = Math.min(Math.max(8, exploreLimit), total);
+      grid.innerHTML = data.heads.slice(0, shown).map(head => exploreCardHtml(head, data.fix)).join('');
+      const empty = document.getElementById('head-empty');
+      if (empty) empty.hidden = total > 0;
+      const hint = document.getElementById('explore-hint');
+      if (hint) hint.hidden = data.near || total === 0;
+      const count = document.getElementById('explore-count');
+      if (count) count.textContent = data.near ? `${t('explore.nearTitle')} · ${shown} / ${total}` : `${t('explore.featuredTitle')} · ${shown} / ${total}`;
+      const more = document.getElementById('explore-more-btn');
+      if (more) {
+        more.hidden = total <= shown;
+        more.textContent = t('explore.more', { shown, total });
+      }
+      const nearChip = document.getElementById('explore-near-chip');
+      if (nearChip) {
+        nearChip.classList.toggle('active', data.near);
+        nearChip.setAttribute('aria-pressed', String(data.near));
+      }
+      const statusChip = document.querySelector('[data-explore-status]');
+      if (statusChip) {
+        const active = state.statusFilter === 'Ikke funnet';
+        statusChip.classList.toggle('active', active);
+        statusChip.setAttribute('aria-pressed', String(active));
+      }
+      const accessChip = document.querySelector('[data-explore-access]');
+      if (accessChip) {
+        const active = state.accessFilter === 'Lett';
+        accessChip.classList.toggle('active', active);
+        accessChip.setAttribute('aria-pressed', String(active));
+      }
+    }
+
+    // ---------- Samling: Funnet y Lagret (♡) ----------
+    function samlingRowHtml(head, options) {
+      const fix = options && options.fix ? options.fix : gpsFixNow();
+      const distance = fix ? formatDistanceMeters(haversineMeters(fix.lat, fix.lng, head.latitude, head.longitude)) : '';
+      const label = t('map.showOnMapAria', { name: head.name, number: headNumber(head), zone: head.zone });
+      return `<div class="samling-row" data-samling-head="${escapeHtml(String(head.id))}">
+        <div class="samling-thumb">${headPhotoHtml(head, 56, true)}</div>
+        <button class="samling-main" type="button" data-open-head="${escapeHtml(String(head.id))}" aria-label="${escapeHtml(label)}">
+          <b>${escapeHtml(head.name)}</b>
+          <span class="xs muted">${escapeHtml(head.zone)}${distance ? ` · <span class="tabular">${escapeHtml(distance)}</span>` : ''}</span>
+        </button>
+        <button class="samling-icon" type="button" data-open-head="${escapeHtml(String(head.id))}" aria-label="${t('map.showOnMap')}" title="${t('map.showOnMap')}">${icons.pin}</button>
+        ${options && options.saved ? `<button class="samling-icon samling-remove" type="button" data-remove-saved="${escapeHtml(String(head.id))}" aria-label="${t('saved.remove')}" title="${t('saved.remove')}">✕</button>` : ''}
+      </div>`;
+    }
+
+    function samlingFoundHtml() {
+      const foundHeads = verifiedHeads.filter(isHeadFound);
+      const total = state.totalHeads || 107;
+      const pct = total ? Math.round((state.foundCount / total) * 100) : 0;
+      const fix = gpsFixNow();
+      return `
+        <div class="card mt-3" id="samling-progress">
+          <div class="row between">
+            <b class="small">${t('collection.inCollection')}</b>
+            <span class="pill-badge tabular">${state.foundCount} / ${total}</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <p class="xs muted mt-2 tabular" id="samling-progress-text">${t('utforsk.found', { found: state.foundCount, total })}</p>
+        </div>
+        ${achievementsCardHtml()}
+        ${foundHeads.length
+          ? `<div class="samling-list mt-3" id="found-list">${foundHeads.map(head => samlingRowHtml(head, { saved: false, fix })).join('')}</div>`
+          : `<div class="card mt-3" id="found-empty"><p class="small muted">${t('collection.none')}</p><button class="btn btn-secondary mt-3" type="button" data-nav="utforsk">${t('saved.exploreCta')}</button></div>`}
+        ${hiddenHeadsPassportHtml()}`;
+    }
+
+    function samlingSavedHtml() {
+      const entries = savedEntries();
+      if (!entries.length) {
+        return `<div class="card mt-3 samling-empty" id="saved-empty">
+          <b class="small">${t('saved.emptyTitle')}</b>
+          <p class="xs muted mt-2">${t('saved.emptyText')}</p>
+          <button class="btn btn-primary mt-3" type="button" data-nav="utforsk">${t('saved.exploreCta')}</button>
+        </div>`;
+      }
+      return `<div class="samling-list mt-3" id="saved-list">${entries.map(entry => samlingRowHtml(entry.head, { saved: true })).join('')}</div>`;
+    }
+
+    // Panel de filtros bajo demanda (Utforsk y Kart): colección, estado, acceso y zonas.
+    function filterPanelHtml() {
+      const zones = activeZoneList();
+      return `<div class="filter-sheet" id="filter-sheet" role="dialog" aria-modal="true" aria-labelledby="filter-sheet-title" hidden>
+        <div class="filter-sheet-card">
+          <div class="row between">
+            <b id="filter-sheet-title">${t('filter.title')}</b>
+            <button class="icon-btn" id="filter-sheet-close" type="button" aria-label="${t('filter.close')}" title="${t('filter.close')}">${icons.close}</button>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">${t('filter.collection')}</span>
+            <div class="zone-chips" role="group" aria-label="${t('filter.collection')}">${mapCollectionChipsHtml()}</div>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">${t('filter.status')}</span>
+            <div class="zone-chips" role="group" aria-label="${t('filter.status')}">
+              ${[['Alle', 'filter.all'], ['Ikke funnet', 'filter.notFound'], ['Funnet', 'filter.found']].map(([value, key]) =>
+                `<button class="chip ${state.statusFilter === value ? 'active' : ''}" data-status="${value}" aria-pressed="${state.statusFilter === value}">${t(key)}</button>`
+              ).join('')}
+            </div>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">${t('filter.access')}</span>
+            <div class="zone-chips" role="group" aria-label="${t('filter.access')}">
+              ${[['Alle', 'filter.all'], ['Lett', 'access.easy'], ['Sti og terreng', 'access.terrain'], ['Krevende', 'access.demanding']].map(([value, key]) =>
+                `<button class="chip ${state.accessFilter === value ? 'active' : ''}" data-access="${value}" aria-pressed="${state.accessFilter === value}">${t(key)}</button>`
+              ).join('')}
+            </div>
+          </div>
+          <div class="filter-group" id="filter-zone-group"${zones.length >= 2 ? '' : ' hidden'}>
+            <span class="filter-label">${t('filter.area')}</span>
+            <div class="zone-chips" id="map-zone-chips" role="group" aria-label="${t('filter.area')}"${zones.length >= 2 ? '' : ' hidden'}>
+              ${mapZoneChipsHtml()}
+            </div>
+          </div>
+          <div class="filter-actions">
+            <button class="btn btn-secondary" id="filter-clear" type="button">${t('filter.clear')}</button>
+            <button class="btn btn-primary" id="filter-apply" type="button">${t('filter.showHeads', { count: focusHeads().length })}</button>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function openFilterSheet() {
+      const sheet = document.getElementById('filter-sheet');
+      if (!sheet) return;
+      syncCollectionChips();
+      applyChipStates();
+      const apply = document.getElementById('filter-apply');
+      if (apply) apply.textContent = t('filter.showHeads', { count: focusHeads().length });
+      sheet.hidden = false;
+    }
+
+    function closeFilterSheet() {
+      const sheet = document.getElementById('filter-sheet');
+      if (sheet) sheet.hidden = true;
+    }
+
+    function refreshFilterCount() {
+      const apply = document.getElementById('filter-apply');
+      if (apply) apply.textContent = t('filter.showHeads', { count: focusHeads().length });
+    }
+
+    function resetExploreFilters() {
+      state.searchQuery = '';
+      state.mapZone = 'Alle';
       state.statusFilter = 'Alle';
       state.accessFilter = 'Alle';
+      state.mapCollection = 'Alle';
       state.maxKm = null;
       state.nearMe = false;
-      wishCloseSuggestions();
-      navigate('kart', 'push');
-      setTimeout(() => {
-        if (state.screen !== 'kart') return;
-        applyChipStates();
-        if (heads.length) {
-          focusHeadsOnMap(heads, { fromTab: true, exact: true });
-          showMapSearchPill(kind === 'zone' ? key : collectionLabel(key), collectionsLabelFor(heads));
-        }
-      }, 240);
-    }
-
-    function wishSearchOnMap(query) {
-      const value = String(query || '').trim();
-      if (!value) return;
-      wishCloseSuggestions();
-      navigate('kart', 'push');
-      setTimeout(() => {
-        if (state.screen !== 'kart') return;
-        openMapSearchBar();
-        const input = document.getElementById('map-search-input');
-        if (input) input.value = value;
-        void submitMapSearch(value);
-      }, 240);
-    }
-
-    function syncBucketUI() {
-      const list = document.getElementById('bucket-list');
-      if (list) list.innerHTML = wishListHtml();
-      const done = state.bucketlist.filter(item => wishItemView(item).done).length;
-      const total = state.bucketlist.length;
-      const pill = document.getElementById('bucket-pill');
-      if (pill) pill.textContent = t('bucket.count', { done, total });
-      const fill = document.getElementById('bucket-fill');
-      if (fill) fill.style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
+      exploreLimit = 8;
+      const input = document.getElementById('search-input');
+      if (input) input.value = '';
+      applyChipStates();
+      refreshFilterCount();
+      renderExploreList();
     }
 
     function renderScreenHTML(id) {
@@ -5126,104 +5148,56 @@
             </div>`;
 
         case 'utforsk': {
-          // Catálogo real de piezas: mismas Hidden heads que el mapa, no ejemplos.
-          // Las tarjetas se pintan todas y los filtros sólo ocultan, para poder
-          // repintar sin reconstruir la pantalla ni perder el scroll.
-          const heads = matchedHeads();
-          const matchedIds = new Set(heads.map(head => String(head.id)));
-          const catalog = heads.concat(
-            verifiedHeads.filter(head => !matchedIds.has(String(head.id))).sort(headSort)
-          );
-          // v16: una pieza protagonista manda en la pantalla; el catálogo queda
-          // debajo como referencia, con menos peso visual.
-          const spotlight = spotlightHead();
           return `
-            <div class="pad">
-              <div class="row between">
-                <div>
-                  <p class="xs muted" style="font-weight:700;letter-spacing:.08em">FLEKKEFJORD</p>
-                  <h1 class="screen-title">${t('utforsk.title')}</h1>
-                </div>
-                <button class="icon-btn" data-nav="filtre" aria-label="${t('filter.title')}">${icons.sliders}</button>
-              </div>
-              <p class="small muted mt-2">${t('utforsk.sub')}</p>
-              <div class="row wrap mt-2" style="gap:6px">
-                <span class="weather-pill" id="weather-utforsk" hidden></span>
-              </div>
-              <p class="weather-alert" id="weather-alert-utforsk" hidden></p>
-
-              <div class="search-box">
+            <div class="pad explore-screen">
+              <div class="explore-search search-box">
                 ${icons.search}
-                <input type="search" id="search-input" value="${escapeHtml(state.searchQuery)}" placeholder="${t('utforsk.search')}" aria-label="${t('utforsk.search')}">
-                <button class="icon-btn" id="search-map-btn" type="button" aria-label="${t('utforsk.showMap')}" title="${t('utforsk.showMap')}" style="width:30px;height:30px;background:var(--forest);color:#fff">${icons.pin}</button>
-                <button class="xs muted" id="clear-search" style="border:0;background:none;cursor:pointer;font-weight:700" ${state.searchQuery ? '' : 'hidden'}>✕</button>
+                <input type="search" id="search-input" value="${escapeHtml(state.searchQuery)}" placeholder="${t('utforsk.search')}" aria-label="${t('utforsk.search')}" autocomplete="off">
+                <button class="xs muted" id="clear-search" type="button" style="border:0;background:none;cursor:pointer;font-weight:700" ${state.searchQuery ? '' : 'hidden'}>✕</button>
               </div>
-
-              <div class="row wrap mt-3" role="group" aria-label="${t('filter.ironHeads')}">
-                ${[['Alle', t('filter.all')], ['jernhode', t('filter.ironHeads')]]
-                  .concat(previewModeEnabled() ? [['hidden_head', t('filter.hiddenHeads')]] : [])
-                  .map(([value, label]) =>
-                    `<button class="chip ${state.mapCollection === value ? 'active' : ''}" type="button" data-map-collection="${value}" aria-pressed="${state.mapCollection === value}">${label}</button>`
-                  ).join('')}
+              <div class="explore-chips" role="group" aria-label="${t('explore.filters')}">
+                <button class="chip explore-chip" id="explore-filters-btn" type="button">${icons.sliders} ${t('explore.filters')}</button>
+                <button class="chip explore-chip" id="explore-near-chip" type="button" aria-pressed="false">${t('explore.nearest')}</button>
+                <button class="chip explore-chip" type="button" data-explore-status="Ikke funnet" aria-pressed="false">${t('filter.notFound')}</button>
+                <button class="chip explore-chip" type="button" data-explore-access="Lett" aria-pressed="false">${t('filter.easy')}</button>
               </div>
-
-              <div class="card card-interactive mt-4" data-nav="samling">
-                <div class="row between">
-                  <b class="tabular" style="font-size:14px">${t('utforsk.found', { found: state.foundCount, total: state.totalHeads })}</b>
-                  <span class="xs tabular" style="color:var(--accent);font-weight:800">${pct} %</span>
-                </div>
-                <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-                <p class="xs muted mt-2">Personlig fremdrift · ingen poengtavle</p>
+              <p class="explore-hint" id="explore-hint" hidden>${t('explore.nearNone')}</p>
+              <div class="row between explore-meta-row">
+                <span class="xs muted" id="explore-count"></span>
               </div>
-
-              <div id="spotlight-slot" data-spotlight-fix="${hasSpotlightFix() ? '1' : '0'}">${spotlightCardHtml(spotlight)}</div>
-
-              <div class="row between mt-4">
-                <h2 class="section-label tabular" id="head-count" style="margin:0">${t('utforsk.matching', { count: heads.length })}</h2>
-                <button class="xs" data-nav="filtre" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">${t('utforsk.allFilters')}</button>
+              <div class="card" id="head-empty" style="text-align:center" hidden>
+                <p class="small muted">${t('explore.empty')}</p>
+                <button class="btn btn-secondary mt-3" id="reset-head-filters" type="button">${t('explore.reset')}</button>
               </div>
-
-              <div class="card mt-3" id="head-empty" style="text-align:center" ${heads.length === 0 ? '' : 'hidden'}>
-                <p class="small muted">${t('utforsk.empty')}</p>
-                <button class="btn btn-secondary mt-3" id="reset-head-filters">${t('utforsk.showAll')}</button>
-              </div>
-
-              <div class="trail-grid hidden-head-grid head-catalog mt-3" id="head-grid">
-                ${catalog.map(head => headCardHtml(head, !matchedIds.has(String(head.id)))).join('')}
-              </div>
-
-              <div class="card card-interactive mt-4" data-nav="om">
-                <div class="row between">
-                  <div>
-                    <b style="font-size:14px;display:inline-flex;align-items:center;gap:6px">${icons.hiddenHead}Hodejakt i regionen</b>
-                    <p class="xs muted mt-2">${t('region.exploreLine')}</p>
-                  </div>
-                  ${icons.right}
-                </div>
-              </div>
+              <div class="explore-list" id="head-grid"></div>
+              <button class="btn btn-secondary explore-more" id="explore-more-btn" type="button" hidden></button>
+              <button class="map-fab explore-map-fab" id="explore-map-btn" type="button" aria-label="${t('explore.mapCta')}" title="${t('explore.mapCta')}">${icons.pin}<span>${t('explore.mapCta')}</span></button>
+              ${filterPanelHtml()}
             </div>`;
         }
 
         case 'kart':
           return `
             <div class="map-screen">
-              <div class="map-floating-top">
-                <span class="map-pill" id="verified-count">${icons.jernhoder}<span class="tabular" id="verified-count-value">${state.foundCount} / ${state.totalHeads}</span></span>
-                <span class="map-pill weather-pill" id="weather-kart" hidden></span>
-                <button class="map-pill map-layer-btn map-search-btn" id="map-search-toggle" type="button" aria-label="${t('map.searchPlaceOrHead')}" title="${t('map.searchPlaceOrHead')}">
-                  ${icons.search}
-                </button>
-                <button class="map-pill map-layer-btn" id="toggle-map-layer" type="button" aria-label="Bytt kartlag · ${mapStyleLabel()}" title="Bytt kartlag · ${mapStyleLabel()}">
-                  ${icons.layers}
-                </button>
-              </div>
-              <div class="map-search-bar" id="map-search-bar" hidden>
-                <div class="map-search-field">
-                  ${icons.search}
-                  <input type="search" id="map-search-input" placeholder="${t('map.searchPlaceOrHead')}" aria-label="${t('map.searchPlaceOrHead')}" autocomplete="off" enterkeyhint="search">
-                  <button class="map-search-clear" id="map-search-clear" type="button" aria-label="${t('map.searchClose')}" title="${t('map.searchClose')}">✕</button>
+              <div class="map-header">
+                <div class="map-search-row" id="map-search-bar">
+                  <div class="map-search-field">
+                    ${icons.search}
+                    <input type="search" id="map-search-input" placeholder="${t('map.searchPlaceOrHead')}" aria-label="${t('map.searchPlaceOrHead')}" autocomplete="off" enterkeyhint="search">
+                    <button class="map-search-clear" id="map-search-clear" type="button" aria-label="${t('map.searchClose')}" title="${t('map.searchClose')}">✕</button>
+                  </div>
+                  <button class="map-search-submit" id="map-search-submit" type="button" aria-label="${t('map.searchSubmit')}" title="${t('map.searchSubmit')}">${icons.search}</button>
                 </div>
-                <button class="map-search-submit" id="map-search-submit" type="button" aria-label="${t('map.searchSubmit')}" title="${t('map.searchSubmit')}">${icons.search}</button>
+                <div class="map-meta-row">
+                  <span class="map-pill" id="verified-count">${icons.jernhoder}<span class="tabular" id="verified-count-value">${state.foundCount} / ${state.totalHeads}</span></span>
+                  <span class="map-pill weather-pill" id="weather-kart" hidden></span>
+                </div>
+                <div class="map-chips-row" role="group" aria-label="${t('explore.filters')}">
+                  <button class="chip ${state.mapCollection === 'Alle' ? 'active' : ''}" type="button" data-map-collection="Alle" aria-pressed="${state.mapCollection === 'Alle'}">${t('filter.all')}</button>
+                  <button class="chip ${state.mapCollection === 'jernhode' ? 'active' : ''}" type="button" data-map-collection="jernhode" aria-pressed="${state.mapCollection === 'jernhode'}">${t('collection.jernhode')}</button>
+                  <button class="chip ${state.statusFilter === 'Ikke funnet' ? 'active' : ''}" type="button" data-status="Ikke funnet" aria-pressed="${state.statusFilter === 'Ikke funnet'}">${t('filter.notFound')}</button>
+                  <button class="chip" id="map-filters-btn" type="button">${icons.sliders} ${t('explore.filters')}</button>
+                </div>
               </div>
               <div class="map-search-pill" id="map-search-pill" hidden>
                 <span id="map-search-pill-text"></span>
@@ -5248,90 +5222,16 @@
                   <button class="map-near-open" type="button" id="map-near-open">${t('foundCta')}</button>
                   <button class="map-near-close" type="button" id="map-near-close" aria-label="${t('nearBarClose')}" title="${t('nearBarClose')}">×</button>
                 </div>
-                <div class="map-gps-controls" id="map-gps-controls" data-state="off" data-centered="false">
-                  <span class="map-gps-state" id="map-gps-status" role="status" aria-live="polite" data-state="off" title="${t('map.gpsOff')}" aria-label="${t('map.gpsOff')}">${t('map.gpsOff')}</span>
-                  <button class="map-gps-btn" type="button" id="map-gps-btn" aria-pressed="false" aria-label="${t('map.gpsAriaOff')}" title="${t('map.gpsAriaOff')}">${icons.locateOutline}${icons.locateFilled}</button>
+                <div class="map-fab-stack">
+                  <button class="map-fab map-layer-fab" id="toggle-map-layer" type="button" aria-label="${t('map.layerToggle', { style: mapStyleLabel() })}" title="${t('map.layerToggle', { style: mapStyleLabel() })}">${icons.layers}</button>
+                  <div class="map-gps-controls" id="map-gps-controls" data-state="off" data-centered="false">
+                    <span class="map-gps-state" id="map-gps-status" role="status" aria-live="polite" data-state="off" title="${t('map.gpsOff')}" aria-label="${t('map.gpsOff')}">${t('map.gpsOff')}</span>
+                    <button class="map-gps-btn" type="button" id="map-gps-btn" aria-pressed="false" aria-label="${t('map.gpsAriaOff')}" title="${t('map.gpsAriaOff')}">${icons.locateOutline}${icons.locateFilled}</button>
+                  </div>
                 </div>
               </div>
-              <div class="bottom-sheet ${sheetModeClass(state.sheetMode)}" id="draggable-sheet" data-sheet-mode="${state.sheetMode}">
-                <div class="sheet-grabber" id="sheet-handle" title="${t('common.sheetHandle')}" aria-hidden="true"></div>
-                <div class="row between" style="gap:8px">
-                  <div class="sheet-collections" role="group" aria-label="${t('filter.title')}">
-                    ${mapCollectionChipsHtml()}
-                  </div>
-                  <button class="sheet-toggle" id="sheet-toggle" type="button" aria-controls="sheet-body" aria-expanded="${state.sheetMode !== 'compact'}" aria-label="${state.sheetMode === 'compact' ? t('map.sheetExpand') : t('map.sheetCollapse')}" title="${state.sheetMode === 'compact' ? t('map.sheetExpand') : t('map.sheetCollapse')}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
-                  </button>
-                </div>
-                <div class="sheet-nearest" id="sheet-nearest">${sheetNearestHtml()}</div>
-                ${sheetLegendHtml()}
-                <div class="sheet-body" id="sheet-body">
-                  <p class="weather-alert" id="weather-alert-kart" hidden></p>
-                  <div class="zone-chips" id="map-zone-chips" role="group" aria-label="${t('filter.area')}" ${activeZoneList().length >= 2 ? '' : 'hidden'}>
-                    ${mapZoneChipsHtml()}
-                  </div>
-                  <div class="zone-chips" role="group" aria-label="${t('filter.status')}">
-                    ${[['Alle', 'filter.all'], ['Ikke funnet', 'filter.notFound'], ['Funnet', 'filter.found']].map(([value, key]) =>
-                      `<button class="chip ${state.statusFilter === value ? 'active' : ''}" data-status="${value}">${t(key)}</button>`
-                    ).join('')}
-                  </div>
-                  <div class="zone-chips" role="group" aria-label="${t('filter.access')}">
-                    ${[['Alle', 'filter.all'], ['Lett', 'access.easy'], ['Sti og terreng', 'access.terrain'], ['Krevende', 'access.demanding']].map(([value, key]) =>
-                      `<button class="chip ${state.accessFilter === value ? 'active' : ''}" data-access="${value}">${t(key)}</button>`
-                    ).join('')}
-                  </div>
-                  <div class="row wrap mt-2">
-                    <button class="chip ${state.nearMe ? 'active' : ''}" type="button" id="toggle-near-me" aria-pressed="${state.nearMe}">${t('filter.nearMe')}</button>
-                  </div>
-                  <button class="btn btn-secondary mt-3" data-download-map="flekkefjord-area">
-                    ${state.offlineMaps['flekkefjord-area']
-                      ? `${icons.check} ${t('map.saved')}`
-                      : state.downloadingMapId === 'flekkefjord-area'
-                        ? t('map.saving')
-                        : `${icons.download} ${t('map.saveOffline')}`}
-                  </button>
-                </div>
-              </div>
+              ${filterPanelHtml()}
             </div>`;
-
-        case 'filtre': {
-          const matchCount = focusHeads().length;
-          const zones = activeZoneList();
-          return `
-            <div class="nav-top">
-              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
-              <span>${t('filter.title')}</span>
-              <button class="xs" id="reset-filters" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">${t('filter.all')}</button>
-            </div>
-            <div class="pad">
-              ${zones.length >= 2 ? `<h2 class="section-label" style="margin-top:4px">${t('filter.area')}</h2>
-              <div class="row wrap" id="filter-zone-chips">
-                ${mapZoneChipsHtml()}
-              </div>` : ''}
-
-              <h2 class="section-label">${t('filter.status')}</h2>
-              <div class="row wrap">
-                ${[['Alle', 'filter.all'], ['Ikke funnet', 'filter.notFound'], ['Funnet', 'filter.found']].map(([value, key]) =>
-                  `<button class="chip ${state.statusFilter === value ? 'active' : ''}" data-status="${value}">${t(key)}</button>`
-                ).join('')}
-              </div>
-
-              <h2 class="section-label">${t('filter.access')}</h2>
-              <div class="row wrap">
-                ${[['Alle', 'filter.all'], ['Lett', 'access.easy'], ['Sti og terreng', 'access.terrain'], ['Krevende', 'access.demanding']].map(([value, key]) =>
-                  `<button class="chip ${state.accessFilter === value ? 'active' : ''}" data-access="${value}">${t(key)}</button>`
-                ).join('')}
-              </div>
-
-              <h2 class="section-label">${t('filter.nearMe')}</h2>
-              <div class="row wrap">
-                <button class="chip ${state.nearMe ? 'active' : ''}" type="button" id="filter-near-me" aria-pressed="${state.nearMe}">${t('filter.nearMe')}</button>
-              </div>
-              <p class="xs muted mt-2">${t('filter.nearMeHint')}</p>
-
-              <button class="btn btn-primary mt-5 tabular" id="filter-count-btn" data-nav="kart">${t('filter.showHeads', { count: matchCount })}</button>
-            </div>`;
-        }
 
         case 'detaljer': {
           const detailHead = currentHead();
@@ -5592,251 +5492,52 @@
         }
 
         case 'samling': {
-          const deg = Math.round((state.foundCount / state.totalHeads) * 360);
-          const foundHeads = verifiedHeads.filter(isHeadFound);
-          const filteredCollection = state.collectionTab === 'Alle'
-            ? state.trails
-            : state.collectionTab === 'Funnet'
-              ? state.trails.filter(t => t.found)
-              : state.trails.filter(t => !t.found);
-
+          const tab = state.collectionTab === 'Lagret' ? 'Lagret' : 'Funnet';
           return `
-            <div class="pad">
-              ${(!state.account.loggedIn && state.foundCount >= 1 && !state.accountReminderDismissed) ? `<div class="card samling-account-card" id="samling-account">
-                <div class="row between">
-                  <b class="small">${t('account.keepTitle')}</b>
-                  <button class="xs" id="samling-account-close" type="button" aria-label="${t('account.dismiss')}" style="border:0;background:none;color:var(--muted);font-weight:700;cursor:pointer">✕</button>
-                </div>
-                <p class="xs muted mt-2">${t('account.keepText')}</p>
-                <button class="btn btn-primary btn-sm mt-2" id="samling-account-create" type="button">${t('welcome.accountCta')}</button>
-              </div>` : ''}
+            <div class="pad samling-screen">
               <h1 class="screen-title">${t('collection.title')}</h1>
-              <div class="ring-progress" style="background:conic-gradient(var(--accent) 0deg ${deg}deg, #e2e5dc ${deg}deg 360deg)">
-                <div class="ring-inner">
-                  <b class="tabular" style="font-size:19px">${state.foundCount} / ${state.totalHeads}</b>
-                  <span class="xs muted">jernhoder</span>
-                </div>
+              <div class="segmented-control" role="group" aria-label="${t('collection.title')}">
+                <button class="seg-btn ${tab === 'Funnet' ? 'active' : ''}" type="button" data-ctab="Funnet" aria-pressed="${tab === 'Funnet'}">${t('collection.found')}</button>
+                <button class="seg-btn ${tab === 'Lagret' ? 'active' : ''}" type="button" data-ctab="Lagret" aria-pressed="${tab === 'Lagret'}">${t('collection.saved')}</button>
               </div>
-
-              ${regionProgressCardHtml()}
-
-              <div class="segmented-control">
-                ${[['Alle', 'collection.all'], ['Funnet', 'collection.found'], ['Mangler', 'collection.missing']].map(([value, key]) =>
-                  `<button class="seg-btn ${state.collectionTab === value ? 'active' : ''}" data-ctab="${value}">${t(key)}</button>`
-                ).join('')}
-              </div>
-
-              <div class="card mt-3">
-                <div class="row between">
-                  <b class="small">${t('collection.inCollection')}</b>
-                  <span class="pill-badge tabular">${foundHeads.length} / ${state.verifiedMeta ? state.verifiedMeta.totalTarget : 107}</span>
-                </div>
-                <p class="xs muted mt-2">${foundHeads.length
-                  ? t('collection.foundOnMap')
-                  : t('collection.none')}</p>
-                ${foundHeads.length
-                  ? `<div class="mt-2">${foundHeads.slice(0, 12).map(head => {
-                      const foundDate = formatFoundDate(state.foundHeadDates[head.id]);
-                      const isSelected = state.selectedHead && state.selectedHead.id === head.id;
-                      const sub = `${headCollection(head) === 'hidden_head' ? 'Hidden head · ' : ''}${escapeHtml(head.zone)}`;
-                      const rowLabel = t('map.showOnMapAria', { name: escapeHtml(head.name), number: headNumber(head), zone: escapeHtml(head.zone) });
-                      return `<div class="catalog-row${isSelected ? ' is-highlight' : ''}" id="col-head-${head.id}" role="button" tabindex="0" data-open-head="${escapeHtml(head.id)}" aria-label="${rowLabel}">
-                        <div class="catalog-thumb">${headPhotoHtml(head, 52)}</div>
-                        <div class="catalog-main"><b class="xs">#${headNumber(head)} · ${escapeHtml(head.name)}</b><span class="xs muted">${sub}</span></div>
-                        <span class="xs muted">${foundDate || t('collection.foundTag')}</span>
-                      </div>`;
-                    }).join('')}${foundHeads.length > 12 ? `<p class="xs muted mt-2">${t('collection.more', { count: foundHeads.length - 12 })}</p>` : ''}</div>`
-                  : ''}
-              </div>
-
-              <div class="collection-grid" id="collection-grid">
-                ${state.trails.map(t => {
-                  const visible = state.collectionTab === 'Alle' || (state.collectionTab === 'Funnet' ? t.found : !t.found);
-                  return `
-                  <div class="collection-item ${t.found ? '' : 'is-missing'}" data-trail="${t.id}"${visible ? '' : ' hidden'} style="cursor:pointer">
-                    ${sculptureArtwork(t.artVariant, 115)}
-                    <span class="collection-check">${t.found ? '✓' : '?'}</span>
-                  </div>`;
-                }).join('')}
-              </div>
-
-              ${hiddenHeadsPassportHtml()}
-            </div>`;
-        }
-
-        case 'mer': {
-          return `
-            <div class="pad mer-screen">
-              <h1 class="screen-title">${t('mer.title')}</h1>
-              <p class="small muted mt-2">${t('mer.sub')}</p>
-
-              <div class="card card-interactive mt-4" data-nav="profil" id="mer-profile">
-                <div class="row between">
-                  <div class="row" style="gap:10px">${icons.pin}<div><b class="small">${t('mer.profileTitle')}</b><p class="xs muted">${t('mer.profileSub')}</p></div></div>
-                  ${icons.right}
-                </div>
-              </div>
-              <div class="card card-interactive mt-2" data-nav="planlegging" id="mer-planning">
-                <div class="row between">
-                  <div class="row" style="gap:10px">${icons.bookmark}<div><b class="small">${t('mer.planTitle')}</b><p class="xs muted">${t('mer.planSub')}</p></div></div>
-                  ${icons.right}
-                </div>
-              </div>
-              <div class="card card-interactive mt-2" data-nav="om" id="mer-about">
-                <div class="row between">
-                  <div class="row" style="gap:10px">${icons.info}<div><b class="small">${t('mer.aboutTitle')}</b><p class="xs muted">${t('mer.aboutSub')}</p></div></div>
-                  ${icons.right}
-                </div>
-              </div>
-              <div class="card card-interactive mt-2" data-nav="innstillinger" id="mer-settings">
-                <div class="row between">
-                  <div class="row" style="gap:10px">${icons.sliders}<div><b class="small">${t('mer.settingsTitle')}</b><p class="xs muted">${t('mer.settingsSub')}</p></div></div>
-                  ${icons.right}
-                </div>
-              </div>
+              <div id="samling-content">${tab === 'Funnet' ? samlingFoundHtml() : samlingSavedHtml()}</div>
             </div>`;
         }
 
         case 'profil': {
-          const totalKm = (state.trails.filter(t => t.found).reduce((acc, t) => acc + t.km, 0) + state.user.extraKmWalked).toFixed(1);
-          const totalAscent = state.trails.filter(t => t.found).reduce((acc, t) => acc + t.ascent, 0) + state.user.extraAscent;
-          const initials = state.user.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'JF';
+          const logged = state.account.loggedIn;
+          const role = state.account.role || '';
+          const displayName = logged ? (state.account.displayName || t('account.defaultName')) : (state.user.name || t('profile.defaultName'));
+          const initials = displayName.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase() || 'JF';
+          const row = (nav, titleKey, subKey) => `<button class="profile-row" type="button" data-nav="${nav}">
+            <span class="profile-row-main"><b>${t(titleKey)}</b><span class="xs muted">${t(subKey)}</span></span>
+            ${icons.right}
+          </button>`;
           return `
-            <div class="nav-top">
-              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
-              <span>${t('mer.profileTitle')}</span>
-              <span style="width:36px"></span>
-            </div>
-            <div class="pad" id="mer-profile-view">
-              <div class="row between">
-                <h1 class="screen-title">${t('profile.title')}</h1>
-                <span class="pill-badge pill-forest">${t('profile.private')}</span>
+            <div class="pad profile-screen">
+              <h1 class="screen-title">${t('profile.title')}</h1>
+              <div class="profile-head" id="profile-head">
+                <div class="avatar-circle">${escapeHtml(initials)}</div>
+                <div class="profile-head-main">
+                  <b class="small">${escapeHtml(displayName)}</b>
+                  ${logged
+                    ? `<p class="xs muted">${escapeHtml(state.account.email)}</p><p class="xs muted mt-1">${t('account.role')}: <span id="account-role" data-role="${escapeHtml(role)}">${escapeHtml(role || 'user')}</span></p>`
+                    : `<p class="xs muted mt-1">${t('profile.guestHint')}</p>`}
+                </div>
+                ${logged ? '' : `<button class="btn btn-secondary btn-sm" id="profile-login" type="button" data-nav="konto">${t('profile.guestCta')}</button>`}
               </div>
-
-              <div class="card mt-4">
-                <div class="row" style="gap:12px">
-                  <div class="avatar-circle">${initials}</div>
-                  <div style="flex:1;min-width:0">
-                    <input type="text" class="profile-name-input" id="profile-name-field" value="${escapeHtml(state.user.name)}" aria-label="${t('profile.nameLabel')}">
-                    <p class="xs muted mt-2">${escapeHtml(profileRoleLabel())}</p>
-                  </div>
-                </div>
-
-                <div class="stat-box-grid tabular">
-                  <div class="stat-box">
-                    <b>${state.foundCount} / ${state.totalHeads}</b>
-                    <span>${t('profile.ironHeads')}</span>
-                  </div>
-                  <div class="stat-box">
-                    <b>${totalKm} km</b>
-                    <span>${t('profile.walking')}</span>
-                  </div>
-                  <div class="stat-box">
-                    <b>↑ ${totalAscent} m</b>
-                    <span>${t('profile.elevation')}</span>
-                  </div>
-                </div>
-              </div>
-
-              ${state.account.loggedIn ? `<div class="card mt-3" id="profile-role-card">
-                <div class="row between">
-                  <b class="small">${t('account.role')}</b>
-                  <span class="pill-badge pill-forest" id="account-role" data-role="${escapeHtml(state.account.role || '')}">${escapeHtml(state.account.role || 'user')}</span>
-                </div>
-                ${accountRoleAccessHtml()}
-              </div>` : ''}
-
-              ${achievementsCardHtml()}
-
-              <p class="xs muted mt-4 tabular" style="text-align:center;opacity:.6" id="app-version">${t('profile.version', { version: '…' })}</p>
-            </div>`;
-        }
-
-        case 'planlegging': {
-          const doneCount = state.bucketlist.filter(item => wishItemView(item).done).length;
-          const sharedPct = Math.round((state.sharedChallenge / 5) * 100);
-          return `
-            <div class="nav-top">
-              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
-              <span>${t('plan.title')}</span>
-              <span style="width:36px"></span>
-            </div>
-            <div class="pad" id="mer-planning-view">
-              <h1 class="screen-title">${t('plan.title')}</h1>
-              <p class="small muted mt-2">${t('plan.sub')}</p>
-
-              <h2 class="section-label" style="margin-top:18px">${t('plan.watchTitle')}</h2>
-              <div class="card mt-2">
-                <div class="row between">
-                  <b class="small">${t('bucket.doneTitle')}</b>
-                  <span class="pill-badge tabular" id="bucket-pill">${t('bucket.count', { done: doneCount, total: state.bucketlist.length })}</span>
-                </div>
-                <div class="progress-track">
-                  <div class="progress-fill" id="bucket-fill" style="width:${state.bucketlist.length ? Math.round((doneCount / state.bucketlist.length) * 100) : 0}%"></div>
-                </div>
-              </div>
-              <div class="wish-search-wrap mt-3">
-                <div class="search-box">
-                  <input type="text" id="new-bucket-input" placeholder="${t('bucket.placeholder')}" aria-label="${t('bucket.addLabel')}" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="wish-suggestions" aria-expanded="false">
-                  <button class="icon-btn" id="add-bucket-btn" aria-label="${t('bucket.add')}" style="width:30px;height:30px;background:var(--forest);color:#fff">${icons.plus}</button>
-                </div>
-                <div class="wish-suggestions" id="wish-suggestions" role="listbox" aria-label="${t('wish.suggestionsLabel')}" hidden></div>
-              </div>
-              <div class="mt-3" id="bucket-list" style="display:grid;gap:8px">
-                ${wishListHtml()}
-              </div>
-
-              <h2 class="section-label" style="margin-top:22px">${t('sammen.title')}</h2>
-              <div class="card mt-2">
-                <div style="border-radius:12px;overflow:hidden">${sculptureArtwork(1, 130)}</div>
-                <div class="row between mt-3">
-                  <b style="font-size:15px">${t('sammen.familyTitle')}</b>
-                  <span class="pill-badge tabular" id="team-pill">${t('sammen.count', { count: state.sharedChallenge })}</span>
-                </div>
-                <div class="progress-track"><div class="progress-fill" id="team-fill" style="width:${sharedPct}%"></div></div>
-                <button class="btn btn-secondary mt-3" id="add-team-find">
-                  ${state.sharedChallenge < 5 ? t('sammen.register') : t('sammen.met')}
+              ${accountRoleAccessHtml()}
+              <div class="profile-list" role="navigation" aria-label="${t('profile.title')}">
+                ${row('innstillinger', 'profile.settingsRow', 'profile.settingsRowSub')}
+                ${row('konto', 'profile.accountRow', 'profile.accountRowSub')}
+                ${row('om', 'profile.aboutRow', 'profile.aboutRowSub')}
+                ${row('personvern', 'profile.privacyRow', 'profile.privacyRowSub')}
+                <button class="profile-row" id="profil-install" type="button">
+                  <span class="profile-row-main"><b>${t('profile.installRow')}</b><span class="xs muted">${t('profile.installRowSub')}</span></span>
+                  ${icons.right}
                 </button>
               </div>
-              <h2 class="section-label" style="margin-top:18px">${t('sammen.memories')}</h2>
-              <div class="trail-grid" style="grid-template-columns:repeat(3,1fr)">
-                <div class="card" style="text-align:center;padding:12px 6px">${icons.compass}<div class="xs mt-2"><b>${t('sammen.firstFind')}</b></div></div>
-                <div class="card" style="text-align:center;padding:12px 6px">${icons.mountain}<div class="xs mt-2"><b>${t('sammen.outHunting')}</b></div></div>
-                <div class="card" style="text-align:center;padding:12px 6px">${icons.users}<div class="xs mt-2"><b>${t('sammen.together')}</b></div></div>
-              </div>
-            </div>`;
-        }
-
-        case 'om': {
-          return `
-            <div class="nav-top">
-              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
-              <span>${t('about.title')}</span>
-              <span style="width:36px"></span>
-            </div>
-            <div class="pad" id="mer-about-view">
-              <h1 class="screen-title">${t('about.title')}</h1>
-              <p class="small muted mt-2">${t('mer.aboutSub')}</p>
-
-              <div class="card mt-4" id="about-jernhoder">
-                <b class="small">${t('about.jernhoderTitle')}</b>
-                <p class="xs muted mt-2">${t('about.jernhoderText')}</p>
-              </div>
-              <div class="card mt-3" id="about-hiddenheads">
-                <b class="small">${t('about.hiddenTitle')}</b>
-                <p class="xs muted mt-2">${t('about.hiddenText')}</p>
-              </div>
-
-              ${hiddenHeadsPassportHtml()}
-
-              <div class="card mt-3" id="about-sponsor" style="padding:18px">
-                <b class="small">${t('sponsor.title')}</b>
-                <p class="xs muted mt-2">${t('sponsor.sub')}</p>
-                <img src="./assets/flekkefjord-sparebank.svg" alt="Flekkefjord Sparebank" style="height:32px;display:block;margin-top:12px" onerror="this.style.display='none'">
-                <p class="small muted mt-3">${t('sponsor.text')}</p>
-              </div>
-
-              <button class="btn btn-secondary mt-3" id="about-replay" type="button" data-nav="velkommen">${icons.compass} ${t('about.replay')}</button>
+              <p class="xs muted mt-4 tabular profile-version" id="app-version">${t('profile.version', { version: '…' })}</p>
             </div>`;
         }
 
@@ -5847,11 +5548,9 @@
               <span>${t('settings.title')}</span>
               <span style="width:36px"></span>
             </div>
-            <div class="pad" id="mer-settings-view">
+            <div class="pad" id="profile-settings-view">
               <h1 class="screen-title">${t('settings.title')}</h1>
-
-              ${installCtaHtml('settings')}
-
+              <p class="small muted mt-2">${t('settings.sub')}</p>
               ${featureEnabled('i18n') ? `<div class="card mt-3">
                 <div class="row between">
                   <b class="small">${t('profile.language')}</b>
@@ -5861,9 +5560,7 @@
                   </div>
                 </div>
               </div>` : ''}
-
-              <h2 class="section-label" style="margin-top:18px">${t('profile.settingsTitle')}</h2>
-              <div class="card">
+              <div class="card mt-3">
                 <div class="row between">
                   <div>
                     <b class="small">${t('profile.hintsTitle')}</b>
@@ -5890,13 +5587,22 @@
                     <b class="small">${t('profile.storageTitle')}</b>
                     <p class="xs muted">${t('profile.storageSub')}</p>
                   </div>
-                  <button class="xs" id="reset-demo-data" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">${t('profile.reset')}</button>
+                  <button class="xs" id="reset-demo-data" type="button" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">${t('profile.reset')}</button>
                 </div>
               </div>
+            </div>`;
+        }
 
-              <h2 class="section-label" style="margin-top:18px">${t('account.syncCard')}</h2>
+        case 'konto': {
+          return `
+            <div class="nav-top">
+              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
+              <span>${t('konto.title')}</span>
+              <span style="width:36px"></span>
+            </div>
+            <div class="pad" id="profile-account-view">
+              <h1 class="screen-title">${t('konto.title')}</h1>
               ${accountSectionHtml()}
-
               <div class="card mt-3">
                 <div class="row between">
                   <b class="small">${t('profile.backupTitle')}</b>
@@ -5904,12 +5610,53 @@
                 </div>
                 <p class="xs muted mt-2">${t('profile.backupText')}</p>
                 <div class="row wrap mt-3" style="gap:8px">
-                  <button class="btn btn-secondary" style="flex:1;min-width:150px" id="backup-export">${t('profile.backupExport')}</button>
-                  <button class="btn btn-secondary" style="flex:1;min-width:150px" id="backup-import">${t('profile.backupImport')}</button>
+                  <button class="btn btn-secondary" style="flex:1;min-width:150px" id="backup-export" type="button">${t('profile.backupExport')}</button>
+                  <button class="btn btn-secondary" style="flex:1;min-width:150px" id="backup-import" type="button">${t('profile.backupImport')}</button>
                 </div>
               </div>
+            </div>`;
+        }
 
-              <div class="card mt-3" id="gdpr-card">
+        case 'om': {
+          return `
+            <div class="nav-top">
+              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
+              <span>${t('about.title')}</span>
+              <span style="width:36px"></span>
+            </div>
+            <div class="pad" id="profile-about-view">
+              <h1 class="screen-title">${t('about.title')}</h1>
+              <p class="small muted mt-2">${t('profile.aboutRowSub')}</p>
+              <div class="card mt-4" id="about-jernhoder">
+                <b class="small">${t('about.jernhoderTitle')}</b>
+                <p class="xs muted mt-2">${t('about.jernhoderText')}</p>
+                <p class="xs muted mt-2">${t('about.christian')}</p>
+              </div>
+              <div class="card mt-3" id="about-hiddenheads">
+                <b class="small">${t('about.hiddenTitle')}</b>
+                <p class="xs muted mt-2">${t('about.hiddenText')}</p>
+              </div>
+              ${hiddenHeadsPassportHtml()}
+              <div class="card mt-3" id="about-sponsor" style="padding:18px">
+                <b class="small">${t('sponsor.title')}</b>
+                <p class="xs muted mt-2">${t('sponsor.sub')}</p>
+                <img src="./assets/flekkefjord-sparebank.svg" alt="Flekkefjord Sparebank" style="height:32px;display:block;margin-top:12px" onerror="this.style.display='none'">
+                <p class="small muted mt-3">${t('sponsor.text')}</p>
+              </div>
+              <button class="btn btn-secondary mt-3" id="about-replay" type="button" data-nav="velkommen">${icons.compass} ${t('about.replay')}</button>
+            </div>`;
+        }
+
+        case 'personvern': {
+          return `
+            <div class="nav-top">
+              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
+              <span>${t('privacy.title')}</span>
+              <span style="width:36px"></span>
+            </div>
+            <div class="pad" id="profile-privacy-view">
+              <h1 class="screen-title">${t('privacy.title')}</h1>
+              <div class="card mt-4" id="gdpr-card">
                 <div class="row between">
                   <b class="small">${t('account.dataTitle')}</b>
                   <span class="pill-badge">GDPR</span>
@@ -5920,14 +5667,12 @@
                   ${state.account.loggedIn ? `<button class="btn btn-secondary" style="color:var(--accent)" id="gdpr-delete" type="button">${t('gdpr.delete')}</button>` : ''}
                 </div>
               </div>
-
-              <p class="xs muted mt-4 tabular" id="app-version" style="text-align:center;opacity:.6">${t('profile.version', { version: '…' })}</p>
             </div>`;
         }
       }
     }
 
-    let leafletMap = null;
+let leafletMap = null;
     let headLayer = null;
     let verifiedHeads = [];
     // id del hode -> marcador dibujado, para poder abrir su ficha y pulsarlo.
@@ -5963,6 +5708,8 @@
       if (state.mapZone !== 'Alle' && zones.indexOf(state.mapZone) === -1) state.mapZone = 'Alle';
       row.hidden = zones.length < 2;
       row.innerHTML = zones.length >= 2 ? mapZoneChipsHtml() : '';
+      const group = document.getElementById('filter-zone-group');
+      if (group) group.hidden = zones.length < 2;
     }
 
     // ---------- 103 verifiserte jernhoder (WGS84) ----------
@@ -6077,12 +5824,22 @@
     // honesto y el sello textual «Mangler foto» queda para el modo campo.
     const ASSET_BASE = /\/src\/[^/]*\.html$/i.test(window.location.pathname) ? '../' : './';
     const PLACEHOLDER_PHOTO = ASSET_BASE + 'assets/placeholder-heads.webp';
+    const REAL_FALLBACK_PHOTOS = ['14', '15', '16', '17', '19', '20', '21', '22'];
 
-    function headPhotoHtml(head, height) {
+    // F21: cuando la ficha aún no tiene foto propia, Utforsk/Samling/ficha usan
+    // una foto real del proyecto (determinista por pieza) en vez de la lámina.
+    function realFallbackPhoto(head) {
+      const number = parseInt(headNumber(head), 10);
+      const index = (isFinite(number) && number > 0 ? number - 1 : 0) % REAL_FALLBACK_PHOTOS.length;
+      return ASSET_BASE + 'assets/' + REAL_FALLBACK_PHOTOS[index] + '.webp';
+    }
+
+    function headPhotoHtml(head, height, preferReal) {
       const image = head && typeof head.image === 'string' && head.image ? head.image : null;
-      const src = image || PLACEHOLDER_PHOTO;
-      const className = image ? 'head-photo' : 'head-photo is-placeholder';
-      const alt = image ? escapeHtml(head.name + ' i Flekkefjord') : '';
+      const fallback = image || (preferReal ? realFallbackPhoto(head) : null);
+      const src = fallback || PLACEHOLDER_PHOTO;
+      const className = fallback ? 'head-photo' : 'head-photo is-placeholder';
+      const alt = fallback ? escapeHtml(head.name + ' i Flekkefjord') : '';
       return `<div class="${className}" style="height:${height}px">
         <img src="${escapeHtml(src)}" alt="${alt}" loading="lazy" onerror="this.onerror=null;this.style.opacity='0'">
         ${!image && fieldModeEnabled() ? '<span class="photo-missing">Mangler foto</span>' : ''}
@@ -6205,11 +5962,11 @@
       const box = leafletMap.getContainer().getBoundingClientRect();
       const rect = el => { const r = el && el.getBoundingClientRect(); return r && r.height ? r : null; };
       let top = 24;
-      [rect(document.querySelector('.map-floating-top')), rect(document.getElementById('map-focus-pill'))]
+      [rect(document.querySelector('.map-header')), rect(document.getElementById('map-search-pill')), rect(document.getElementById('map-focus-pill'))]
         .forEach(r => { if (r) top = Math.max(top, r.bottom - box.top + 12); });
       let bottom = 24;
-      const sheet = rect(document.getElementById('draggable-sheet'));
-      if (sheet && sheet.top < box.bottom) bottom = Math.max(24, box.bottom - sheet.top + 12);
+      const nearBanner = rect(document.getElementById('map-near-banner'));
+      if (nearBanner && nearBanner.top < box.bottom) bottom = Math.max(24, box.bottom - nearBanner.top + 12);
       const maxV = Math.max(24, Math.round(size.y * 0.38));
       top = Math.min(top, maxV - 12);
       bottom = Math.max(12, Math.min(bottom, maxV - top));
@@ -6363,29 +6120,16 @@
     }
 
     function closeMapSearchBar() {
-      if (!mapSearchOpen) return;
       mapSearchOpen = false;
-      const bar = document.getElementById('map-search-bar');
-      const toggle = document.getElementById('map-search-toggle');
       const input = document.getElementById('map-search-input');
-      if (bar) bar.hidden = true;
-      if (toggle) toggle.hidden = false;
-      if (input) {
-        input.value = '';
-        input.blur();
-      }
+      if (input) { input.value = ''; input.blur(); }
     }
 
     function openMapSearchBar() {
-      const bar = document.getElementById('map-search-bar');
-      const toggle = document.getElementById('map-search-toggle');
       const input = document.getElementById('map-search-input');
-      if (!bar || !input) return;
+      if (!input) return;
       mapSearchOpen = true;
-      bar.hidden = false;
-      if (toggle) toggle.hidden = true;
       input.focus();
-      try { input.select(); } catch {}
     }
 
     function headMatchesSearch(head, query) {
@@ -6535,11 +6279,6 @@
       if (heads.length) focusHeadsOnMap(heads, { fromTab: true, exact: true });
     }
 
-    function focusSearchOnMap() {
-      navigate('kart', 'push');
-      focusHeadsOnMap(focusHeads(), { fromTab: true, exact: true });
-    }
-
     function focusLabel() {
       const parts = [];
       const search = searchFocusQuery();
@@ -6608,28 +6347,12 @@
       });
     }
 
-    function toggleNearMe() {
-      if (state.nearMe) {
-        state.nearMe = false;
-        applyChipStates();
-        refreshMapFocus();
-        return;
-      }
-      const ref = nearMeReference();
-      if (!ref) {
-        // Sin GPS todavía: se pide la posición y se avisa, sin romper el mapa.
-        centerMapOnUser();
-        showToast(t('focus.gpsNeeded'));
-        return;
-      }
-      state.nearMe = true;
-      applyChipStates();
-      refreshMapFocus({ exact: true });
-    }
-
     function updateFilterCount() {
+      const count = focusHeads().length;
       const btn = document.getElementById('filter-count-btn');
-      if (btn) btn.textContent = t('filter.showHeads', { count: focusHeads().length });
+      if (btn) btn.textContent = t('filter.showHeads', { count });
+      const apply = document.getElementById('filter-apply');
+      if (apply) apply.textContent = t('filter.showHeads', { count });
     }
 
     function visibleHeads() {
@@ -6645,12 +6368,6 @@
         text = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
       } catch {}
       return text;
-    }
-
-    function headDistanceMeters(head) {
-      if (!head || !isFiniteNumber(head.latitude) || !isFiniteNumber(head.longitude)) return null;
-      const ref = distanceReference();
-      return haversineMeters(ref.lat, ref.lng, head.latitude, head.longitude);
     }
 
     // v17c: un único helper para toda distancia de pieza. Bajo 1000 m, metros
@@ -6669,119 +6386,8 @@
       return a.zone.localeCompare(b.zone, 'nb') || a.name.localeCompare(b.name, 'nb');
     }
 
-    function matchedHeads() {
-      const query = normalizeHeadQuery(state.searchQuery);
-      const collection = state.mapCollection;
-      // Una sola referencia por repintado: 110 haversines con el mismo punto.
-      const reference = state.maxKm == null ? null : distanceReference();
-      const list = verifiedHeads.filter(head =>
-        (!collection || collection === 'Alle' || headCollection(head) === collection)
-        && (!query || normalizeHeadQuery(head.name + ' ' + head.zone).includes(query))
-        // Las Hidden heads también son piezas: les aplica el mismo límite.
-        && headWithinMaxKm(head, reference));
-      const fix = mapGpsLastFix && (mapGpsActive || state.gpsActive) ? mapGpsLastFix : null;
-      if (!fix) return list.sort(headSort);
-      const meters = new Map();
-      list.forEach(head => {
-        if (isFiniteNumber(head.latitude) && isFiniteNumber(head.longitude)) {
-          meters.set(String(head.id), haversineMeters(fix.lat, fix.lng, head.latitude, head.longitude));
-        }
-      });
-      return list.sort((a, b) => (meters.get(String(a.id)) || 0) - (meters.get(String(b.id)) || 0) || headSort(a, b));
-    }
-
-    function headCardHtml(head, hidden) {
-      const found = isHeadFound(head);
-      const distance = formatDistanceMeters(headDistanceMeters(head));
-      const label = `Vis ${head.name} i ${head.zone}${distance ? ', ' + distance : ''}`;
-      return `<article class="trail-card head-card" data-head="${escapeHtml(head.id)}" role="button" tabindex="0" aria-label="${escapeHtml(label)}"${hidden ? ' hidden' : ''}>
-        <div class="head-card-photo">${headPhotoHtml(head, 120)}</div>
-        <div class="trail-card-body head-card-body">
-          <b>${escapeHtml(head.name)}</b>
-          <span class="head-card-zone">${escapeHtml(head.zone)}</span>
-          <div class="head-card-meta">
-            <span class="head-card-state ${found ? 'is-found' : 'is-missing'}">${found ? t('filter.found') : t('filter.notFound')}</span>
-            <span class="head-card-distance tabular">${distance}</span>
-          </div>
-        </div>
-      </article>`;
-    }
-
-    // ---------- Pieza protagonista de Utforsk (v16) ----------
-    // Una sola pieza manda arriba del catálogo. La foto real es la única que
-    // cuenta: el placeholder del proyecto no convierte una pieza en destacada.
     function headHasRealPhoto(head) {
       return Boolean(head && typeof head.image === 'string' && head.image.trim() !== '');
-    }
-
-    // Orden: la no encontrada más cercana al último fix real de GPS de Kart; sin
-    // GPS, una destacada determinista (primera no encontrada con foto real y,
-    // si no hay ninguna, la primera no encontrada por zona + nombre).
-    function spotlightHead() {
-      if (!Array.isArray(verifiedHeads) || !verifiedHeads.length) return null;
-      const published = verifiedHeads.filter(head =>
-        headCollection(head) !== 'hidden_head'
-        && isFiniteNumber(head.latitude)
-        && isFiniteNumber(head.longitude));
-      if (!published.length) return null;
-      const unfound = published.filter(head => !isHeadFound(head));
-      const candidates = unfound.length ? unfound : published;
-      const last = mapGpsLastFix;
-      const hasFix = Boolean(last) && isFiniteNumber(last.lat) && isFiniteNumber(last.lng)
-        && (mapGpsActive || state.gpsActive);
-      if (hasFix) {
-        let best = null;
-        candidates.forEach(head => {
-          const meters = haversineMeters(last.lat, last.lng, head.latitude, head.longitude);
-          if (!best || meters < best.meters) best = { head, meters };
-        });
-        if (best) return best.head;
-      }
-      const ordered = candidates.slice().sort(headSort);
-      return ordered.find(headHasRealPhoto) || ordered[0] || null;
-    }
-
-    function spotlightCardHtml(head) {
-      if (!head) return '';
-      const distance = formatDistanceMeters(headDistanceMeters(head));
-      const nearFix = Boolean(mapGpsLastFix) && (mapGpsActive || state.gpsActive);
-      return `<article class="spotlight-card" id="spotlight-head">
-        <div class="spotlight-photo">${headPhotoHtml(head, 200)}</div>
-        <div class="spotlight-body">
-          <p class="spotlight-kicker">${nearFix ? t('spotlightKickerNear') : t('spotlightKicker')}</p>
-          <h2 class="spotlight-name">${escapeHtml(head.name)}</h2>
-          <p class="spotlight-meta tabular">${escapeHtml(head.zone)}${distance ? ' · ' + distance : ''}</p>
-          <button class="btn btn-primary spotlight-cta" type="button" data-spotlight-head="${escapeHtml(head.id)}">${icons.pin}${t('spotlightCta')}</button>
-        </div>
-      </article>`;
-    }
-
-    // v17c: ¿hay un fix utilizable para ordenar la protagonista? Sin fix, la
-    // pieza es determinista y la tarjeta debe recalcularse en cuanto llegue uno.
-    function hasSpotlightFix() {
-      const last = mapGpsLastFix;
-      return Boolean(last) && isFiniteNumber(last.lat) && isFiniteNumber(last.lng)
-        && (mapGpsActive || state.gpsActive);
-    }
-
-    // Re-render de la tarjeta protagonista sin recargar la pantalla: el slot
-    // conserva su sitio y el CTA se sustituye con el nuevo id.
-    function refreshSpotlightCard() {
-      if (state.screen !== 'utforsk') return false;
-      const slot = document.getElementById('spotlight-slot');
-      if (!slot) return false;
-      const head = spotlightHead();
-      if (!head) return false;
-      slot.innerHTML = spotlightCardHtml(head);
-      slot.dataset.spotlightFix = '1';
-      return true;
-    }
-
-    // Sólo en el primer fix: pasar de «pieza determinista» a «la más cercana a ti»
-    // es la corrección que evita que el mapa vuele a un punto arbitrario.
-    function onFirstSpotlightFix(hadFix) {
-      if (hadFix) return;
-      requestAnimationFrame(refreshSpotlightCard);
     }
 
     function syncCollectionChips() {
@@ -6793,50 +6399,13 @@
       syncMapZoneRow();
     }
 
-    // Oculta y reordena sin rehacer la pantalla: el scroll y la búsqueda se quedan.
+    // F21 · Utforsk relee la lista al cambiar búsqueda, filtros, corazones o al llegar datos.
     function applyHeadVisibility() {
-      const grid = document.getElementById('head-grid');
-      const count = document.getElementById('head-count');
-      if (!grid && !count) return;
-      const list = matchedHeads();
-      const ids = new Set(list.map(head => String(head.id)));
-      if (grid) {
-        const cardById = new Map();
-        Array.from(grid.querySelectorAll('[data-head]')).forEach(card => cardById.set(card.dataset.head, card));
-        // Si llegaron piezas nuevas después del pintado, se repinta el catálogo.
-        if (cardById.size !== verifiedHeads.length) {
-          refreshHeadCatalog();
-          return;
-        }
-        list.forEach(head => {
-          const card = cardById.get(String(head.id));
-          if (card) grid.appendChild(card);
-        });
-        cardById.forEach((card, id) => {
-          if (ids.has(id)) return;
-          grid.appendChild(card);
-        });
-        const headsById = new Map(verifiedHeads.map(head => [String(head.id), head]));
-        cardById.forEach((card, id) => {
-          card.hidden = !ids.has(id);
-          const distance = card.querySelector('.head-card-distance');
-          const head = headsById.get(id);
-          if (distance && head) distance.textContent = formatDistanceMeters(headDistanceMeters(head));
-        });
-      }
-      if (count) count.textContent = `Hidden Heads som passer (${list.length})`;
-      const empty = document.getElementById('head-empty');
-      if (empty) empty.hidden = list.length > 0;
+      if (state.screen === 'utforsk') renderExploreList();
     }
 
-    // La primera carga del JSON puede terminar con Utforsk ya pintado: el catálogo
-    // se sustituye por el real sin recargar la app.
     function refreshHeadCatalog() {
-      if (state.screen !== 'utforsk') return;
-      if (!document.getElementById('head-grid')) return;
-      refreshFromScreen('#head-count');
-      refreshFromScreen('#head-grid');
-      refreshFromScreen('#head-empty');
+      if (state.screen === 'utforsk') renderExploreList();
     }
 
     function directionsUrl(lat, lng) {
@@ -7026,20 +6595,27 @@
         ? `<button class="btn popup-hike-secondary" type="button" data-hike-head="${escapeHtml(head.id)}">${t('letHer')}</button>`
         : '';
       const actionsClass = found && !hidden ? 'head-popup-actions has-found-actions' : 'head-popup-actions';
+      const saved = isHeadSaved(head);
+      const saveLabel = saved ? t('collection.saved') : t('saved.add');
+      const saveButton = `<button class="btn btn-secondary popup-save${saved ? ' is-saved' : ''}" type="button" data-save-head="${escapeHtml(String(head.id))}" aria-pressed="${saved}" aria-label="${escapeHtml(saved ? t('saved.remove') : t('saved.add'))}" title="${escapeHtml(saved ? t('saved.remove') : t('saved.add'))}">${icons.heart}<span data-save-label>${escapeHtml(saveLabel)}</span></button>`;
       return `<div class="head-popup-card" data-head-id="${escapeHtml(head.id)}" data-collection="${hidden ? 'hidden_head' : 'jernhode'}">
         <div class="head-popup-head">
-          <div class="head-popup-thumb">${headPhotoHtml(head, 52)}</div>
+          <div class="head-popup-thumb">${headPhotoHtml(head, 52, true)}</div>
           <div class="head-popup-body">
             ${hidden ? '<span class="head-popup-kicker">Hidden head</span>' : ''}
             <b class="head-popup-name">${escapeHtml(head.name)}</b>
             <p class="head-popup-meta tabular"><span class="head-popup-zone">${zoneText}</span>${distance ? `<span class="head-popup-distance tabular"> · ${escapeHtml(distance)}</span>` : ''}</p>
             ${coords ? `<p class="head-popup-coords tabular">${coords}</p>` : ''}
           </div>
-          <button class="head-popup-info" type="button" data-head-info="${escapeHtml(head.id)}" aria-label="${t('infoTitle')}" title="${t('infoTitle')}">${icons.info}</button>
+          <div class="head-popup-tools">
+            <button class="head-popup-info" type="button" data-head-info="${escapeHtml(head.id)}" aria-label="${t('infoTitle')}" title="${t('infoTitle')}">${icons.info}</button>
+            <button class="head-popup-close" type="button" data-close-ficha="1" aria-label="${t('filter.close')}" title="${t('filter.close')}">✕</button>
+          </div>
         </div>
         <div class="${actionsClass}">
           ${primary}
           ${foundHike}
+          ${saveButton}
           ${directions}
         </div>
       </div>`;
@@ -7275,7 +6851,6 @@
         }
       }
       // La fila «Nærmeste» sigue al filtro activo (zona + colección).
-      syncSheetNearest();
     }
 
     function syncVerifiedCount() {
@@ -7681,10 +7256,6 @@
       // v17b: la ficha manda, pero el mapa sigue siendo protagonista. La hoja
       // se pliega (nunca expandida) antes de volar, para que el autoPan mida la
       // altura final y el pin aterrice en la mitad superior.
-      if (state.sheetMode !== 'compact') {
-        applySheetMode('compact', { immediate: true });
-        try { leafletMap.invalidateSize({ animate: false, pan: false }); } catch {}
-      }
       // El filtro por zona puede haber dejado el marcador fuera del mapa.
       if (state.mapZone && state.mapZone !== 'Alle' && head.zone !== state.mapZone) {
         state.mapZone = 'Alle';
@@ -7902,91 +7473,16 @@
     // plegarse el mapa gana altura real; el canvas se re-mide al terminar el snap.
     // v17d: tres estados. «peek» es la tira mínima que queda pegada a la barra de
     // pestañas mientras una ficha está abierta (mantiene el acceso a la hoja).
-    const SHEET_MODES = ['peek', 'compact', 'expanded'];
-
-    function sheetModeClass(mode) {
-      if (mode === 'peek') return 'peek';
-      return mode === 'compact' ? 'collapsed' : '';
-    }
-
-    // Fila 2 de la hoja, en una sola línea. Sin GPS: atajo breve para activarlo.
-    function formatSheetDistance(meters) {
-      return meters < 1000
-        ? `${Math.round(meters)} m`
-        : `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
-    }
-
-    function sheetNearestHead() {
-      const last = mapGpsLastFix;
-      if (!mapGpsActive || !last) return null;
-      const heads = visibleHeads();
-      if (state.mapCollection === 'hidden_head') {
-        // Hidden heads: sólo se abre su ficha en el mapa, nunca el radar.
-        let best = null;
-        heads.forEach(head => {
-          if (typeof head.latitude !== 'number' || typeof head.longitude !== 'number') return;
-          const meters = haversineMeters(last.lat, last.lng, head.latitude, head.longitude);
-          if (!best || meters < best.meters) best = { head, meters };
-        });
-        return best;
-      }
-      return nearestVerifiedHead(last.lat, last.lng, heads.filter(head => !isHeadFound(head)));
-    }
-
-    function sheetNearestHtml() {
-      if (!mapGpsActive) {
-        return `<button class="nearest" type="button" id="sheet-gps-cta">${icons.pin}${t('map.turnOnGps')}</button>`;
-      }
-      const best = sheetNearestHead();
-      if (!best) {
-        return `<span class="nearest xs muted">${mapGpsLastFix ? t('map.allFound') : t('map.searchingGps')}</span>`;
-      }
-      return `<button class="nearest" type="button" data-sheet-nearest="${escapeHtml(best.head.id)}"><span class="xs muted">${t('map.nearest')}:</span><b>${escapeHtml(best.head.name)}</b><span class="tabular">· ${formatSheetDistance(best.meters)}</span></button>`;
-    }
-
-    function syncSheetNearest() {
-      const box = document.getElementById('sheet-nearest');
-      if (box) box.innerHTML = sheetNearestHtml();
-    }
-
-    // v17c: la leyenda deja de flotar sobre el mapa y vive en la hoja, en una
-    // sola línea de 10-11 px sin caja. Se va con la hoja al abrir una ficha o
-    // entrar en modo búsqueda. «Hidden heads» es una colección, nunca un test.
-    function sheetLegendHtml() {
-      return `<p class="sheet-legend" id="sheet-legend" aria-label="${t('map.legend')}">
-        <span><i class="legend-dot is-found" aria-hidden="true"></i>${t('filter.found')}</span>
-        <span class="legend-sep" aria-hidden="true">·</span>
-        <span><i class="legend-dot is-missing" aria-hidden="true"></i>${t('filter.notFound')}</span>
-        ${previewModeEnabled() ? `<span class="legend-sep" aria-hidden="true">·</span><span><i class="legend-ring" aria-hidden="true"></i>${t('filter.hiddenHeads')}</span>` : ''}
-      </p>`;
-    }
-
-    // v17d: con una ficha abierta la hoja se colapsa a «peek» (tira mínima con
-    // tirador, pegada a la barra de pestañas): no se pierde el acceso al mapa
-    // offline ni a las utilidades de campo, pero el mapa respira. Al cerrar la
-    // ficha vuelve a su estado compacto.
     function setFichaChrome(open) {
       const screen = document.querySelector('.map-screen');
       if (screen) screen.classList.toggle('is-ficha-open', open);
       mapFichaOpen = Boolean(open);
-      if (open) {
-        hideMapNearBanner();
-        if (state.sheetMode !== 'peek') applySheetMode('peek', { immediate: true });
-      } else if (state.sheetMode === 'peek') {
-        applySheetMode('compact', { immediate: true });
-      }
+      if (open) hideMapNearBanner();
     }
 
-    // v17e: en modo búsqueda la hoja NO desaparece: queda en «peek» para que el
-    // tray siga accesible y el aviso de proximidad flote 8 px por encima.
     function setSearchChrome(active) {
       const screen = document.querySelector('.map-screen');
       if (screen) screen.classList.toggle('is-search-mode', active);
-      if (active) {
-        if (state.sheetMode !== 'peek') applySheetMode('peek', { immediate: true });
-      } else if (state.sheetMode === 'peek' && !mapFichaOpen) {
-        applySheetMode('compact', { immediate: true });
-      }
     }
 
     function refreshOpenHeadPopup() {
@@ -8035,121 +7531,6 @@
       requestAnimationFrame(tick);
       setTimeout(tick, 120);
       setTimeout(tick, 280);
-    }
-
-    function applySheetMode(mode, options = {}) {
-      if (SHEET_MODES.indexOf(mode) === -1) mode = 'compact';
-      const previous = state.sheetMode;
-      state.sheetMode = mode;
-      const sheet = document.getElementById('draggable-sheet');
-      if (sheet) {
-        // v17b: al abrir una ficha la hoja se pliega sin animar; así el autoPan
-        // de Leaflet mide la geometría final y el pin no se desplaza después.
-        if (options.immediate && previous !== mode) sheet.classList.add('is-snap-instant');
-        sheet.classList.toggle('collapsed', mode === 'compact');
-        sheet.classList.toggle('peek', mode === 'peek');
-        sheet.dataset.sheetMode = mode;
-        const expanded = mode === 'expanded';
-        ['sheet-toggle'].forEach(id => {
-          const control = document.getElementById(id);
-          if (!control) return;
-          const label = expanded ? 'Skjul kartpanelet' : 'Vis kartpanelet';
-          control.setAttribute('aria-expanded', String(expanded));
-          control.setAttribute('aria-label', label);
-          control.setAttribute('title', label);
-        });
-        if (options.immediate) {
-          // Fuerza el reflujo con la transición apagada y la restaura en el
-          // siguiente frame: el estado final ya está asentado.
-          void sheet.offsetHeight;
-          requestAnimationFrame(() => sheet.classList.remove('is-snap-instant'));
-        }
-      }
-      resizeLeafletSoon();
-      if (options.haptic && previous !== mode) triggerHaptic(12);
-      // El estado de la hoja se queda plegado también al re-renderizar y al
-      // volver a abrir la app: se guarda como preferencia de vista. «peek» es
-      // transitorio (ficha abierta) y no se persiste.
-      if (previous !== mode && mode !== 'peek') AppStorage.save();
-      return previous !== mode;
-    }
-
-    function attachSheetGesture() {
-      const sheet = document.getElementById('draggable-sheet');
-      const handle = document.getElementById('sheet-handle');
-      if (!sheet || !handle) return;
-
-      const TRAVEL = 120;
-      let startY = 0;
-      let lastY = 0;
-      let lastT = 0;
-      let velocity = 0;
-      let dragging = false;
-      let startMode = 'expanded';
-
-      // Límites elásticos: dentro del recorrido 1:1; fuera, delta * 0.25.
-      function dragOffset(raw) {
-        const index = Math.max(0, SHEET_MODES.indexOf(startMode));
-        const up = index < SHEET_MODES.length - 1 ? TRAVEL : 0;
-        const down = index > 0 ? TRAVEL : 0;
-        if (raw < 0) {
-          const distance = -raw;
-          if (distance <= up) return raw;
-          return -up - (distance - up) * 0.25;
-        }
-        if (raw <= down) return raw;
-        return down + (raw - down) * 0.25;
-      }
-
-      handle.addEventListener('pointerdown', e => {
-        dragging = true;
-        startMode = state.sheetMode;
-        try { handle.setPointerCapture(e.pointerId); } catch {}
-        startY = lastY = e.clientY;
-        lastT = e.timeStamp;
-        velocity = 0;
-        sheet.style.transition = 'none';
-      });
-
-      handle.addEventListener('pointermove', e => {
-        if (!dragging) return;
-        const dt = Math.max(1, e.timeStamp - lastT);
-        velocity = (e.clientY - lastY) / dt;
-        lastY = e.clientY;
-        lastT = e.timeStamp;
-        sheet.style.transform = `translateY(${dragOffset(e.clientY - startY)}px)`;
-      });
-
-      const end = e => {
-        if (!dragging) return;
-        dragging = false;
-        const raw = e.clientY - startY;
-        const projected = raw + projectVelocity(velocity * 1000);
-        const reduced = prefersReducedMotion();
-        // Asentamiento de 240 ms; con reduced-motion el estado cambia igual,
-        // pero sin animación de settle.
-        sheet.style.transition = reduced ? 'none' : 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
-        sheet.style.transform = '';
-        const index = Math.max(0, SHEET_MODES.indexOf(startMode));
-        let nextMode = startMode;
-        if (projected < -TRAVEL * 0.5 && index < SHEET_MODES.length - 1) nextMode = SHEET_MODES[index + 1];
-        else if (projected > TRAVEL * 0.5 && index > 0) nextMode = SHEET_MODES[index - 1];
-        applySheetMode(nextMode, { haptic: nextMode !== startMode });
-        setTimeout(() => { sheet.style.transition = ''; }, reduced ? 0 : 280);
-      };
-      handle.addEventListener('pointerup', end);
-      handle.addEventListener('pointercancel', end);
-
-      const toggle = document.getElementById('sheet-toggle');
-      if (toggle) {
-        toggle.addEventListener('click', () => {
-          // peek -> compacto; plegada <-> desplegada.
-          const next = state.sheetMode === 'peek'
-            ? 'compact'
-            : state.sheetMode === 'compact' ? 'expanded' : 'compact';
-          applySheetMode(next, { haptic: true });
-        });
-      }
     }
 
     function attachEdgeBack(view) {
@@ -8284,7 +7665,7 @@
       } catch {}
       try {
         const el = document.getElementById('app-version');
-        if (el) el.textContent = `Versjon: ${label}`;
+        if (el) el.textContent = t('profile.version', { version: label });
       } catch {}
     }
 
@@ -8352,10 +7733,13 @@
       viewport.innerHTML = `<section class="screen-view ${animClass}${bleedClass}">${renderScreenHTML(meta.id)}</section>`;
       if (state.unlockedPulse) state.unlockedPulse = false;
 
+      if (meta.id === 'utforsk') {
+        exploreLimit = 8;
+        renderExploreList();
+      }
       if (meta.id === 'kart') {
         requestAnimationFrame(() => {
           mountLeaflet();
-          attachSheetGesture();
           // El aviso de esculturas nuevas espera a que el mapa esté montado.
           syncNewHeadCard();
         });
@@ -8367,7 +7751,7 @@
       updateWeatherUI();
 
       // La línea de versión se completa en async sobre el placeholder ya pintado.
-      if (meta.id === 'profil' || meta.id === 'innstillinger') syncAppVersion();
+      if (meta.id === 'profil') syncAppVersion();
 
       // GPS er globalt: en aktiv økt skal vises umiddelbart på den nye skjermen,
       // med siste kjente nøyaktighet og avstand.
@@ -8427,7 +7811,7 @@
     document.addEventListener('keydown', event => {
       if (event.key !== 'Enter' || event.target.id !== 'search-input') return;
       event.preventDefault();
-      focusSearchOnMap();
+      event.target.blur();
     });
 
     // F17 · Enter busca en el mapa y Escape cierra barra/aviso sin mover el mapa.
@@ -8454,15 +7838,13 @@
     });
 
     document.addEventListener('click', e => {
-      // v16: la tarjeta protagonista de Utforsk abre su pieza centrada en Kart,
-      // dentro de la app (sin pestaña nueva ni salto a Underveis).
-      const spotlightCta = e.target.closest('[data-spotlight-head]');
-      if (spotlightCta) {
-        const spotlight = verifiedHeads.find(item => String(item.id) === spotlightCta.dataset.spotlightHead);
-        if (spotlight) openHeadFromCatalog(spotlight);
+      // F21 · Corazones (♡), filtros bajo demanda, cargar más y Undo de Lagret.
+      const saveHeart = e.target.closest('[data-save-head]');
+      if (saveHeart) {
+        const head = verifiedHeads.find(item => String(item.id) === saveHeart.dataset.saveHead);
+        if (head) toggleSavedHead(head);
         return;
       }
-
       // Una pieza del catálogo de Utforsk se abre en el mapa: navegación interna,
       // con ficha y zoom de detalle, sin salir de la app.
       const headCard = e.target.closest('[data-head]');
@@ -8482,6 +7864,87 @@
       if (e.target.closest('#map-search-pill-close')) { hideMapSearchPill(); return; }
       if (e.target.closest('#map-search-notice-close')) { hideMapSearchNotice(); return; }
       if (e.target.closest('#map-search-nearest')) { nearestHeadsArea(); return; }
+      if (e.target.closest('#explore-more-btn')) {
+        exploreLimit += 8;
+        renderExploreList();
+        return;
+      }
+      if (e.target.closest('#explore-near-chip')) {
+        showToast(t(exploreData().near ? 'explore.nearActive' : 'explore.needGps'));
+        return;
+      }
+      const exploreStatus = e.target.closest('[data-explore-status]');
+      if (exploreStatus) {
+        state.statusFilter = state.statusFilter === 'Ikke funnet' ? 'Alle' : 'Ikke funnet';
+        exploreLimit = 8;
+        applyChipStates();
+        refreshFilterCount();
+        renderExploreList();
+        AppStorage.save();
+        return;
+      }
+      const exploreAccess = e.target.closest('[data-explore-access]');
+      if (exploreAccess) {
+        state.accessFilter = state.accessFilter === 'Lett' ? 'Alle' : 'Lett';
+        exploreLimit = 8;
+        applyChipStates();
+        refreshFilterCount();
+        renderExploreList();
+        AppStorage.save();
+        return;
+      }
+      if (e.target.closest('#explore-filters-btn') || e.target.closest('#map-filters-btn')) {
+        openFilterSheet();
+        return;
+      }
+      if (e.target.closest('#filter-sheet-close') || e.target.closest('#filter-apply')) {
+        closeFilterSheet();
+        return;
+      }
+      if (e.target.closest('#filter-clear')) {
+        resetExploreFilters();
+        if (leafletMap && state.screen === 'kart') {
+          drawVerifiedHeads(false);
+          clearFocus();
+        }
+        return;
+      }
+      if (e.target.id === 'filter-sheet') {
+        closeFilterSheet();
+        return;
+      }
+      if (e.target.closest('#saved-undo-btn')) {
+        undoRemoveSaved();
+        return;
+      }
+      const removeSaved = e.target.closest('[data-remove-saved]');
+      if (removeSaved) {
+        const idx = state.bucketlist.findIndex(item => {
+          const head = savedHeadForItem(item);
+          return head && String(head.id) === String(removeSaved.dataset.removeSaved);
+        });
+        if (idx >= 0) {
+          const removed = state.bucketlist.splice(idx, 1)[0];
+          AppStorage.save();
+          silentSync();
+          refreshSavedUI();
+          showSavedUndo(removed, idx);
+        }
+        return;
+      }
+      if (e.target.closest('#explore-map-btn')) {
+        navigate('kart', 'push');
+        if (hasActiveFocus()) {
+          setTimeout(() => {
+            if (state.screen !== 'kart' || !leafletMap) return;
+            applyChipStates();
+            focusHeadsOnMap(focusHeads(), { fromTab: true });
+            syncFocusPill();
+          }, 260);
+        }
+        return;
+      }
+
 
       const trailCard = e.target.closest('[data-trail]');
       if (trailCard) {
@@ -8517,7 +7980,11 @@
         return;
       }
 
-      if (e.target.closest('#welcome-install') || e.target.closest('#profil-install') || e.target.closest('#settings-install')) {
+      if (e.target.closest('#profil-install')) {
+        openInstallSheet();
+        return;
+      }
+      if (e.target.closest('#welcome-install') || e.target.closest('#settings-install')) {
         installApp();
         return;
       }
@@ -8575,9 +8042,9 @@
 
       const cTab = e.target.closest('[data-ctab]');
       if (cTab) {
-        state.collectionTab = cTab.dataset.ctab;
-        document.querySelectorAll('[data-ctab]').forEach(b => b.classList.toggle('active', b.dataset.ctab === state.collectionTab));
-        applyCollectionVisibility();
+        state.collectionTab = cTab.dataset.ctab === 'Lagret' ? 'Lagret' : 'Funnet';
+        AppStorage.save();
+        render();
         return;
       }
 
@@ -8587,7 +8054,7 @@
         // también lo que anuncia el lector de pantalla.
         const btn = document.getElementById('toggle-map-layer');
         if (btn) {
-          const label = 'Bytt kartlag · ' + mapStyleLabel();
+          const label = t('map.layerToggle', { style: mapStyleLabel() });
           btn.setAttribute('aria-label', label);
           btn.setAttribute('title', label);
         }
@@ -8684,6 +8151,11 @@
         return;
       }
 
+      if (e.target.closest('[data-close-ficha]')) {
+        try { if (leafletMap) leafletMap.closePopup(); } catch {}
+        return;
+      }
+
       // «Mer info» (v17d): detalle de la pieza sin mover el mapa. Reutiliza el
       // overlay de consulta y pide el tiempo de SUS coordenadas (caché de sesión).
       const headInfoButton = e.target.closest('[data-head-info]');
@@ -8718,7 +8190,7 @@
         syncCollectionChips();
         applyChipStates();
         refreshMapFocus();
-        applyHeadVisibility();
+        if (state.screen === 'utforsk') { exploreLimit = 8; applyHeadVisibility(); }
         AppStorage.save();
         return;
       }
@@ -8728,6 +8200,7 @@
         state.mapZone = zoneButton.dataset.mapZone;
         applyChipStates();
         refreshMapFocus({ exact: true });
+        if (state.screen === 'utforsk') { exploreLimit = 8; applyHeadVisibility(); }
         return;
       }
 
@@ -8736,6 +8209,7 @@
         state.statusFilter = statusButton.dataset.status;
         applyChipStates();
         refreshMapFocus();
+        if (state.screen === 'utforsk') { exploreLimit = 8; applyHeadVisibility(); }
         return;
       }
 
@@ -8744,33 +8218,13 @@
         state.accessFilter = accessButton.dataset.access;
         applyChipStates();
         refreshMapFocus();
-        return;
-      }
-
-      if (e.target.closest('#search-map-btn')) {
-        focusSearchOnMap();
-        return;
-      }
-
-      if (e.target.closest('#toggle-near-me') || e.target.closest('#filter-near-me')) {
-        toggleNearMe();
+        if (state.screen === 'utforsk') { exploreLimit = 8; applyHeadVisibility(); }
         return;
       }
 
       if (e.target.closest('#map-focus-clear') || e.target.closest('#map-focus-pill')) {
         clearFocus();
         return;
-      }
-
-      if (e.target.closest('#sheet-gps-cta')) return centerMapOnUser();
-      const sheetNearest = e.target.closest('[data-sheet-nearest]');
-      if (sheetNearest) {
-        const head = verifiedHeads.find(item => item.id === sheetNearest.dataset.sheetNearest);
-        if (!head) return;
-        // La fila «Nærmeste» es una pieza más: se abre en el mapa, con su ficha.
-        const best = headCollection(head) === 'hidden_head' ? null : sheetNearestHead();
-        if (best) mapGpsNearest = best;
-        return openHeadOnMap(head);
       }
 
       if (e.target.closest('#gps-toggle')) return toggleGps();
@@ -8977,6 +8431,7 @@
 
       if (e.target.closest('#clear-search')) {
         state.searchQuery = '';
+        exploreLimit = 8;
         const input = document.getElementById('search-input');
         if (input) input.value = '';
         const clear = document.getElementById('clear-search');
@@ -8986,17 +8441,11 @@
 
       // Estado vacío del catálogo: devuelve buscador, colección y distancia a «Alle».
       if (e.target.closest('#reset-head-filters')) {
-        state.searchQuery = '';
-        state.mapCollection = 'Alle';
-        state.maxKm = null;
+        resetExploreFilters();
         syncCollectionChips();
-        const input = document.getElementById('search-input');
-        if (input) input.value = '';
         const clear = document.getElementById('clear-search');
         if (clear) clear.hidden = true;
-        if (leafletMap) drawVerifiedHeads(false);
-        applyHeadVisibility();
-        showToast('Filtre nullstilt');
+        showToast(t('focus.cleared'));
         return;
       }
 
@@ -9053,111 +8502,6 @@
         }
       }
 
-      if (e.target.closest('#wish-undo-btn')) {
-        undoWishDelete();
-        return;
-      }
-
-      // F21 · Ønskeliste: sugerencias reales, abrir en el mapa y Undo al borrar.
-      const wishSuggestion = e.target.closest('[data-wish-suggest]');
-      if (wishSuggestion) {
-        const type = wishSuggestion.dataset.wishSuggest;
-        if (type === 'head') wishAddHead(wishSuggestion.dataset.wishId);
-        else if (type === 'zone') wishAddZone(wishSuggestion.dataset.wishZone);
-        else if (type === 'collection') wishAddCollection(wishSuggestion.dataset.wishCollection);
-        else if (type === 'search') {
-          const query = wishSuggestion.dataset.wishQuery || '';
-          wishCloseSuggestions();
-          wishSearchOnMap(query);
-        }
-        return;
-      }
-      const wishHeadEl = e.target.closest('[data-wish-head]');
-      if (wishHeadEl) {
-        const head = wishHeadById(wishHeadEl.dataset.wishHead);
-        if (head) { wishCloseSuggestions(); openHeadFromCatalog(head); }
-        return;
-      }
-      const wishZoneEl = e.target.closest('[data-wish-zone]');
-      if (wishZoneEl) { openWishGroupOnMap('zone', wishZoneEl.dataset.wishZone); return; }
-      const wishCollectionEl = e.target.closest('[data-wish-collection]');
-      if (wishCollectionEl) { openWishGroupOnMap('collection', wishCollectionEl.dataset.wishCollection); return; }
-      const wishSearchEl = e.target.closest('[data-wish-search]');
-      if (wishSearchEl) { wishSearchOnMap(wishSearchEl.dataset.wishSearch); return; }
-
-      if (e.target.closest('#toggle-bucket-trail')) {
-        const t = getSelectedTrail();
-        const exists = state.bucketlist.some(b => b.trailId === t.id);
-        if (!exists) {
-          state.bucketlist.unshift({
-            id: 'b_' + Date.now(),
-            kind: 'custom',
-            trailId: t.id,
-            title: t.title,
-            meta: `${t.km.toFixed(1)} km · ${t.area}`,
-            done: false
-          });
-          AppStorage.save();
-          showToast(t('bucket.added'));
-        } else {
-          showToast(t('bucket.already'));
-        }
-      }
-
-      const toggleBucket = e.target.closest('[data-toggle-bucket]');
-      if (toggleBucket) {
-        const item = state.bucketlist.find(b => b.id === toggleBucket.dataset.toggleBucket);
-        if (item) {
-          const view = wishItemView(item);
-          // Las esculturas/zonas/colecciones se marcan solas con el progreso real;
-          // sólo las notas y rutas admiten marcado manual.
-          if (view.kind === 'custom') {
-            item.done = !item.done;
-            AppStorage.save();
-            syncBucketUI();
-          }
-        }
-        return;
-      }
-
-      const delBucket = e.target.closest('[data-del-bucket]');
-      if (delBucket) {
-        const index = state.bucketlist.findIndex(b => b.id === delBucket.dataset.delBucket);
-        if (index >= 0) {
-          const removed = state.bucketlist.splice(index, 1)[0];
-          AppStorage.save();
-          syncBucketUI();
-          showWishUndo(removed, index);
-        }
-        return;
-      }
-
-      if (e.target.closest('#add-bucket-btn')) {
-        wishAddFromInput();
-        return;
-      }
-
-      if (e.target.closest('#export-bucket-btn')) {
-        const lines = state.bucketlist.map(b => {
-          const view = wishItemView(b);
-          return `${view.done ? '[x]' : '[ ]'} ${view.title} (${view.meta})`;
-        }).join('\n');
-        const temp = document.createElement('textarea');
-        temp.value = `${t('bucket.exportHeader')}\n\n${lines}`;
-        document.body.appendChild(temp);
-        temp.select();
-        try { document.execCommand('copy'); } catch {}
-        document.body.removeChild(temp);
-        showToast(t('bucket.copied'));
-      }
-    });
-
-    // F21 · Enter en Ønskeliste añade la sugerencia enlazada o la nota.
-    document.addEventListener('keydown', e => {
-      if (e.target && e.target.id === 'new-bucket-input' && e.key === 'Enter') {
-        e.preventDefault();
-        wishAddFromInput();
-      }
     });
 
     // Foto elegida por el usuario para la postal: FileReader local, nada se sube.
@@ -9184,10 +8528,6 @@
     });
 
     document.addEventListener('input', e => {
-      if (e.target.id === 'new-bucket-input') {
-        renderWishSuggestions();
-        return;
-      }
       if (e.target.id === 'distance-sim-slider') {
         if (state.gpsActive) return; // GPS overtar; simulatoren er skjult
         updateProximity(Number(e.target.value));
@@ -9198,6 +8538,7 @@
 
       if (e.target.id === 'search-input') {
         state.searchQuery = e.target.value;
+        exploreLimit = 8;
         const clear = document.getElementById('clear-search');
         if (clear) clear.hidden = !state.searchQuery;
         applyFilterVisibility();

@@ -1,7 +1,7 @@
-// F20 · UI 390×844: onboarding con gancho (NO/EN), zonas dinámicas,
-// pictograma GPS compacto y pestaña Mer con 4 subvistas + autoservicio GDPR.
-// Usa el servidor local real (API + app pública). Si la API no está disponible,
-// la suite se salta para no atar test:app al backend.
+// F21 · Reestructuración UX (Opción B+) en 390×844:
+// 4 pestañas (Utforsk/Kart/Samling/Profil), Utforsk 8 tarjetas + ♡ + Vis flere,
+// Kart limpio (sin cajón, GPS único, ficha), Samling Funnet/Lagret con Undo,
+// Profil en lista plana con GDPR intacto.
 // Uso: node f20.test.mjs <target-url> [port-offset]
 import { readFileSync } from 'fs';
 import { dirname, join, resolve } from 'path';
@@ -14,13 +14,9 @@ if (/\/app\.html$/.test(target) && target.indexOf('/src/') === -1) {
   console.log('f20.test.mjs: segunda pasada omitida (usa el servidor local real).');
   process.exit(0);
 }
-
 async function api(method, path, body, cookie) {
   const opts = { method, headers: { Accept: 'application/json' } };
-  if (body !== undefined) {
-    opts.headers['Content-Type'] = 'application/json';
-    opts.body = JSON.stringify(body);
-  }
+  if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
   if (cookie) opts.headers.Cookie = cookie;
   const res = await fetch(BASE + path, opts);
   let json = null;
@@ -28,23 +24,28 @@ async function api(method, path, body, cookie) {
   const setCookie = (res.headers.getSetCookie?.() || []).join('; ');
   return { status: res.status, json, cookie: (setCookie.match(/jernhoder_session=[^;]+/) || [''])[0] };
 }
-
 let apiUp = false;
-try {
-  const health = await api('GET', '/api/health');
-  apiUp = health.status === 200 && health.json?.ok === true;
-} catch {}
-if (!apiUp) {
-  console.log('f20.test.mjs: API local no disponible; suite omitida.');
-  process.exit(0);
-}
+try { const health = await api('GET', '/api/health'); apiUp = health.status === 200 && health.json?.ok === true; } catch {}
+if (!apiUp) { console.log('f20.test.mjs: API local no disponible; suite omitida.'); process.exit(0); }
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '..', '..');
 const data = JSON.parse(readFileSync(join(repo, 'data', 'jernhoder-verified.json'), 'utf8'));
-const dataZones = [];
-data.points.forEach(point => { if (!dataZones.includes(point.zone)) dataZones.push(point.zone); });
-const targetHead = data.points.find(point => point.name === 'Hommefjellet') || data.points[23];
+const previewData = JSON.parse(readFileSync(join(repo, 'data', 'hidden-heads-preview.json'), 'utf8'));
+const previewPoints = previewData.points.filter(point => point.collection === 'hidden_head');
+const allPoints = data.points.concat(previewPoints);
+const totalTarget = data.totalTarget || 107;
+const GPS_HEAD = data.points[23];
+const haversine = (lat1, lng1, lat2, lng2) => {
+  const R = 6371000;
+  const rad = deg => (deg * Math.PI) / 180;
+  const dLat = rad(lat2 - lat1); const dLng = rad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
+const expectedNearest = allPoints
+  .map(point => ({ id: String(point.id), name: point.name, meters: haversine(Number(GPS_HEAD.latitude), Number(GPS_HEAD.longitude), Number(point.latitude), Number(point.longitude)) }))
+  .sort((a, b) => a.meters - b.meters)[0];
 
 const checks = createChecks();
 const { expect } = checks;
@@ -52,8 +53,8 @@ const results = {};
 const runId = Date.now();
 const adminLogin = await api('POST', '/api/auth/login', { email: 'admin@jernhoder.local', password: 'jernhoder-admin' });
 const adminCookie = adminLogin.cookie;
-const gdprEmail = `f20-ui-${runId}@example.com`;
-const gdprPass = 'f20-ui-pass-123';
+const gdprEmail = `f21-ui-${runId}@example.com`;
+const gdprPass = 'f21-ui-pass-123';
 let gdprUserId = null;
 
 const browser = await openBrowser({ url: BASE + '/app.html', port: 9955, lang: 'nb-NO' });
@@ -63,729 +64,480 @@ try {
   await browser.waitFor(`!!document.querySelector('.welcome-title')`, 12000);
   await sleep(500);
 
-  // --- 1. Onboarding con gancho en NO ---
-  results.onboardingNo = await browser.evaluate(`(() => ({
-    title: document.querySelector('.welcome-title')?.textContent.trim(),
-    sub: document.querySelector('.welcome-sub')?.textContent.trim(),
-    kicker: document.querySelector('.welcome-kicker')?.textContent.trim(),
-    steps: Array.from(document.querySelectorAll('.welcome-step')).map(el => el.innerText.replace(/\\s+/g, ' ').trim()),
-    start: document.getElementById('welcome-start')?.textContent.trim(),
-    startHref: getComputedStyle(document.querySelector('.welcome-screen')).overflowY,
-    startBottom: Math.round(document.getElementById('welcome-start')?.getBoundingClientRect().bottom || 0),
-    viewport: window.innerHeight
-  }))()`);
-  expect(results.onboardingNo.title === 'Skjulte skulpturer i virkelige omgivelser',
-    'onboarding NO headline should hook a tourist in 5 s, got ' + results.onboardingNo.title);
-  expect(results.onboardingNo.steps.length === 3
-    && /Utforsk kartet/.test(results.onboardingNo.steps[0]) && /Følg ledetrådene/.test(results.onboardingNo.steps[1]) && /Samle og del/.test(results.onboardingNo.steps[2]),
-    'onboarding NO should show the 3 visual steps, got ' + JSON.stringify(results.onboardingNo.steps));
-  expect(/Jernhoder/.test(results.onboardingNo.kicker) && /HiddenHeads/.test(results.onboardingNo.kicker)
-    && /kapittel 1/i.test(results.onboardingNo.sub) && /HiddenHeads/.test(results.onboardingNo.sub),
-    'onboarding should explain Jernhoder as chapter 1 of HiddenHeads, got ' + JSON.stringify({ kicker: results.onboardingNo.kicker, sub: results.onboardingNo.sub }));
-  expect(/Start jakten/.test(results.onboardingNo.start) && results.onboardingNo.startBottom <= results.onboardingNo.viewport + 1,
-    'onboarding should offer the direct «Start jakten» CTA visible at 390×844, got ' + JSON.stringify(results.onboardingNo));
-
-  // --- 1b. Onboarding en EN ---
-  await browser.evaluate(`document.querySelector('.welcome-top [data-set-lang="en"]').click()`);
+  // --- 1. Bienvenida + 4 pestañas exactas ---
+  results.welcome = await browser.evaluate(`({ title: document.querySelector('.welcome-title')?.textContent.trim(), start: document.getElementById('welcome-start')?.textContent.trim() })`);
+  await browser.evaluate(`document.getElementById('welcome-start').click(), true`);
+  await browser.waitFor(`document.querySelectorAll('#head-grid [data-head]').length === 8`, 10000);
   await sleep(500);
-  results.onboardingEn = await browser.evaluate(`(() => ({
-    title: document.querySelector('.welcome-title')?.textContent.trim(),
-    steps: Array.from(document.querySelectorAll('.welcome-step b')).map(el => el.textContent.trim()),
-    start: document.getElementById('welcome-start')?.textContent.trim(),
-    sub: document.querySelector('.welcome-sub')?.textContent.trim()
-  }))()`);
-  expect(results.onboardingEn.title === 'Hidden sculptures in real places'
-    && results.onboardingEn.steps.join('|') === 'Explore the map|Follow the clues|Collect and share'
-    && /Start exploring/.test(results.onboardingEn.start) && /HiddenHeads/.test(results.onboardingEn.sub),
-    'onboarding EN should be fully English, got ' + JSON.stringify(results.onboardingEn));
-  await browser.evaluate(`document.querySelector('.welcome-top [data-set-lang="no"]').click()`);
-  await sleep(400);
+  results.tabs = await browser.evaluate(`Array.from(document.querySelectorAll('.tab-item')).map(t => ({ route: t.dataset.route, label: t.innerText.replace(/\\s+/g, ' ').trim() }))`);
+  expect(results.tabs.length === 4 && results.tabs.map(t => t.route).join(',') === 'utforsk,kart,samling,profil'
+    && results.tabs.map(t => t.label.replace(/\s*\d+$/, '')).join('|') === 'Utforsk|Kart|Samling|Profil',
+    'the bottom bar must have exactly Utforsk, Kart, Samling, Profil, got ' + JSON.stringify(results.tabs));
 
-  // --- 2. Zonas dinámicas + Stavanger/HiddenHeads ---
-  await browser.evaluate(`document.getElementById('welcome-start').click()`);
-  await sleep(650);
-  await browser.evaluate(`document.querySelector('.tab-item[data-route="kart"]').click()`);
-  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length > 0`, 12000);
-  await sleep(900);
-  results.zonesInitial = await browser.evaluate(`(() => ({
-    hidden: document.getElementById('map-zone-chips')?.hidden,
-    chips: Array.from(document.querySelectorAll('#map-zone-chips [data-map-zone]')).map(el => el.dataset.mapZone),
-    collection: document.querySelector('[data-map-collection].active')?.dataset.mapCollection
+  // --- 2. Samling: sub-pestañas Funnet/Lagret y estado vacío limpio ---
+  await browser.evaluate(`document.querySelector('.tab-item[data-route="samling"]').click(), true`);
+  await browser.waitFor(`!!document.querySelector('[data-ctab="Lagret"]')`, 8000);
+  await sleep(500);
+  results.samlingEmpty = await browser.evaluate(`(() => ({
+    screen: document.getElementById('current-screen-label')?.textContent || '',
+    tabs: Array.from(document.querySelectorAll('[data-ctab]')).map(b => b.innerText.trim()),
+    progress: document.getElementById('samling-progress-text')?.textContent || '',
+    milestones: /Milepæler/.test(document.body.innerText),
+    foundEmpty: !!document.getElementById('found-empty')
   }))()`);
-  expect(!results.zonesInitial.hidden && ['Alle', ...dataZones].every(zone => results.zonesInitial.chips.includes(zone)),
-    'zone chips must come from the real zones of the active collection, got ' + JSON.stringify({ expected: dataZones, got: results.zonesInitial }));
-  await browser.evaluate(`document.querySelector('[data-map-collection="hidden_head"]').click()`);
-  await sleep(900);
-  results.zonesHidden = await browser.evaluate(`(() => ({
-    hidden: document.getElementById('map-zone-chips')?.hidden,
-    chips: document.querySelectorAll('#map-zone-chips [data-map-zone]').length,
-    collection: document.querySelector('[data-map-collection].active')?.dataset.mapCollection
-  }))()`);
-  expect(results.zonesHidden.collection === 'hidden_head' && results.zonesHidden.hidden && results.zonesHidden.chips === 0,
-    'HiddenHeads (global, <2 zones) must hide the Flekkefjord zone row, got ' + JSON.stringify(results.zonesHidden));
-  await browser.evaluate(`document.querySelector('[data-map-collection="Alle"]').click()`);
-  await sleep(800);
-
-  // Buscar Stavanger (Nominatim mock offline-determinista): sin zonas locales.
-  await browser.evaluate(`(() => {
-    const original = window.fetch;
-    window.fetch = function (url) {
-      const href = String(url && url.url ? url.url : url);
-      if (href.indexOf('nominatim.openstreetmap.org') !== -1) {
-        return Promise.resolve(new Response(JSON.stringify([{
-          lat: '58.9699756', lon: '5.7331073',
-          display_name: 'Stavanger, Rogaland, Norway',
-          boundingbox: ['58.79', '59.06', '5.5', '5.9']
-        }]), { status: 200, headers: { 'Content-Type': 'application/json' } }));
-      }
-      return original.apply(this, arguments);
-    };
-    return true;
-  })()`);
-  await browser.evaluate(`document.getElementById('map-search-toggle').click(), true`);
+  expect(results.samlingEmpty.tabs.join('|') === 'Funnet|Lagret' && /^0 av 107 funnet$/.test(results.samlingEmpty.progress)
+    && results.samlingEmpty.milestones && results.samlingEmpty.foundEmpty,
+    'Samling·Funnet should show real progress, milestones and an honest empty state, got ' + JSON.stringify(results.samlingEmpty));
+  await browser.evaluate(`document.querySelector('[data-ctab="Lagret"]').click(), true`);
+  await browser.waitFor(`!!document.getElementById('saved-empty')`, 6000);
   await sleep(350);
-  await browser.evaluate(`(() => {
-    const input = document.getElementById('map-search-input');
-    input.value = 'Stavanger';
-    document.getElementById('map-search-submit').click();
-    return true;
-  })()`);
-  await browser.waitFor(`(() => { const n = document.getElementById('map-search-notice'); return n && !n.hidden; })()`, 10000);
-  await sleep(500);
-  results.zonesStavanger = await browser.evaluate(`(() => ({
-    hidden: document.getElementById('map-zone-chips')?.hidden,
-    chips: document.querySelectorAll('#map-zone-chips [data-map-zone]').length,
-    collection: document.querySelector('[data-map-collection].active')?.dataset.mapCollection,
-    notice: document.getElementById('map-search-notice-title')?.textContent
-  }))()`);
-  expect(results.zonesStavanger.hidden && results.zonesStavanger.chips === 0
-    && results.zonesStavanger.collection === 'hidden_head' && /Stavanger/.test(results.zonesStavanger.notice),
-    'searching Stavanger must not show Flekkefjord zones, got ' + JSON.stringify(results.zonesStavanger));
-  await browser.evaluate(`document.getElementById('map-search-nearest').click(), true`);
-  await browser.waitFor(`document.getElementById('map-search-notice').hidden`, 6000);
-  await sleep(1000);
-  results.zonesBack = await browser.evaluate(`(() => ({
-    hidden: document.getElementById('map-zone-chips')?.hidden,
-    chips: Array.from(document.querySelectorAll('#map-zone-chips [data-map-zone]')).map(el => el.dataset.mapZone),
-    collection: document.querySelector('[data-map-collection].active')?.dataset.mapCollection
-  }))()`);
-  expect(!results.zonesBack.hidden && results.zonesBack.chips.includes('Gyland') && results.zonesBack.collection === 'Alle',
-    'returning to the Jernhoder area must restore its real zones, got ' + JSON.stringify(results.zonesBack));
-  await browser.evaluate(`document.getElementById('map-search-pill-close')?.click(); true`);
+  results.savedEmpty = await browser.evaluate(`({ empty: !!document.getElementById('saved-empty'), text: document.getElementById('saved-empty')?.innerText.replace(/\\s+/g, ' ').trim() || '', cta: !!document.querySelector('#saved-empty [data-nav="utforsk"]') })`);
+  expect(results.savedEmpty.empty && /Ingen lagrede hoder ennå/.test(results.savedEmpty.text) && /♡/.test(results.savedEmpty.text) && results.savedEmpty.cta,
+    'empty Lagret should explain ♡ and offer a direct CTA to Utforsk, got ' + JSON.stringify(results.savedEmpty));
 
-  // --- 3. Un solo botón GPS (44×44): encender → centrar → apagar ---
-  const stopMapGpsUi = async () => {
-    await browser.evaluate(`(async () => {
-      const wait = ms => new Promise(r => setTimeout(r, ms));
-      for (let i = 0; i < 5; i++) {
-        const controls = document.getElementById('map-gps-controls');
-        if (!controls || controls.dataset.state === 'off') break;
-        document.getElementById('map-gps-btn').click();
-        await wait(900);
-      }
-      return true;
-    })()`);
-    await sleep(350);
-  };
-  await stopMapGpsUi();
-  results.gpsOff = await browser.evaluate(`(() => {
-    const controls = document.getElementById('map-gps-controls');
-    const btn = document.getElementById('map-gps-btn');
-    const r = btn.getBoundingClientRect();
-    const sheetTop = document.getElementById('draggable-sheet').getBoundingClientRect().top;
-    return {
-      state: controls?.dataset.state, centered: controls?.dataset.centered,
-      buttons: controls?.querySelectorAll('button').length,
-      offExists: !!document.getElementById('map-gps-off'),
-      w: btn.offsetWidth, h: btn.offsetHeight, rw: Math.round(r.width), rh: Math.round(r.height),
-      aria: btn.getAttribute('aria-label'), title: btn.title, text: btn.innerText.trim(),
-      status: document.getElementById('map-gps-status')?.textContent,
-      statusClipped: getComputedStyle(document.getElementById('map-gps-status')).clip !== 'auto',
-      gapAboveSheet: Math.round(sheetTop - r.bottom)
-    };
-  })()`);
-  expect(results.gpsOff.buttons === 1 && !results.gpsOff.offExists,
-    'the map must have ONE GPS button (no second × circle), got ' + JSON.stringify(results.gpsOff));
-  expect(results.gpsOff.w === 44 && results.gpsOff.h === 44 && results.gpsOff.rw === 44 && results.gpsOff.rh === 44
-    && results.gpsOff.gapAboveSheet >= 8,
-    'GPS pictogram must be a 44×44 circle with comfortable margin above the sheet, got ' + JSON.stringify(results.gpsOff));
-  expect(results.gpsOff.state === 'off' && results.gpsOff.centered === 'false' && results.gpsOff.text === ''
-    && results.gpsOff.aria === 'Slå på GPS' && results.gpsOff.aria === results.gpsOff.title
-    && results.gpsOff.status === 'GPS av' && results.gpsOff.statusClipped,
-    'GPS off state must be a neutral icon labelled «Slå på GPS», got ' + JSON.stringify(results.gpsOff));
-  // En headless hay que conceder geolocalización antes de encender el GPS.
-  await browser.send('Browser.grantPermissions', { origin: BASE, permissions: ['geolocation'] }).catch(() => {});
-  await browser.send('Emulation.setGeolocationOverride', {
-    latitude: Number(targetHead.latitude), longitude: Number(targetHead.longitude), accuracy: 4
-  });
-  await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
-  const gpsActive = await browser.waitFor(`(() => { const c = document.getElementById('map-gps-controls'); return c?.dataset.state === 'active' && c?.dataset.centered === 'true'; })()`, 12000);
-  await sleep(450);
-  results.gpsActive = await browser.evaluate(`(() => {
-    const controls = document.getElementById('map-gps-controls');
-    const btn = document.getElementById('map-gps-btn');
-    return {
-      state: controls?.dataset.state, centered: controls?.dataset.centered,
-      buttons: controls?.querySelectorAll('button').length,
-      offExists: !!document.getElementById('map-gps-off'),
-      w: btn.offsetWidth, h: btn.offsetHeight,
-      aria: btn.getAttribute('aria-label'), title: btn.title,
-      status: document.getElementById('map-gps-status')?.textContent,
-      pressed: btn.getAttribute('aria-pressed')
-    };
-  })()`);
-  expect(gpsActive && results.gpsActive.state === 'active' && results.gpsActive.centered === 'true'
-    && results.gpsActive.buttons === 1 && !results.gpsActive.offExists
-    && results.gpsActive.w === 44 && results.gpsActive.h === 44
-    && results.gpsActive.aria === 'Slå av GPS' && results.gpsActive.aria === results.gpsActive.title
-    && results.gpsActive.status === 'GPS på' && results.gpsActive.pressed === 'true',
-    'one tap must turn GPS on and center it; the same button then reads «Slå av GPS», got ' + JSON.stringify(results.gpsActive));
-  // Segundo toque estando centrado: apaga limpiamente (sin botón ×).
-  await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
-  const offAfterCycle = await browser.waitFor(`document.getElementById('map-gps-controls')?.dataset.state === 'off'`, 8000);
-  await sleep(450);
-  results.gpsCycleOff = await browser.evaluate(`(() => {
-    const controls = document.getElementById('map-gps-controls');
-    const btn = document.getElementById('map-gps-btn');
-    return {
-      state: controls?.dataset.state, centered: controls?.dataset.centered,
-      buttons: controls?.querySelectorAll('button').length,
-      offExists: !!document.getElementById('map-gps-off'),
-      aria: btn.getAttribute('aria-label'), title: btn.title,
-      status: document.getElementById('map-gps-status')?.textContent, pressed: btn.getAttribute('aria-pressed')
-    };
-  })()`);
-  expect(offAfterCycle && results.gpsCycleOff.state === 'off' && results.gpsCycleOff.centered === 'false'
-    && results.gpsCycleOff.buttons === 1 && !results.gpsCycleOff.offExists
-    && results.gpsCycleOff.aria === 'Slå på GPS' && results.gpsCycleOff.status === 'GPS av'
-    && results.gpsCycleOff.pressed === 'false',
-    'tapping the centered button must turn GPS off cleanly, got ' + JSON.stringify(results.gpsCycleOff));
-  // Si el mapa se movió a mano: primer toque recentra, segundo apaga.
-  await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
-  await browser.waitFor(`(() => { const c = document.getElementById('map-gps-controls'); return c?.dataset.state === 'active' && c?.dataset.centered === 'true'; })()`, 12000);
-  await sleep(450);
-  const mapBox = JSON.parse(await browser.evaluate(`JSON.stringify(document.querySelector('.map-canvas').getBoundingClientRect().toJSON())`));
-  const dragX = mapBox.left + mapBox.width / 2;
-  const dragY = mapBox.top + mapBox.height / 2;
-  await browser.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: dragX, y: dragY, button: 'left', clickCount: 1 });
-  await browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: dragX + 90, y: dragY + 30, button: 'left', buttons: 1 });
-  await browser.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: dragX + 90, y: dragY + 30, button: 'left', clickCount: 1 });
-  await browser.waitFor(`document.getElementById('map-gps-controls')?.dataset.centered === 'false'`, 6000);
-  await sleep(350);
-  results.gpsMoved = await browser.evaluate(`(() => {
-    const controls = document.getElementById('map-gps-controls');
-    const btn = document.getElementById('map-gps-btn');
-    return { state: controls?.dataset.state, centered: controls?.dataset.centered, aria: btn.getAttribute('aria-label'), title: btn.title, buttons: controls?.querySelectorAll('button').length };
-  })()`);
-  expect(results.gpsMoved.state === 'active' && results.gpsMoved.centered === 'false'
-    && results.gpsMoved.aria === 'Min posisjon' && results.gpsMoved.aria === results.gpsMoved.title
-    && results.gpsMoved.buttons === 1,
-    'after moving the map manually the button should read «Min posisjon», got ' + JSON.stringify(results.gpsMoved));
-  await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
-  await browser.waitFor(`(() => { const c = document.getElementById('map-gps-controls'); return c?.dataset.state === 'active' && c?.dataset.centered === 'true'; })()`, 8000);
+  // --- 3. Utforsk: 8 tarjetas, línea honesta, ♡ y Vis flere ---
+  await browser.evaluate(`document.querySelector('#saved-empty [data-nav="utforsk"]').click(), true`);
+  await browser.waitFor(`document.querySelectorAll('#head-grid [data-head]').length === 8`, 9000);
   await sleep(500);
-  results.gpsRecentered = await browser.evaluate(`(() => {
-    const controls = document.getElementById('map-gps-controls');
-    const btn = document.getElementById('map-gps-btn');
-    return { state: controls?.dataset.state, centered: controls?.dataset.centered, aria: btn.getAttribute('aria-label'), title: btn.title };
-  })()`);
-  expect(results.gpsRecentered.centered === 'true' && results.gpsRecentered.aria === 'Slå av GPS',
-    'the first tap on a moved map must recenter (not turn off), got ' + JSON.stringify(results.gpsRecentered));
-  await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
-  const offAfterMoved = await browser.waitFor(`document.getElementById('map-gps-controls')?.dataset.state === 'off'`, 8000);
-  await sleep(400);
-  results.gpsOffAgain = await browser.evaluate(`(() => {
-    const controls = document.getElementById('map-gps-controls');
-    const btn = document.getElementById('map-gps-btn');
-    return { state: controls?.dataset.state, centered: controls?.dataset.centered, buttons: controls?.querySelectorAll('button').length, offExists: !!document.getElementById('map-gps-off'), aria: btn.getAttribute('aria-label'), status: document.getElementById('map-gps-status')?.textContent };
-  })()`);
-  expect(offAfterMoved && results.gpsOffAgain.state === 'off' && results.gpsOffAgain.buttons === 1
-    && !results.gpsOffAgain.offExists && results.gpsOffAgain.aria === 'Slå på GPS' && results.gpsOffAgain.status === 'GPS av',
-    'the second tap after recentering must turn GPS off with the single button, got ' + JSON.stringify(results.gpsOffAgain));
-  // --- 3b. Cajón de filtros: scroll interno y último chip (Nær meg) sin recortes ---
-  await browser.evaluate(`(() => { const btn = document.getElementById('sheet-toggle'); if (btn && btn.getAttribute('aria-expanded') !== 'true') btn.click(); return true; })()`);
-  await sleep(900);
-  results.sheetDrawer = await browser.evaluate(`(() => {
-    const body = document.getElementById('sheet-body');
-    const tab = document.getElementById('tab-bar');
-    const near = document.getElementById('toggle-near-me');
-    const download = document.querySelector('[data-download-map]');
-    body.scrollTop = body.scrollHeight;
-    const rb = body.getBoundingClientRect();
-    const rn = near.getBoundingClientRect();
-    const rd = download ? download.getBoundingClientRect() : null;
-    const rt = tab.getBoundingClientRect();
-    return {
-      expanded: document.getElementById('sheet-toggle')?.getAttribute('aria-expanded') === 'true',
-      overflowY: getComputedStyle(body).overflowY,
-      client: body.clientHeight, scroll: body.scrollHeight, scrolledTo: Math.round(body.scrollTop),
-      padBottom: getComputedStyle(document.getElementById('draggable-sheet')).paddingBottom,
-      bodyBottom: Math.round(rb.bottom), tabTop: Math.round(rt.top),
-      nearBottom: Math.round(rn.bottom), nearTop: Math.round(rn.top),
-      nearAboveTab: rn.bottom <= rt.top - 4 && rn.top >= rb.top,
-      downloadBottom: rd ? Math.round(rd.bottom) : null,
-      downloadAboveTab: rd ? rd.bottom <= rt.top - 4 && rd.top >= rb.top : false
-    };
-  })()`);
-  expect(results.sheetDrawer.expanded && results.sheetDrawer.overflowY === 'auto'
-    && results.sheetDrawer.scroll > results.sheetDrawer.client && results.sheetDrawer.scrolledTo > 0,
-    'the sheet body must scroll internally when the filters do not fit, got ' + JSON.stringify(results.sheetDrawer));
-  expect(results.sheetDrawer.bodyBottom <= results.sheetDrawer.tabTop - 8
-    && results.sheetDrawer.nearAboveTab && results.sheetDrawer.downloadAboveTab,
-    'the last filter row (Nær meg and below) must stay fully above the bottom nav at 390×844, got ' + JSON.stringify(results.sheetDrawer));
-  await stopMapGpsUi();
-  // --- 3c. 0 px de solape con la tarjeta de proximidad/Let her ---
-  await browser.send('Browser.grantPermissions', { origin: BASE, permissions: ['geolocation'] }).catch(() => {});
-  await browser.send('Emulation.setGeolocationOverride', {
-    latitude: Number(targetHead.latitude), longitude: Number(targetHead.longitude), accuracy: 4
-  });
-  await browser.reload();
-  await browser.waitFor(`!!document.querySelector('[data-jump="kart"]')`, 15000);
-  await sleep(500);
-  await browser.evaluate(`document.querySelector('.tab-item[data-route="kart"]').click()`);
-  await browser.waitFor(`document.querySelectorAll('.search-zone-glyph').length > 0`, 12000);
-  await sleep(1400);
-  const nearestRow = await browser.waitFor(`!!document.querySelector('[data-sheet-nearest]')`, 9000);
-  if (nearestRow) {
-    await browser.evaluate(`document.querySelector('[data-sheet-nearest]').click(), true`);
-    await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-hike-head]')`, 8000);
-    await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-hike-head]').click(), true`);
-    const bannerReady = await browser.waitFor(`(() => { const b = document.getElementById('map-near-banner'); return b && !b.hidden; })()`, 10000);
-    await sleep(450);
-    results.gpsOverlap = await browser.evaluate(`(() => {
-      const banner = document.getElementById('map-near-banner').getBoundingClientRect();
-      const gps = document.querySelector('.map-gps-controls');
-      const gr = gps.getBoundingClientRect();
-      const style = getComputedStyle(gps);
-      const overlap = style.display === 'none' ? 0
-        : Math.max(0, Math.min(banner.right, gr.right) - Math.max(banner.left, gr.left))
-          * Math.max(0, Math.min(banner.bottom, gr.bottom) - Math.max(banner.top, gr.top));
-      return { hidden: gps.classList.contains('has-near-banner') || style.display === 'none', overlap: Math.round(overlap) };
-    })()`);
-    expect(bannerReady && results.gpsOverlap.overlap === 0,
-      'the GPS pictogram must not overlap the Let-her/proximity card, got ' + JSON.stringify(results.gpsOverlap));
-    await browser.evaluate(`document.getElementById('map-near-close')?.click(); true`);
-    await sleep(350);
-  } else {
-    results.gpsOverlap = { skipped: 'nearest row not available with synthetic GPS' };
-  }
-
-  // --- 3d. aria/title en EN ---
-  await browser.evaluate(`document.querySelector('[data-jump="innstillinger"]')?.click(); true`);
-  await sleep(500);
-  await browser.evaluate(`document.querySelector('[data-set-lang="en"]')?.click(); true`);
-  await sleep(450);
-  await browser.evaluate(`document.querySelector('.tab-item[data-route="kart"]').click(), true`);
-  await sleep(900);
-  await stopMapGpsUi();
-  results.gpsEnOff = await browser.evaluate(`(() => {
-    const btn = document.getElementById('map-gps-btn');
-    return { state: document.getElementById('map-gps-controls')?.dataset.state, aria: btn.getAttribute('aria-label'), title: btn.title, status: document.getElementById('map-gps-status')?.textContent };
-  })()`);
-  await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
-  await browser.waitFor(`(() => { const c = document.getElementById('map-gps-controls'); return c?.dataset.state === 'active' && c?.dataset.centered === 'true'; })()`, 12000);
-  await sleep(500);
-  results.gpsEnActive = await browser.evaluate(`(() => {
-    const btn = document.getElementById('map-gps-btn');
-    return { state: document.getElementById('map-gps-controls')?.dataset.state, centered: document.getElementById('map-gps-controls')?.dataset.centered, aria: btn.getAttribute('aria-label'), title: btn.title, status: document.getElementById('map-gps-status')?.textContent, buttons: document.querySelectorAll('#map-gps-controls button').length, offExists: !!document.getElementById('map-gps-off') };
-  })()`);
-  expect(results.gpsEnOff.state === 'off' && results.gpsEnOff.aria === 'Turn on GPS' && results.gpsEnOff.aria === results.gpsEnOff.title
-    && results.gpsEnOff.status === 'GPS off',
-    'GPS off aria-label/title must be «Turn on GPS» in EN, got ' + JSON.stringify(results.gpsEnOff));
-  expect(results.gpsEnActive.centered === 'true' && results.gpsEnActive.aria === 'Turn off GPS' && results.gpsEnActive.aria === results.gpsEnActive.title
-    && results.gpsEnActive.status === 'GPS on' && results.gpsEnActive.buttons === 1 && !results.gpsEnActive.offExists,
-    'GPS active+centered aria-label/title must be «Turn off GPS» in EN with a single button, got ' + JSON.stringify(results.gpsEnActive));
-  await stopMapGpsUi();
-  await browser.evaluate(`document.querySelector('[data-jump="innstillinger"]')?.click(); true`);
-  await sleep(450);
-  await browser.evaluate(`document.querySelector('[data-set-lang="no"]')?.click(); true`);
-  await sleep(450);
-
-  // --- 4. Mer: 4 secciones + volver + introducción ---
-  await browser.evaluate(`document.querySelector('.tab-item[data-route="mer"]').click(), true`);
-  await sleep(550);
-  results.merMenu = await browser.evaluate(`(() => ({
-    title: document.querySelector('.screen-title')?.textContent.trim(),
-    cards: Array.from(document.querySelectorAll('.mer-screen .card-interactive')).map(el => ({ nav: el.dataset.nav, title: el.querySelector('b')?.textContent.trim() })),
-    tab: Array.from(document.querySelectorAll('.tab-item')).map(t => t.dataset.route + ':' + t.innerText.replace(/\\s+/g, ' ').trim())
-  }))()`);
-  expect(results.merMenu.title === 'Mer' && results.merMenu.cards.map(c => c.nav).join(',') === 'profil,planlegging,om,innstillinger',
-    'the 4th tab should be «Mer» with 4 clean sections, got ' + JSON.stringify(results.merMenu));
-  const sections = {};
-  const merCardIds = { profil: 'mer-profile', planlegging: 'mer-planning', om: 'mer-about', innstillinger: 'mer-settings' };
-  for (const nav of ['profil', 'planlegging', 'om', 'innstillinger']) {
-    await browser.evaluate(`document.querySelector('[data-jump="mer"]')?.click(); true`);
-    await sleep(450);
-    await browser.evaluate(`document.getElementById(${JSON.stringify(merCardIds[nav])})?.click(); true`);
-    await sleep(600);
-    sections[nav] = await browser.evaluate(`(() => ({
-      title: document.querySelector('.screen-title')?.textContent.trim(),
-      back: !!document.querySelector('[data-back]'),
-      body: document.getElementById('app-viewport')?.innerText || ''
-    }))()`);
-    expect(sections[nav].back, 'Mer section «' + nav + '» should have a back button');
-    await browser.evaluate(`document.querySelector('[data-back]')?.click(); true`);
-    await sleep(400);
-  }
-  results.sections = {
-    profile: sections.profil.title,
-    planning: sections.planlegging.title,
-    about: sections.om.title,
-    settings: sections.innstillinger.title
-  };
-  expect(/Min profil/.test(sections.profil.title) && /Milepæler|Explorer/.test(sections.profil.body),
-    'Min profil should hold profile + milestones, got ' + sections.profil.title);
-  expect(/Planlegging & fellesskap/.test(sections.planlegging.title) && /Ønskeliste/.test(sections.planlegging.body) && /Oppdag sammen/.test(sections.planlegging.body),
-    'Planlegging should hold watchlist + Discover together, got ' + sections.planlegging.title);
-  expect(/Om prosjektet & regionen/.test(sections.om.title) && /HiddenHeads/.test(sections.om.body) && /Støttespillere|Sparebank/.test(sections.om.body),
-    'Om should hold the project/region/supporters story, got ' + sections.om.title);
-  expect(/Innstillinger, konto & GDPR/.test(sections.innstillinger.title) && /Språk/.test(sections.innstillinger.body) && /Last ned mine data/.test(sections.innstillinger.body) && /Legg til på hjemskjermen/.test(sections.innstillinger.body),
-    'Innstillinger should hold language, install, account and GDPR, got ' + sections.innstillinger.title);
-
-  // Reabrir la introducción desde Mer → Om.
-  await browser.evaluate(`document.querySelector('.tab-item[data-route="mer"]').click(), true`);
-  await sleep(450);
-  await browser.evaluate(`document.getElementById('mer-about').click(), true`);
-  await sleep(550);
-  await browser.evaluate(`document.getElementById('about-replay')?.click(), true`);
-  await sleep(600);
-  results.replay = await browser.evaluate(`({ title: document.querySelector('.welcome-title')?.textContent.trim(), steps: document.querySelectorAll('.welcome-step').length })`);
-  expect(/Skjulte skulpturer/.test(results.replay.title) && results.replay.steps === 3,
-    '«Se introduksjonen» should reopen the onboarding, got ' + JSON.stringify(results.replay));
-  await browser.evaluate(`document.getElementById('welcome-start')?.click(), true`);
-  await sleep(500);
-
-  // --- 4b. F21 · Ønskeliste: Hidra real, progreso, abrir en mapa y Undo ---
-  const hidraCount = data.points.filter(point => point.zone === 'Hidra & Andabeløy').length;
-  const wishHead = data.points.find(point => point.zone === 'Hidra & Andabeløy' && /Hidra/i.test(point.name))
-    || data.points.find(point => point.zone === 'Hidra & Andabeløy');
-  await browser.evaluate(`document.querySelector('.tab-item[data-route="mer"]').click(), true`);
-  await sleep(500);
-  await browser.evaluate(`document.getElementById('mer-planning').click(), true`);
-  await sleep(700);
-  await browser.evaluate(`(() => { const input = document.getElementById('new-bucket-input'); input.focus(); input.value = 'Hidra'; input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-  await sleep(500);
-  results.wishSuggest = await browser.evaluate(`(() => {
-    const box = document.getElementById('wish-suggestions');
-    const zone = box?.querySelector('[data-wish-suggest="zone"]');
-    const heads = Array.from(box?.querySelectorAll('[data-wish-suggest="head"]') || []);
-    return {
-      hidden: box?.hidden,
-      count: box?.querySelectorAll('.wish-suggestion').length,
-      zoneText: (zone?.innerText || '').replace(/\\s+/g, ' ').trim(),
-      zoneValue: zone?.dataset.wishZone || '',
-      headTexts: heads.map(el => (el.innerText || '').replace(/\\s+/g, ' ').trim()),
-      hasSearch: !!box?.querySelector('[data-wish-suggest="search"]')
-    };
-  })()`);
-  expect(!results.wishSuggest.hidden && results.wishSuggest.zoneValue === 'Hidra & Andabeløy'
-    && new RegExp('^Hidra & Andabeløy\\s+' + hidraCount + ' hoder$').test(results.wishSuggest.zoneText)
-    && results.wishSuggest.hasSearch,
-    'typing «Hidra» must suggest the real zone with its head count, got ' + JSON.stringify(results.wishSuggest));
-  expect(results.wishSuggest.headTexts.length >= 1
-    && results.wishSuggest.headTexts.every(text => /Hidra|Ikke funnet ennå/.test(text))
-    && results.wishSuggest.headTexts.some(text => /Ikke funnet ennå/.test(text)),
-    'typing «Hidra» must also suggest real sculptures with pending state, got ' + JSON.stringify(results.wishSuggest.headTexts));
-  // Añadir la zona desde la sugerencia: progreso real 0 av 26.
-  await browser.evaluate(`document.querySelector('#wish-suggestions [data-wish-suggest="zone"]').click(), true`);
-  await sleep(650);
-  results.wishZoneAdded = await browser.evaluate(`(() => {
-    const first = document.querySelector('#bucket-list .bucket-item');
-    return {
-      kind: first?.dataset.wishKind,
-      text: (first?.innerText || '').replace(/\\s+/g, ' ').trim(),
-      progress: first?.querySelector('.wish-progress i')?.style.width || '',
-      pill: document.getElementById('bucket-pill')?.textContent || '',
-      input: document.getElementById('new-bucket-input')?.value,
-      suggestionsHidden: document.getElementById('wish-suggestions')?.hidden
-    };
-  })()`);
-  expect(results.wishZoneAdded.kind === 'zone'
-    && new RegExp('Hidra & Andabeløy\\s+0 av ' + hidraCount + ' hoder').test(results.wishZoneAdded.text)
-    && results.wishZoneAdded.progress === '0%' && results.wishZoneAdded.input === ''
-    && results.wishZoneAdded.suggestionsHidden === true,
-    'adding the Hidra zone from a suggestion must show real progress (0 av Y hoder), got ' + JSON.stringify(results.wishZoneAdded));
-
-  // Undo: borrar no pierde el elemento; «Angre» lo restaura en su posición y estado.
-  const wishOrderBefore = await browser.evaluate(`Array.from(document.querySelectorAll('#bucket-list .bucket-item')).map(el => el.dataset.wishKind + ':' + (el.querySelector('b')?.textContent || '').trim())`);
-  await browser.evaluate(`document.querySelector('#bucket-list .bucket-item [data-del-bucket]').click(), true`);
-  await sleep(450);
-  results.wishDeleted = await browser.evaluate(`(() => {
-    const bar = document.getElementById('wish-undo-bar');
-    return {
-      count: document.querySelectorAll('#bucket-list .bucket-item').length,
-      barHidden: bar?.hidden,
-      barText: (bar?.innerText || '').replace(/\\s+/g, ' ').trim(),
-      undoLabel: document.getElementById('wish-undo-btn')?.textContent || '',
-      timer: 6000
-    };
-  })()`);
-  expect(results.wishDeleted.count === wishOrderBefore.length - 1 && results.wishDeleted.barHidden === false
-    && /Fjernet fra ønskelisten/.test(results.wishDeleted.barText) && results.wishDeleted.undoLabel === 'Angre',
-    'removing a watchlist item must offer «Angre» for 6 seconds, got ' + JSON.stringify(results.wishDeleted));
-  await browser.evaluate(`document.getElementById('wish-undo-btn').click(), true`);
-  await sleep(550);
-  results.wishUndone = await browser.evaluate(`(() => {
-    const bar = document.getElementById('wish-undo-bar');
-    return {
-      order: Array.from(document.querySelectorAll('#bucket-list .bucket-item')).map(el => el.dataset.wishKind + ':' + (el.querySelector('b')?.textContent || '').trim()),
-      barHidden: bar?.hidden,
-      firstText: (document.querySelector('#bucket-list .bucket-item')?.innerText || '').replace(/\\s+/g, ' ').trim(),
-      toast: document.getElementById('toast-pill')?.textContent || ''
-    };
-  })()`);
-  expect(JSON.stringify(results.wishUndone.order) === JSON.stringify(wishOrderBefore) && results.wishUndone.barHidden === true
-    && /Gjenopprettet/.test(results.wishUndone.toast),
-    '«Angre» must restore the item in the same position and state, got ' + JSON.stringify(results.wishUndone));
-
-  // Escultura concreta: se añade enlazada y se marca sola al encontrarla.
-  await browser.evaluate(`(() => { const input = document.getElementById('new-bucket-input'); input.focus(); input.value = ${JSON.stringify(wishHead.name)}; input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-  await sleep(500);
-  results.wishHeadSuggest = await browser.evaluate(`(() => {
-    const options = Array.from(document.querySelectorAll('#wish-suggestions [data-wish-suggest="head"]'));
-    return options.map(el => ({ id: el.dataset.wishId, text: (el.innerText || '').replace(/\\s+/g, ' ').trim() }));
-  })()`);
-  expect(results.wishHeadSuggest.some(option => option.id === String(wishHead.id) && /Ikke funnet ennå/.test(option.text)),
-    'typing a real sculpture name must suggest that sculpture, got ' + JSON.stringify(results.wishHeadSuggest));
-  await browser.evaluate(`document.querySelector('#wish-suggestions [data-wish-suggest="head"][data-wish-id=${JSON.stringify(String(wishHead.id))}]').click(), true`);
-  await sleep(650);
-  results.wishHeadAdded = await browser.evaluate(`(() => {
-    const first = document.querySelector('#bucket-list .bucket-item');
-    return { kind: first?.dataset.wishKind, text: (first?.innerText || '').replace(/\\s+/g, ' ').trim(), done: first?.classList.contains('done') || false };
-  })()`);
-  expect(results.wishHeadAdded.kind === 'head' && results.wishHeadAdded.text.includes(wishHead.name)
-    && /Ikke funnet ennå/.test(results.wishHeadAdded.text) && results.wishHeadAdded.done === false,
-    'a sculpture suggestion must be linked to the real head, got ' + JSON.stringify(results.wishHeadAdded));
-  // Sembrar el hallazgo real y recargar: la escultura pasa a completada y la zona avanza.
-  await browser.evaluate(`(() => {
-    const raw = localStorage.getItem('jernhoder_app_v3');
-    const saved = JSON.parse(raw || '{}');
-    const headId = ${JSON.stringify(String(wishHead.id))};
-    const ids = Array.isArray(saved.foundHeadIds) ? saved.foundHeadIds.slice() : [];
-    if (ids.indexOf(headId) === -1) ids.push(headId);
-    saved.foundHeadIds = ids;
-    saved.foundCount = ids.length;
-    saved.foundHeadDates = Object.assign({}, saved.foundHeadDates || {}, { [headId]: new Date().toISOString() });
-    localStorage.setItem('jernhoder_app_v3', JSON.stringify(saved));
-    // La clave real de progreso por capítulo manda al cargar: se siembra también.
-    const progressKey = 'hiddenheads_progress_v1.flekkefjord';
-    const progress = JSON.parse(localStorage.getItem(progressKey) || '{}');
-    progress.chapter = 'flekkefjord';
-    progress.parentBrand = 'hiddenheads';
-    progress.total = saved.totalHeads || 107;
-    progress.foundCount = ids.length;
-    progress.foundHeadIds = ids;
-    progress.updatedAt = new Date().toISOString();
-    localStorage.setItem(progressKey, JSON.stringify(progress));
-    return true;
-  })()`);
-  await browser.reload();
-  await browser.waitFor(`!!document.querySelector('[data-jump="mer"]')`, 15000);
-  await sleep(650);
-  await browser.evaluate(`document.querySelector('.tab-item[data-route="mer"]').click(), true`);
-  await sleep(500);
-  await browser.evaluate(`document.getElementById('mer-planning').click(), true`);
-  await sleep(750);
-  results.wishAutoDone = await browser.evaluate(`(() => {
-    const items = Array.from(document.querySelectorAll('#bucket-list .bucket-item'));
-    const headItem = items.find(el => el.dataset.wishKind === 'head');
-    const zoneItem = items.find(el => el.dataset.wishKind === 'zone');
-    return {
-      headText: (headItem?.innerText || '').replace(/\\s+/g, ' ').trim(),
-      headDone: headItem?.classList.contains('done') || false,
-      headHasCheck: !!headItem?.querySelector('.bucket-check svg'),
-      zoneText: (zoneItem?.innerText || '').replace(/\\s+/g, ' ').trim(),
-      zoneWidth: zoneItem?.querySelector('.wish-progress i')?.style.width || '',
-      pill: document.getElementById('bucket-pill')?.textContent || ''
-    };
-  })()`);
-  expect(results.wishAutoDone.headDone && /Funnet/.test(results.wishAutoDone.headText) && results.wishAutoDone.headHasCheck,
-    'a linked sculpture must auto-complete when the head is found, got ' + JSON.stringify(results.wishAutoDone));
-  expect(new RegExp('Hidra & Andabeløy\\s+1 av ' + hidraCount + ' hoder').test(results.wishAutoDone.zoneText),
-    'the linked zone must show real progress after the find (1 av Y hoder), got ' + JSON.stringify(results.wishAutoDone));
-
-  // Abrir la zona en el mapa (chip real activo) y la escultura (popup real).
-  await browser.evaluate(`document.querySelector('#bucket-list [data-wish-zone]')?.click(), true`);
-  await browser.waitFor(`(document.getElementById('current-screen-label')?.textContent || '').startsWith('03')`, 9000);
-  await sleep(1400);
-  results.wishZoneMap = await browser.evaluate(`(() => {
-    const chip = document.querySelector('#map-zone-chips [data-map-zone="Hidra & Andabeløy"]');
+  results.explore = await browser.evaluate(`(() => {
+    const cards = Array.from(document.querySelectorAll('#head-grid [data-head]'));
     return {
       screen: document.getElementById('current-screen-label')?.textContent || '',
-      chipActive: chip?.classList.contains('active') || false,
-      zonesHidden: document.getElementById('map-zone-chips')?.hidden,
-      chips: Array.from(document.querySelectorAll('#map-zone-chips [data-map-zone]')).map(el => el.dataset.mapZone)
+      cards: cards.length,
+      hint: (document.getElementById('explore-hint')?.textContent || '').trim(),
+      hintHidden: document.getElementById('explore-hint')?.hidden,
+      more: (document.getElementById('explore-more-btn')?.textContent || '').trim(),
+      photos: cards.filter(card => card.querySelector('.explore-photo img')).length,
+      hearts: cards.filter(card => card.querySelector('[data-save-head]')).length,
+      names: cards.map(card => card.querySelector('.explore-name')?.textContent || ''),
+      chips: Array.from(document.querySelectorAll('.explore-chips .chip')).map(el => el.innerText.trim()),
+      fabBottom: Math.round(document.getElementById('explore-map-btn')?.getBoundingClientRect().bottom || 0),
+      tabTop: Math.round(document.getElementById('tab-bar')?.getBoundingClientRect().top || 0),
+      fabW: document.getElementById('explore-map-btn')?.offsetWidth || 0,
+      fabH: document.getElementById('explore-map-btn')?.offsetHeight || 0
     };
   })()`);
-  expect(results.wishZoneMap.screen.startsWith('03') && results.wishZoneMap.chipActive
-    && !results.wishZoneMap.zonesHidden && results.wishZoneMap.chips.includes('Hidra & Andabeløy'),
-    'opening a watchlist zone must land on the map with that real zone active, got ' + JSON.stringify(results.wishZoneMap));
-
-  await browser.evaluate(`document.querySelector('.tab-item[data-route="mer"]').click(), true`);
+  expect(results.explore.cards === 8 && results.explore.more === `Vis flere (8 av ${allPoints.length})`
+    && results.explore.photos === 8 && results.explore.hearts === 8 && results.explore.chips.join('|') === 'Filtre|Nærmest|Ikke funnet|Lett',
+    'Utforsk should render 8 photo cards, 4 quick chips and «Vis flere (8 av N)», got ' + JSON.stringify(results.explore));
+  expect(results.explore.hintHidden === false && /Ingen hoder i nærheten ennå · Utforsk Jernhoder i Flekkefjord/.test(results.explore.hint),
+    'without GPS Utforsk should show the honest no-nearby-heads line, got ' + JSON.stringify(results.explore));
+  expect(results.explore.fabBottom <= results.explore.tabTop - 8 && results.explore.fabW > 0 && results.explore.fabH === 44,
+    'the floating Kart button must sit above the tab bar, got ' + JSON.stringify(results.explore));
+  // ♡: un toque guarda sin salir; otro quita.
+  await browser.evaluate(`document.querySelectorAll('#head-grid [data-save-head]')[0].click(), true`);
   await sleep(500);
-  await browser.evaluate(`document.getElementById('mer-planning').click(), true`);
-  await sleep(700);
-  await browser.evaluate(`document.querySelector('#bucket-list [data-wish-head]')?.click(), true`);
-  const wishPopup = await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-head-id]')`, 10000);
-  await sleep(500);
-  results.wishHeadMap = await browser.evaluate(`(() => ({
-    screen: document.getElementById('current-screen-label')?.textContent || '',
-    popupHeadId: document.querySelector('.leaflet-popup-content [data-head-id]')?.getAttribute('data-head-id') || '',
-    popupText: (document.querySelector('.leaflet-popup-content')?.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 80)
-  }))()`);
-  expect(wishPopup && results.wishHeadMap.screen.startsWith('03') && results.wishHeadMap.popupHeadId === String(wishHead.id),
-    'opening a watchlist sculpture must focus its real popup on the map, got ' + JSON.stringify(results.wishHeadMap));
-
-  // Lugar libre: nota personal + buscarlo en el mapa.
-  await browser.evaluate(`document.querySelector('.tab-item[data-route="mer"]').click(), true`);
-  await sleep(500);
-  await browser.evaluate(`document.getElementById('mer-planning').click(), true`);
-  await sleep(700);
-  await browser.evaluate(`(() => { const input = document.getElementById('new-bucket-input'); input.focus(); input.value = 'Kaffe på torget'; input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  results.heartOn = await browser.evaluate(`(() => ({ screen: document.getElementById('current-screen-label')?.textContent || '', pressed: document.querySelector('#head-grid [data-save-head]')?.getAttribute('aria-pressed'), toast: document.getElementById('toast-pill')?.textContent || '', bucket: (JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}').bucketlist || []).map(b => b.kind + ':' + b.title) }))()`);
+  expect(results.heartOn.screen.startsWith('02') && results.heartOn.pressed === 'true' && results.heartOn.bucket.length === 1
+    && results.heartOn.bucket[0].startsWith('head:'),
+    'tapping ♡ must save a real head without leaving Utforsk, got ' + JSON.stringify(results.heartOn));
+  await browser.evaluate(`document.querySelectorAll('#head-grid [data-save-head]')[0].click(), true`);
   await sleep(450);
-  results.wishFreeSuggest = await browser.evaluate(`(() => ({
-    suggestions: Array.from(document.querySelectorAll('#wish-suggestions .wish-suggestion')).map(el => (el.innerText || '').replace(/\\s+/g, ' ').trim()),
-    hasSearch: !!document.querySelector('#wish-suggestions [data-wish-suggest="search"]')
-  }))()`);
-  await browser.evaluate(`document.getElementById('add-bucket-btn').click(), true`);
+  results.heartOff = await browser.evaluate(`({ pressed: document.querySelector('#head-grid [data-save-head]')?.getAttribute('aria-pressed'), bucket: (JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}').bucketlist || []).length, toast: document.getElementById('toast-pill')?.textContent || '' })`);
+  expect(results.heartOff.pressed === 'false' && results.heartOff.bucket === 0 && /Fjernet fra Lagret/.test(results.heartOff.toast),
+    'tapping ♡ again must unsave, got ' + JSON.stringify(results.heartOff));
+  // Guardar 3 cabezas para Samling·Lagret (se guardan en orden inverso al unshift).
+  for (const idx of [0, 1, 2]) {
+    await browser.evaluate(`document.querySelectorAll('#head-grid [data-save-head]')[${idx}].click(), true`);
+    await sleep(300);
+  }
+  await sleep(300);
+  results.savedOrder = await browser.evaluate(`(() => ({ names: (JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}').bucketlist || []).map(b => b.title), count: (JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}').bucketlist || []).length }))()`);
+  expect(results.savedOrder.count === 3, 'three hearts should store three saved heads, got ' + JSON.stringify(results.savedOrder));
+  // Vis más: 8 → 16.
+  await browser.evaluate(`document.getElementById('explore-more-btn').click(), true`);
+  await sleep(450);
+  results.more = await browser.evaluate(`({ cards: document.querySelectorAll('#head-grid [data-head]').length, more: document.getElementById('explore-more-btn')?.textContent || '' })`);
+  expect(results.more.cards === 16 && results.more.more === `Vis flere (16 av ${allPoints.length})`,
+    '«Vis flere» must load 8 more cards, got ' + JSON.stringify(results.more));
+  // Búsqueda y chips rápidos.
+  await browser.evaluate(`(() => { const i = document.getElementById('search-input'); i.focus(); i.value = 'Hidra'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await sleep(500);
+  results.search = await browser.evaluate(`({ cards: document.querySelectorAll('#head-grid [data-head]').length, more: document.getElementById('explore-more-btn')?.textContent || '', names: Array.from(document.querySelectorAll('#head-grid .explore-name')).slice(0, 3).map(el => el.textContent) })`);
+  expect(results.search.cards === 8 && results.search.more.startsWith('Vis flere (8 av ') && results.search.names.length === 3,
+    'searching Hidra should filter the list and keep 8 cards + Vis flere, got ' + JSON.stringify(results.search));
+  await browser.evaluate(`document.getElementById('clear-search').click(), true`);
+  await sleep(400);
+  await browser.evaluate(`document.querySelector('[data-explore-status]').click(), true`);
+  await sleep(500);
+  results.notFoundChip = await browser.evaluate(`({ active: document.querySelector('[data-explore-status]')?.classList.contains('active'), cards: document.querySelectorAll('#head-grid [data-head]').length, found: document.querySelectorAll('#head-grid .explore-found').length })`);
+  expect(results.notFoundChip.active && results.notFoundChip.cards === 8 && results.notFoundChip.found === 0,
+    'the «Ikke funnet» quick chip must filter the list, got ' + JSON.stringify(results.notFoundChip));
+  await browser.evaluate(`document.querySelector('[data-explore-status]').click(), true`);
+  await sleep(350);
+  await browser.evaluate(`document.querySelector('[data-explore-access]').click(), true`);
+  await sleep(500);
+  results.easyChip = await browser.evaluate(`({ active: document.querySelector('[data-explore-access]')?.classList.contains('active'), cards: document.querySelectorAll('#head-grid [data-head]').length })`);
+  expect(results.easyChip.active && results.easyChip.cards === 8, 'the «Lett» quick chip must filter the list, got ' + JSON.stringify(results.easyChip));
+  await browser.evaluate(`document.querySelector('[data-explore-access]').click(), true`);
+  await sleep(350);
+
+  // --- 4. Filtros bajo demanda (panel) ---
+  await browser.evaluate(`document.getElementById('explore-filters-btn').click(), true`);
+  await sleep(500);
+  results.panel = await browser.evaluate(`(() => { const s = document.getElementById('filter-sheet'); return { open: !!s && !s.hidden, labels: Array.from(s?.querySelectorAll('.filter-label') || []).map(el => el.textContent.trim()), zones: Array.from(s?.querySelectorAll('#map-zone-chips [data-map-zone]') || []).map(el => el.dataset.mapZone), apply: s?.querySelector('#filter-apply')?.textContent || '', rows: s?.querySelectorAll('.filter-group').length || 0 }; })()`);
+  expect(results.panel.open && results.panel.labels.join('|') === 'Kolleksjon|Status|Adkomst|Område' && results.panel.zones.includes('Gyland') && results.panel.zones.length === 6,
+    'the on-demand filter panel should expose access/status/collection and dynamic zones, got ' + JSON.stringify(results.panel));
+  await browser.evaluate(`document.querySelector('#filter-sheet [data-map-collection="hidden_head"]').click(), true`);
+  await sleep(450);
+  results.panelHidden = await browser.evaluate(`({ zoneGroupHidden: document.getElementById('filter-zone-group')?.hidden, zonesHidden: document.getElementById('map-zone-chips')?.hidden, apply: document.getElementById('filter-apply')?.textContent || '' })`);
+  expect(results.panelHidden.zoneGroupHidden && results.panelHidden.zonesHidden && results.panelHidden.apply.includes(String(previewPoints.length)),
+    'HiddenHeads (<2 zones) must hide the zone row in the filter panel, got ' + JSON.stringify(results.panelHidden));
+  await browser.evaluate(`document.getElementById('filter-apply').click(), true`);
   await sleep(600);
-  results.wishCustom = await browser.evaluate(`(() => {
-    const first = document.querySelector('#bucket-list .bucket-item');
+  results.hiddenList = await browser.evaluate(`({ cards: document.querySelectorAll('#head-grid [data-head]').length, moreHidden: document.getElementById('explore-more-btn')?.hidden, footer: (document.getElementById('explore-count')?.textContent || '') })`);
+  expect(results.hiddenList.cards === previewPoints.length && results.hiddenList.moreHidden === true,
+    'the HiddenHeads collection should show exactly its 7 heads, got ' + JSON.stringify(results.hiddenList));
+  await browser.evaluate(`document.getElementById('explore-filters-btn').click(), true`);
+  await sleep(350);
+  await browser.evaluate(`document.getElementById('filter-clear').click(), true`);
+  await sleep(250);
+  await browser.evaluate(`document.getElementById('filter-apply').click(), true`);
+  await sleep(500);
+  // Botón flotante Kart: conserva búsqueda/filtros actuales.
+  await browser.evaluate(`(() => { const i = document.getElementById('search-input'); i.value = 'Gyland'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await sleep(450);
+  await browser.evaluate(`document.getElementById('explore-map-btn').click(), true`);
+  await browser.waitFor(`!!document.querySelector('#app-leaflet-map .leaflet-pane')`, 12000);
+  await sleep(1600);
+
+  // --- 5. Kart limpio: geometría, 1 GPS 44×44, capas, sin cajón ---
+  results.map = await browser.evaluate(`(() => {
+    const header = document.querySelector('.map-header')?.getBoundingClientRect();
+    const stage = document.querySelector('.map-stage')?.getBoundingClientRect();
+    const map = document.getElementById('app-leaflet-map')?.getBoundingClientRect();
+    const tab = document.getElementById('tab-bar')?.getBoundingClientRect();
+    const gps = document.getElementById('map-gps-btn')?.getBoundingClientRect();
+    const layer = document.getElementById('toggle-map-layer')?.getBoundingClientRect();
+    const available = header && tab ? tab.top - header.bottom : 0;
+    const visible = header && stage && tab ? Math.min(stage.bottom, tab.top) - stage.top : 0;
     return {
-      kind: first?.dataset.wishKind, text: (first?.innerText || '').replace(/\\s+/g, ' ').trim(),
-      searchLink: !!first?.querySelector('[data-wish-search]'),
-      toast: document.getElementById('toast-pill')?.textContent || ''
+      sheet: !!document.getElementById('draggable-sheet'),
+      bottomSheets: document.querySelectorAll('.bottom-sheet').length,
+      ratioAvailable: available ? +(visible / available).toFixed(3) : 0,
+      ratioViewport: +((map?.height || 0) / 844).toFixed(3),
+      gpsButtons: document.querySelectorAll('#map-gps-controls button').length,
+      offButton: !!document.getElementById('map-gps-off'),
+      gps: gps ? { w: Math.round(gps.width), h: Math.round(gps.height), bottom: Math.round(gps.bottom) } : null,
+      layer: layer ? { w: Math.round(layer.width), h: Math.round(layer.height), bottom: Math.round(layer.bottom) } : null,
+      searchVisible: !!document.getElementById('map-search-input') && document.getElementById('map-search-input').getBoundingClientRect().width > 80,
+      chips: Array.from(document.querySelectorAll('.map-chips-row .chip')).map(el => el.innerText.trim()),
+      tabTop: Math.round(tab?.top || 0),
+      focus: document.getElementById('map-focus-text')?.textContent || '',
+      pills: { count: document.getElementById('verified-count-value')?.textContent || '', weatherHidden: document.getElementById('weather-kart')?.hidden },
+      glyphs: document.querySelectorAll('.search-zone-glyph').length
     };
   })()`);
-  expect(results.wishFreeSuggest.hasSearch && results.wishCustom.kind === 'custom' && /Kaffe på torget/.test(results.wishCustom.text)
-    && /Personlig notat/.test(results.wishCustom.text) && results.wishCustom.searchLink,
-    'free text must be added as a personal note with a «search on map» action, got ' + JSON.stringify({ suggest: results.wishFreeSuggest, custom: results.wishCustom }));
-  // Buscar la nota en el mapa (Nominatim mockeado a vacío para no depender de red).
-  await browser.evaluate(`(() => {
-    window.__wishSearchUrl = '';
-    const original = window.fetch;
-    window.fetch = function (url) {
-      const href = String(url && url.url ? url.url : url);
-      if (href.indexOf('nominatim.openstreetmap.org') !== -1) {
-        window.__wishSearchUrl = href;
-        return Promise.resolve(new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } }));
-      }
-      return original.apply(this, arguments);
+  expect(!results.map.sheet && results.map.bottomSheets === 0 && results.map.ratioAvailable >= 0.75 && results.map.ratioViewport >= 0.75,
+    'Kart must have no permanent drawer and keep the map ≥75 % of the usable space, got ' + JSON.stringify(results.map));
+  expect(results.map.gpsButtons === 1 && !results.map.offButton && results.map.gps && results.map.gps.w === 44 && results.map.gps.h === 44
+    && results.map.gps.bottom <= results.map.tabTop - 8 && results.map.layer && results.map.layer.w === 44 && results.map.layer.h === 44
+    && results.map.layer.bottom <= results.map.tabTop - 8,
+    'Kart needs exactly one 44×44 GPS button (no ×) plus a 44×44 layers button, all above the tab bar, got ' + JSON.stringify(results.map));
+  expect(results.map.chips.join('|') === 'Alle|Jernhoder|Ikke funnet|Filtre' && results.map.searchVisible
+    && /gyland/i.test(results.map.focus) && results.map.glyphs === allPoints.length,
+    'the map should keep the search/filters from Utforsk, with always-visible search and clean chips, got ' + JSON.stringify(results.map));
+  await browser.evaluate(`document.getElementById('map-focus-clear').click(), true`);
+  await sleep(600);
+
+  // GPS: permiso + posición, ciclo encender → centrar → apagar.
+  await browser.send('Browser.grantPermissions', { origin: BASE, permissions: ['geolocation'] }).catch(() => {});
+  await browser.send('Emulation.setGeolocationOverride', { latitude: Number(GPS_HEAD.latitude), longitude: Number(GPS_HEAD.longitude), accuracy: 4 });
+  await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
+  const gpsOn = await browser.waitFor(`(() => { const c = document.getElementById('map-gps-controls'); return c?.dataset.state === 'active' && c?.dataset.centered === 'true'; })()`, 12000);
+  await sleep(500);
+  results.gpsOn = await browser.evaluate(`(() => { const btn = document.getElementById('map-gps-btn'); return { state: document.getElementById('map-gps-controls')?.dataset.state, centered: document.getElementById('map-gps-controls')?.dataset.centered, aria: btn?.getAttribute('aria-label'), buttons: document.querySelectorAll('#map-gps-controls button').length, offExists: !!document.getElementById('map-gps-off'), status: document.getElementById('map-gps-status')?.textContent }; })()`);
+  expect(gpsOn && results.gpsOn.state === 'active' && results.gpsOn.centered === 'true' && results.gpsOn.aria === 'Slå av GPS'
+    && results.gpsOn.buttons === 1 && !results.gpsOn.offExists && results.gpsOn.status === 'GPS på',
+    'GPS on should center and turn the single button into «Slå av GPS», got ' + JSON.stringify(results.gpsOn));
+  await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
+  const gpsOff = await browser.waitFor(`document.getElementById('map-gps-controls')?.dataset.state === 'off'`, 8000);
+  await sleep(400);
+  results.gpsOff = await browser.evaluate(`({ state: document.getElementById('map-gps-controls')?.dataset.state, aria: document.getElementById('map-gps-btn')?.getAttribute('aria-label'), buttons: document.querySelectorAll('#map-gps-controls button').length })`);
+  expect(gpsOff && results.gpsOff.state === 'off' && results.gpsOff.aria === 'Slå på GPS' && results.gpsOff.buttons === 1,
+    'the second tap should turn GPS off with the single button, got ' + JSON.stringify(results.gpsOff));
+  await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
+  await browser.waitFor(`(() => { const c = document.getElementById('map-gps-controls'); return c?.dataset.state === 'active' && c?.dataset.centered === 'true'; })()`, 12000);
+  await sleep(500);
+
+  // --- 6. Utforsk con GPS: orden real por cercanía y distancia visible ---
+  await browser.evaluate(`document.querySelector('.tab-item[data-route="utforsk"]').click(), true`);
+  await browser.waitFor(`document.querySelectorAll('#head-grid [data-head]').length === 8`, 9000);
+  await sleep(700);
+  results.near = await browser.evaluate(`(() => {
+    const cards = Array.from(document.querySelectorAll('#head-grid [data-head]'));
+    return {
+      hintHidden: document.getElementById('explore-hint')?.hidden,
+      count: document.getElementById('explore-count')?.textContent || '',
+      order: cards.map(card => ({ id: card.dataset.head, name: card.querySelector('.explore-name')?.textContent || '', meta: (card.querySelector('.explore-meta')?.textContent || '').replace(/\\s+/g, ' ').trim() })),
+      nearChip: document.querySelector('#explore-near-chip')?.classList.contains('active')
     };
+  })()`);
+  expect(results.near.hintHidden === true && /^Nærmest deg/.test(results.near.count) && results.near.nearChip
+    && results.near.order[0].id === expectedNearest.id && /unna/.test(results.near.order[0].meta),
+    'with GPS near, Utforsk must sort by real distance and show the distance on each card, got ' + JSON.stringify({ expected: expectedNearest, got: results.near }));
+  expect(results.near.order.length === 8 && results.near.order.every((entry, index, list) => index === 0
+    || haversine(Number(GPS_HEAD.latitude), Number(GPS_HEAD.longitude), Number(allPoints.find(p => String(p.id) === entry.id)?.latitude), Number(allPoints.find(p => String(p.id) === entry.id)?.longitude))
+      >= haversine(Number(GPS_HEAD.latitude), Number(GPS_HEAD.longitude), Number(allPoints.find(p => String(p.id) === list[index - 1].id)?.latitude), Number(allPoints.find(p => String(p.id) === list[index - 1].id)?.longitude))),
+    'the first 8 cards must be ordered by real distance, got ' + JSON.stringify(results.near.order.map(e => e.name)));
+
+  // --- 7. Ficha desde Utforsk: salto limpio, foto, Let her, ♡ y × ---
+  const firstCard = results.near.order[0];
+  await browser.evaluate(`document.querySelector('#head-grid [data-head]').click(), true`);
+  const popupReady = await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-head-id]')`, 12000);
+  await sleep(800);
+  results.ficha = await browser.evaluate(`(() => {
+    const popup = document.querySelector('.leaflet-popup-content');
+    const wrap = document.querySelector('.leaflet-popup-content-wrapper')?.getBoundingClientRect();
+    const stack = document.querySelector('.map-fab-stack');
+    const sr = stack?.getBoundingClientRect();
+    const sstyle = stack ? getComputedStyle(stack) : null;
+    const overlap = sstyle && sstyle.display !== 'none' && wrap && sr
+      ? Math.max(0, Math.min(wrap.right, sr.right) - Math.max(wrap.left, sr.left)) * Math.max(0, Math.min(wrap.bottom, sr.bottom) - Math.max(wrap.top, sr.top)) : 0;
+    return {
+      screen: document.getElementById('current-screen-label')?.textContent || '',
+      headId: popup?.querySelector('[data-head-id]')?.getAttribute('data-head-id') || '',
+      name: popup?.querySelector('.head-popup-name')?.textContent || '',
+      zone: popup?.querySelector('.head-popup-zone')?.textContent || '',
+      photo: !!popup?.querySelector('.head-popup-thumb img'),
+      hike: !!popup?.querySelector('[data-hike-head]'),
+      save: !!popup?.querySelector('[data-save-head]'),
+      close: !!document.querySelector('.leaflet-popup-close-button'),
+      fabDisplay: sstyle ? sstyle.display : '',
+      overlap: Math.round(overlap),
+      dimmed: document.querySelectorAll('.search-zone-glyph.is-dimmed').length,
+      focusHidden: document.getElementById('map-focus-pill')?.hidden
+    };
+  })()`);
+  expect(popupReady && results.ficha.screen.startsWith('03') && results.ficha.headId === firstCard.id && results.ficha.photo
+    && results.ficha.name && results.ficha.zone && results.ficha.hike && results.ficha.save && results.ficha.close
+    && results.ficha.fabDisplay === 'none' && results.ficha.overlap === 0 && results.ficha.dimmed === 0 && results.ficha.focusHidden === true,
+    'tapping an Utforsk card must jump cleanly to its ficha (photo/Let her/♡/×) with 0 overlap, got ' + JSON.stringify(results.ficha));
+  await browser.evaluate(`document.querySelector('.leaflet-popup-close-button').click(), true`);
+  await sleep(600);
+  results.fichaClosed = await browser.evaluate(`(() => { const stack = document.querySelector('.map-fab-stack'); const g = document.getElementById('map-gps-btn')?.getBoundingClientRect(); return { fabDisplay: stack ? getComputedStyle(stack).display : '', gpsBottom: Math.round(g?.bottom || 0), tabTop: Math.round(document.getElementById('tab-bar')?.getBoundingClientRect().top || 0), gpsW: document.getElementById('map-gps-btn')?.offsetWidth || 0 }; })()`);
+  expect(results.fichaClosed.fabDisplay !== 'none' && results.fichaClosed.gpsW === 44 && results.fichaClosed.gpsBottom <= results.fichaClosed.tabTop - 8,
+    'closing the ficha must restore the floating controls above the tab bar, got ' + JSON.stringify(results.fichaClosed));
+
+  // --- 8. GPS lejos (>50 km): línea honesta y destacados ---
+  await browser.send('Emulation.setGeolocationOverride', { latitude: 59.9139, longitude: 10.7522, accuracy: 8 });
+  await browser.reload();
+  await browser.waitFor(`!!document.querySelector('.tab-item[data-route="utforsk"]')`, 15000);
+  await sleep(700);
+  // Encender GPS en Kart para fijar la posición lejana y volver a Utforsk.
+  await browser.evaluate(`document.querySelector('.tab-item[data-route="kart"]').click(), true`);
+  await browser.waitFor(`!!document.querySelector('#app-leaflet-map .leaflet-pane')`, 12000);
+  await sleep(900);
+  if (!(await browser.evaluate(`document.getElementById('map-gps-controls')?.dataset.state === 'active'`))) {
+    await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
+    await browser.waitFor(`document.getElementById('map-gps-controls')?.dataset.state === 'active'`, 12000);
+  }
+  await sleep(900);
+  await browser.evaluate(`document.querySelector('.tab-item[data-route="utforsk"]').click(), true`);
+  await browser.waitFor(`document.querySelectorAll('#head-grid [data-head]').length === 8`, 9000);
+  await sleep(600);
+  results.far = await browser.evaluate(`({ hintHidden: document.getElementById('explore-hint')?.hidden, hint: (document.getElementById('explore-hint')?.textContent || '').trim(), count: document.getElementById('explore-count')?.textContent || '', nearChip: document.querySelector('#explore-near-chip')?.classList.contains('active'), firstMeta: (document.querySelector('#head-grid .explore-meta')?.textContent || '').replace(/\\s+/g, ' ').trim() })`);
+  expect(results.far.hintHidden === false && /Ingen hoder i nærheten ennå · Utforsk Jernhoder i Flekkefjord/.test(results.far.hint)
+    && /^Utvalgte jernhoder/.test(results.far.count) && results.far.nearChip === false,
+    'when GPS is far (>50 km) Utforsk should show the honest line and featured heads, got ' + JSON.stringify(results.far));
+
+  // --- 9. Samling: Funnet/Lagret, quitar con Undo y abrir en el mapa ---
+  await browser.evaluate(`document.querySelector('.tab-item[data-route="samling"]').click(), true`);
+  await browser.waitFor(`!!document.querySelector('[data-ctab="Lagret"]')`, 8000);
+  await sleep(500);
+  await browser.evaluate(`document.querySelector('[data-ctab="Lagret"]').click(), true`);
+  await browser.waitFor(`document.querySelectorAll('#saved-list .samling-row').length === 3`, 6000);
+  await sleep(450);
+  results.saved = await browser.evaluate(`(() => { const rows = Array.from(document.querySelectorAll('#saved-list .samling-row')); return { rows: rows.length, names: rows.map(r => r.querySelector('b')?.textContent || ''), thumbs: rows.filter(r => r.querySelector('.samling-thumb img')).length, zones: rows.filter(r => /·|Gyland|Hidra|Sentrum/.test(r.innerText)).length, openBtns: rows.filter(r => r.querySelector('[data-open-head]')).length, removeBtns: rows.filter(r => r.querySelector('[data-remove-saved]')).length, rowsBottom: Math.round(rows[rows.length - 1]?.getBoundingClientRect().bottom || 0), tabTop: Math.round(document.getElementById('tab-bar')?.getBoundingClientRect().top || 0) }; })()`);
+  expect(results.saved.rows === 3 && JSON.stringify(results.saved.names.slice().sort()) === JSON.stringify(results.savedOrder.names.slice().sort())
+    && results.saved.thumbs === 3 && results.saved.openBtns === 3 && results.saved.removeBtns === 3,
+    'Lagret must list the 3 saved heads with thumb, name, zone, map and × actions, got ' + JSON.stringify(results.saved));
+  const orderBefore = await browser.evaluate(`Array.from(document.querySelectorAll('#saved-list .samling-row b')).map(el => el.textContent)`);
+  await browser.evaluate(`document.querySelectorAll('#saved-list .samling-remove')[0].click(), true`);
+  await sleep(500);
+  results.removed = await browser.evaluate(`(() => { const bar = document.getElementById('saved-undo-bar'); const b = bar?.getBoundingClientRect(); return { rows: document.querySelectorAll('#saved-list .samling-row').length, barHidden: bar?.hidden, barText: (bar?.innerText || '').replace(/\\s+/g, ' ').trim(), btn: document.getElementById('saved-undo-btn')?.textContent || '', barBottom: Math.round(b?.bottom || 0), tabTop: Math.round(document.getElementById('tab-bar')?.getBoundingClientRect().top || 0) }; })()`);
+  expect(results.removed.rows === 2 && results.removed.barHidden === false && /Fjernet fra Lagret/.test(results.removed.barText)
+    && results.removed.btn === 'Angre' && results.removed.barBottom <= results.removed.tabTop - 8,
+    'removing a saved head must show a 6 s Undo toast above the tab bar, got ' + JSON.stringify(results.removed));
+  await browser.evaluate(`document.getElementById('saved-undo-btn').click(), true`);
+  await sleep(600);
+  results.undone = await browser.evaluate(`({ order: Array.from(document.querySelectorAll('#saved-list .samling-row b')).map(el => el.textContent), rows: document.querySelectorAll('#saved-list .samling-row').length, barHidden: document.getElementById('saved-undo-bar')?.hidden, toast: document.getElementById('toast-pill')?.textContent || '' })`);
+  expect(JSON.stringify(results.undone.order) === JSON.stringify(orderBefore) && results.undone.rows === 3
+    && results.undone.barHidden === true && /Gjenopprettet i Lagret/.test(results.undone.toast),
+    'Angre must restore the saved head in its exact position and state, got ' + JSON.stringify(results.undone));
+  // Abrir en el mapa desde Lagret.
+  await browser.evaluate(`document.querySelector('#saved-list [data-open-head]').click(), true`);
+  await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-head-id]')`, 12000);
+  await sleep(700);
+  results.savedMap = await browser.evaluate(`({ screen: document.getElementById('current-screen-label')?.textContent || '', headId: document.querySelector('.leaflet-popup-content [data-head-id]')?.getAttribute('data-head-id') || '', savedLabel: document.querySelector('.leaflet-popup-content [data-save-label]')?.textContent || '' })`);
+  expect(results.savedMap.screen.startsWith('03') && results.savedMap.headId && results.savedMap.savedLabel === 'Lagret',
+    'a saved row should open its real head on the map, got ' + JSON.stringify(results.savedMap));
+  await browser.evaluate(`document.querySelector('.leaflet-popup-close-button').click(), true`);
+  await sleep(500);
+
+  // --- 10. Funnet: sembrar un hallazgo y comprobar progreso + lista ---
+  const foundHead = allPoints.find(point => String(point.id) === results.saved.names[0] || false) || allPoints.find(point => point.name === results.saved.names[0]) || allPoints[0];
+  await browser.evaluate(`(() => {
+    const headId = ${JSON.stringify(String(foundHead.id))};
+    const raw = localStorage.getItem('jernhoder_app_v3');
+    const saved = JSON.parse(raw || '{}');
+    saved.foundHeadIds = [headId];
+    saved.foundCount = 1;
+    saved.foundHeadDates = Object.assign({}, saved.foundHeadDates || {}, { [headId]: new Date().toISOString() });
+    localStorage.setItem('jernhoder_app_v3', JSON.stringify(saved));
+    const pk = 'hiddenheads_progress_v1.flekkefjord';
+    const progress = JSON.parse(localStorage.getItem(pk) || '{}');
+    progress.chapter = 'flekkefjord'; progress.parentBrand = 'hiddenheads'; progress.total = 107;
+    progress.foundCount = 1; progress.foundHeadIds = [headId]; progress.updatedAt = new Date().toISOString();
+    localStorage.setItem(pk, JSON.stringify(progress));
     return true;
   })()`);
-  await browser.evaluate(`document.querySelector('#bucket-list [data-wish-search]')?.click(), true`);
-  await browser.waitFor(`(document.getElementById('current-screen-label')?.textContent || '').startsWith('03')`, 9000);
-  const customSearchFired = await browser.waitFor(`(window.__wishSearchUrl || '').indexOf('Kaffe') !== -1`, 6000);
-  await sleep(450);
-  results.wishCustomMap = await browser.evaluate(`(() => ({
-    screen: document.getElementById('current-screen-label')?.textContent || '',
-    searchedUrl: window.__wishSearchUrl || '',
-    decoded: decodeURIComponent(window.__wishSearchUrl || ''),
-    toast: document.getElementById('toast-pill')?.textContent || ''
-  }))()`);
-  expect(customSearchFired && results.wishCustomMap.screen.startsWith('03')
-    && results.wishCustomMap.decoded.includes('Kaffe på torget'),
-    'the personal note action must run a real map search for that place, got ' + JSON.stringify(results.wishCustomMap));
-
-  // --- 5. Export local sin sesión (fallback) ---
-  await browser.evaluate(`document.querySelector('.tab-item[data-route="mer"]').click(), true`);
-  await sleep(450);
-  await browser.evaluate(`document.getElementById('mer-settings').click(), true`);
+  await browser.reload();
+  await browser.waitFor(`!!document.querySelector('.tab-item[data-route="samling"]')`, 15000);
+  await sleep(700);
+  if (!(await browser.evaluate(`!!document.querySelector('[data-ctab="Funnet"]')`))) {
+    await browser.evaluate(`document.querySelector('.tab-item[data-route="samling"]').click(), true`);
+    await sleep(600);
+  }
+  await browser.evaluate(`document.querySelector('[data-ctab="Funnet"]').click(), true`);
   await sleep(600);
-  results.gdprLoggedOut = await browser.evaluate(`({
-    exportBtn: !!document.getElementById('gdpr-export'),
-    deleteBtn: !!document.getElementById('gdpr-delete'),
-    exportText: document.getElementById('gdpr-export')?.textContent.trim()
-  })`);
-  expect(results.gdprLoggedOut.exportBtn && !results.gdprLoggedOut.deleteBtn && /Last ned mine data/.test(results.gdprLoggedOut.exportText),
-    'logged out, Settings should offer local export but no account deletion, got ' + JSON.stringify(results.gdprLoggedOut));
+  results.found = await browser.evaluate(`(() => { const rows = Array.from(document.querySelectorAll('#found-list .samling-row')); return { rows: rows.length, progress: document.getElementById('samling-progress-text')?.textContent || '', first: rows[0] ? { name: rows[0].querySelector('b')?.textContent || '', thumb: !!rows[0].querySelector('.samling-thumb img'), open: !!rows[0].querySelector('[data-open-head]'), text: rows[0].innerText.replace(/\\s+/g, ' ').trim() } : null, milestones: /Milepæler/.test(document.body.innerText), badge: document.getElementById('nav-badge')?.textContent || '' }; })()`);
+  expect(results.found.rows === 1 && /^1 av 107 funnet$/.test(results.found.progress) && results.found.first?.thumb
+    && results.found.first?.open && results.found.first.name === foundHead.name && results.found.badge === '1',
+    'Funnet must show real progress (1 av 107), milestones and the found head row, got ' + JSON.stringify(results.found));
+
+  // --- 11. Profil: lista plana, subvistas y versión v41 ---
+  await browser.evaluate(`document.querySelector('.tab-item[data-route="profil"]').click(), true`);
+  await browser.waitFor(`!!document.querySelector('.profile-row')`, 8000);
+  await sleep(500);
+  results.profile = await browser.evaluate(`(() => ({
+    screen: document.getElementById('current-screen-label')?.textContent || '',
+    title: document.querySelector('.screen-title')?.textContent || '',
+    rows: Array.from(document.querySelectorAll('.profile-row')).map(el => el.getAttribute('data-nav') || el.id),
+    labels: Array.from(document.querySelectorAll('.profile-row b')).map(el => el.textContent.trim()),
+    guestCta: !!document.getElementById('profile-login'),
+    version: document.getElementById('app-version')?.textContent || '',
+    versionBottom: Math.round(document.getElementById('app-version')?.getBoundingClientRect().bottom || 0),
+    tabTop: Math.round(document.getElementById('tab-bar')?.getBoundingClientRect().top || 0),
+    roleAccess: !!document.getElementById('account-role-access')
+  }))()`);
+  expect(results.profile.rows.join(',') === 'innstillinger,konto,om,personvern,profil-install'
+    && results.profile.guestCta && results.profile.version === 'Versjon: jernhoder-v41'
+    && results.profile.versionBottom <= results.profile.tabTop - 4 && results.profile.roleAccess === false,
+    'Profil must be a flat list (Innstillinger/Konto/Om/Personvern/Installer) with v41 footer, got ' + JSON.stringify(results.profile));
+  // Instalar: guía breve.
+  await browser.evaluate(`document.getElementById('profil-install').click(), true`);
+  await sleep(600);
+  results.install = await browser.evaluate(`({ open: !!document.getElementById('install-sheet') && !document.getElementById('install-sheet').hidden, steps: document.querySelectorAll('#install-sheet .install-steps li').length })`);
+  if (!results.install.open) {
+    // Fallback: si beforeinstallprompt no está disponible, la fila debe abrir la guía.
+    await sleep(500);
+    results.install = await browser.evaluate(`({ open: !!document.getElementById('install-sheet') && !document.getElementById('install-sheet').hidden, steps: document.querySelectorAll('#install-sheet .install-steps li').length })`);
+  }
+  expect(results.install.open && results.install.steps === 2, 'the Install row should open the 2-step PWA guide, got ' + JSON.stringify(results.install));
+  await browser.evaluate(`document.getElementById('install-sheet-ok')?.click(); true`);
+  await sleep(350);
+  // Innstillinger: idioma y toggles.
+  await browser.evaluate(`document.querySelector('.profile-row[data-nav="innstillinger"]').click(), true`);
+  await sleep(600);
+  results.settings = await browser.evaluate(`({ screen: document.getElementById('current-screen-label')?.textContent || '', title: document.querySelector('.screen-title')?.textContent || '', lang: !!document.querySelector('[data-set-lang="en"]'), hints: !!document.getElementById('toggle-auto-hints'), contrast: !!document.getElementById('toggle-contrast'), alerts: !!document.getElementById('toggle-alerts'), reset: !!document.getElementById('reset-demo-data'), install: !!document.getElementById('settings-install'), gdpr: !!document.getElementById('gdpr-export'), backup: !!document.getElementById('backup-export') })`);
+  expect(results.settings.lang && results.settings.hints && results.settings.contrast && results.settings.alerts
+    && !results.settings.install && !results.settings.gdpr && !results.settings.backup,
+    'Innstillinger should hold language, hints, contrast, alerts and reset only, got ' + JSON.stringify(results.settings));
+  await browser.evaluate(`document.querySelector('[data-set-lang="en"]').click(), true`);
+  await sleep(550);
+  results.en = await browser.evaluate(`({ tabs: Array.from(document.querySelectorAll('.tab-item')).map(t => t.innerText.replace(/\\s+/g, ' ').trim()), title: document.querySelector('.screen-title')?.textContent || '', lang: document.documentElement.lang })`);
+  expect(results.en.lang === 'en' && results.en.tabs.map(label => label.replace(/\s*\d+$/, '')).join('|') === 'Explore|Map|Collection|Profile'
+    && results.en.title === 'Settings',
+    'switching to EN should translate tabs and Settings, got ' + JSON.stringify(results.en));
+  await browser.evaluate(`document.querySelector('[data-set-lang="no"]').click(), true`);
+  await sleep(500);
+  await browser.evaluate(`document.querySelector('[data-back]').click(), true`);
+  await sleep(500);
+  // Konto: login/registro, FH-XXXX y respaldo local.
+  await browser.evaluate(`document.querySelector('.profile-row[data-nav="konto"]').click(), true`);
+  await sleep(600);
+  results.konto = await browser.evaluate(`({ screen: document.getElementById('current-screen-label')?.textContent || '', title: document.querySelector('.screen-title')?.textContent || '', login: !!document.getElementById('account-login-open'), register: !!document.getElementById('account-register-open'), transfer: !!document.getElementById('transfer-create'), claim: !!document.getElementById('transfer-claim'), backupExport: !!document.getElementById('backup-export'), backupImport: !!document.getElementById('backup-import') })`);
+  expect(results.konto.login && results.konto.register && results.konto.transfer && results.konto.claim
+    && results.konto.backupExport && results.konto.backupImport && /Konto og synkronisering/.test(results.konto.title),
+    'Konto should hold sign in/up, FH transfer code and local backup, got ' + JSON.stringify(results.konto));
+  await browser.evaluate(`document.querySelector('[data-back]').click(), true`);
+  await sleep(500);
+  // Om: historia + Christian Sunde + patrocinadores + replay.
+  await browser.evaluate(`document.querySelector('.profile-row[data-nav="om"]').click(), true`);
+  await sleep(600);
+  results.om = await browser.evaluate(`({ title: document.querySelector('.screen-title')?.textContent || '', jernhoder: !!document.getElementById('about-jernhoder'), christian: /Christian Sunde/.test(document.getElementById('about-jernhoder')?.innerText || ''), hidden: !!document.getElementById('about-hiddenheads'), sponsor: !!document.getElementById('about-sponsor') && !!document.querySelector('#about-sponsor img'), replay: !!document.getElementById('about-replay') })`);
+  expect(results.om.jernhoder && results.om.christian && results.om.hidden && results.om.sponsor && results.om.replay,
+    'Om should tell the story (Christian Sunde), supporters and reopen the intro, got ' + JSON.stringify(results.om));
+  await browser.evaluate(`document.getElementById('about-replay').click(), true`);
+  await sleep(700);
+  results.replay = await browser.evaluate(`({ welcome: !!document.querySelector('.welcome-title'), title: document.querySelector('.welcome-title')?.textContent.trim() || '' })`);
+  expect(results.replay.welcome && /Skjulte skulpturer/.test(results.replay.title), 'Om → Se introduksjonen should reopen the welcome screen, got ' + JSON.stringify(results.replay));
+  await browser.evaluate(`document.getElementById('welcome-start').click(), true`);
+  await sleep(600);
+  // Personvern (invitado): exportar local; sin borrar cuenta.
+  await browser.evaluate(`document.querySelector('.tab-item[data-route="profil"]').click(), true`);
+  await sleep(600);
+  await browser.evaluate(`document.querySelector('.profile-row[data-nav="personvern"]').click(), true`);
+  await sleep(600);
+  results.privacy = await browser.evaluate(`({ title: document.querySelector('.screen-title')?.textContent || '', exportBtn: !!document.getElementById('gdpr-export'), deleteBtn: !!document.getElementById('gdpr-delete'), gdpr: !!document.getElementById('gdpr-card') })`);
+  expect(results.privacy.exportBtn && !results.privacy.deleteBtn && results.privacy.gdpr && /Personvern/.test(results.privacy.title),
+    'guest Personvern should offer local export but no account deletion, got ' + JSON.stringify(results.privacy));
   await browser.evaluate(`document.getElementById('gdpr-export').click(), true`);
   await sleep(600);
-  results.localExportToast = await browser.evaluate(`(document.getElementById('toast-pill')?.textContent || '').trim()`);
-  expect(/lokale data/i.test(results.localExportToast), 'without a session, download should fall back to local data, got ' + JSON.stringify(results.localExportToast));
-
-  // --- 6. Cuenta temporal: export servidor + modal de cierre irreversible (NO/EN) ---
-  const created = await api('POST', '/api/admin/users', { name: 'F20 UI', email: gdprEmail, password: gdprPass, role: 'user' }, adminCookie);
-  gdprUserId = created.json?.user?.id || null;
-  expect(created.status === 201 && Boolean(gdprUserId), 'F20 should create a temporary user for the GDPR UI flow, got ' + created.status);
-  await browser.evaluate(`(async () => {
-    const r = await fetch('/api/auth/login', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: ${JSON.stringify(gdprEmail)}, password: ${JSON.stringify(gdprPass)} }) });
-    return r.status;
-  })()`);
-  await browser.evaluate(`location.reload(); true`);
-  await sleep(2400);
-  await browser.evaluate(`document.querySelector('.tab-item[data-route="mer"]')?.click(); true`);
+  results.localExport = await browser.evaluate(`document.getElementById('toast-pill')?.textContent || ''`);
+  expect(/lokale data/i.test(results.localExport), 'guest export should fall back to local data, got ' + JSON.stringify(results.localExport));
+  await browser.evaluate(`document.querySelector('[data-back]').click(), true`);
   await sleep(500);
-  await browser.evaluate(`document.getElementById('mer-settings')?.click(); true`);
+
+  // --- 12. Cuenta temporal: rol visible + Personvern con export/delete intactos ---
+  const created = await api('POST', '/api/admin/users', { name: 'F21 UI', email: gdprEmail, password: gdprPass, role: 'user' }, adminCookie);
+  gdprUserId = created.json?.user?.id || null;
+  expect(created.status === 201 && Boolean(gdprUserId), 'F21 should create a temporary user for the GDPR flow, got ' + created.status);
+  await browser.evaluate(`(async () => { const r = await fetch('/api/auth/login', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: ${JSON.stringify(gdprEmail)}, password: ${JSON.stringify(gdprPass)} }) }); return r.status; })()`);
+  await browser.evaluate(`location.reload(); true`);
+  await browser.waitFor(`!!document.querySelector('.tab-item[data-route="profil"]')`, 15000);
+  await sleep(700);
+  await browser.evaluate(`document.querySelector('.tab-item[data-route="profil"]').click(), true`);
+  await sleep(700);
+  results.logged = await browser.evaluate(`({ role: document.getElementById('account-role')?.getAttribute('data-role') || '', name: document.querySelector('.profile-head b')?.textContent || '', email: /f21-ui-/.test(document.querySelector('.profile-head')?.innerText || ''), guestCta: !!document.getElementById('profile-login'), roleAccess: !!document.getElementById('account-role-access') })`);
+  expect(results.logged.role === 'user' && results.logged.email && !results.logged.guestCta && results.logged.roleAccess === false,
+    'a normal logged-in user should see name/email/role in Profil with no role shortcuts, got ' + JSON.stringify(results.logged));
+  await browser.evaluate(`document.querySelector('.profile-row[data-nav="personvern"]').click(), true`);
   await sleep(650);
-  results.gdprLoggedIn = await browser.evaluate(`({
-    exportBtn: !!document.getElementById('gdpr-export'),
-    deleteBtn: !!document.getElementById('gdpr-delete'),
-    account: !!document.getElementById('account-card'),
-    role: document.getElementById('account-role')?.textContent.trim() || ''
-  })`);
-  expect(results.gdprLoggedIn.exportBtn && results.gdprLoggedIn.deleteBtn && results.gdprLoggedIn.account,
-    'logged in, Settings should offer GDPR export and account deletion, got ' + JSON.stringify(results.gdprLoggedIn));
-  // Export conectado al servidor.
+  results.loggedPrivacy = await browser.evaluate(`({ exportBtn: !!document.getElementById('gdpr-export'), deleteBtn: !!document.getElementById('gdpr-delete') })`);
+  expect(results.loggedPrivacy.exportBtn && results.loggedPrivacy.deleteBtn, 'logged-in Personvern must offer export and delete, got ' + JSON.stringify(results.loggedPrivacy));
   await browser.evaluate(`document.getElementById('gdpr-export').click(), true`);
   await sleep(900);
-  results.serverExportToast = await browser.evaluate(`(document.getElementById('toast-pill')?.textContent || '').trim()`);
-  expect(/Data lastet ned/.test(results.serverExportToast), 'logged in, download should come from /api/account/export, got ' + JSON.stringify(results.serverExportToast));
-  // Modal en NO + error de contraseña.
+  results.serverExport = await browser.evaluate(`document.getElementById('toast-pill')?.textContent || ''`);
+  expect(/Data lastet ned/.test(results.serverExport), 'logged-in export should come from /api/account/export, got ' + JSON.stringify(results.serverExport));
   await browser.evaluate(`document.getElementById('gdpr-delete').click(), true`);
   await sleep(500);
-  results.modalNo = await browser.evaluate(`(() => {
-    const m = document.getElementById('gdpr-delete-modal');
-    return { open: !!m && !m.hidden, title: m?.querySelector('#gdpr-delete-title')?.textContent, body: m?.querySelector('#gdpr-delete-body')?.textContent, password: !!m?.querySelector('#gdpr-delete-password'), confirm: m?.querySelector('#gdpr-delete-confirm')?.textContent, cancel: m?.querySelector('#gdpr-delete-cancel')?.textContent };
-  })()`);
-  expect(results.modalNo.open && /Lukk kontoen permanent/.test(results.modalNo.title) && /ikke angres/i.test(results.modalNo.body)
-    && results.modalNo.password && /Lukk kontoen og slett alt/.test(results.modalNo.confirm) && /Avbryt/.test(results.modalNo.cancel),
-    'the irreversible close-account modal should be explicit in NO, got ' + JSON.stringify(results.modalNo));
+  results.modal = await browser.evaluate(`(() => { const m = document.getElementById('gdpr-delete-modal'); return { open: !!m && !m.hidden, title: m?.querySelector('#gdpr-delete-title')?.textContent || '', body: m?.querySelector('#gdpr-delete-body')?.textContent || '', password: !!m?.querySelector('#gdpr-delete-password'), confirm: m?.querySelector('#gdpr-delete-confirm')?.textContent || '', cancel: m?.querySelector('#gdpr-delete-cancel')?.textContent || '' }; })()`);
+  expect(results.modal.open && /Lukk kontoen permanent/.test(results.modal.title) && /ikke angres/i.test(results.modal.body)
+    && results.modal.password && /Lukk kontoen og slett alt/.test(results.modal.confirm) && /Avbryt/.test(results.modal.cancel),
+    'the irreversible delete modal must stay explicit, got ' + JSON.stringify(results.modal));
   await browser.evaluate(`(() => { document.getElementById('gdpr-delete-password').value = 'mal'; document.getElementById('gdpr-delete-confirm').click(); return true; })()`);
   await sleep(700);
-  results.modalWrongNo = await browser.evaluate(`({ err: document.getElementById('gdpr-delete-error')?.textContent, open: !document.getElementById('gdpr-delete-modal')?.hidden })`);
-  expect(results.modalWrongNo.open && /Feil passord/.test(results.modalWrongNo.err), 'wrong password must not delete the account, got ' + JSON.stringify(results.modalWrongNo));
-  // Modal en EN (misma sesión, cambio de idioma en Ajustes).
-  await browser.evaluate(`document.getElementById('gdpr-delete-cancel').click(), true`);
-  await sleep(300);
-  await browser.evaluate(`document.querySelector('[data-set-lang="en"]')?.click(); true`);
-  await sleep(550);
-  await browser.evaluate(`document.getElementById('gdpr-delete').click(), true`);
-  await sleep(450);
-  results.modalEn = await browser.evaluate(`(() => {
-    const m = document.getElementById('gdpr-delete-modal');
-    return { title: m?.querySelector('#gdpr-delete-title')?.textContent, body: m?.querySelector('#gdpr-delete-body')?.textContent, confirm: m?.querySelector('#gdpr-delete-confirm')?.textContent };
-  })()`);
-  expect(/Close your account permanently/.test(results.modalEn.title) && /cannot be undone/i.test(results.modalEn.body)
-    && /Close account and delete everything/.test(results.modalEn.confirm) && !/[æøå]/.test([results.modalEn.title, results.modalEn.body, results.modalEn.confirm].join(' ')),
-    'the close-account modal must be fully English in EN, got ' + JSON.stringify(results.modalEn));
-  // Cerrar cuenta de verdad: limpia sesión/localStorage y vuelve a bienvenida.
+  results.modalWrong = await browser.evaluate(`({ err: document.getElementById('gdpr-delete-error')?.textContent || '', open: !document.getElementById('gdpr-delete-modal')?.hidden })`);
+  expect(results.modalWrong.open && /Feil passord/.test(results.modalWrong.err), 'wrong password must not delete the account, got ' + JSON.stringify(results.modalWrong));
   await browser.evaluate(`(() => { document.getElementById('gdpr-delete-password').value = ${JSON.stringify(gdprPass)}; document.getElementById('gdpr-delete-confirm').click(); return true; })()`);
   const backWelcome = await browser.waitFor(`!!document.querySelector('.welcome-title') && !document.getElementById('gdpr-delete-modal')`, 12000);
   await sleep(700);
-  results.closed = await browser.evaluate(`(() => ({
-    welcome: !!document.querySelector('.welcome-title'),
-    title: document.querySelector('.welcome-title')?.textContent.trim(),
-    session: document.getElementById('welcome-account') ? 'guest' : 'logged'
-  }))()`);
-  expect(backWelcome && results.closed.welcome && results.closed.session === 'guest',
-    'closing the account must clear the session and return to the welcome screen, got ' + JSON.stringify(results.closed));
+  results.closed = await browser.evaluate(`({ welcome: !!document.querySelector('.welcome-title'), guest: !!document.getElementById('welcome-account') })`);
   const authAfter = await browser.evaluate(`fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.json())`);
-  expect(authAfter && authAfter.authenticated === false, 'the session must be gone after closing the account, got ' + JSON.stringify(authAfter));
   const relogin = await api('POST', '/api/auth/login', { email: gdprEmail, password: gdprPass });
-  expect(relogin.status === 401, 'the closed account must not be able to log in again, got ' + relogin.status);
+  expect(backWelcome && results.closed.welcome && results.closed.guest && authAfter && authAfter.authenticated === false && relogin.status === 401,
+    'deleting the account must clear the session, return to welcome and block re-login, got ' + JSON.stringify({ closed: results.closed, authAfter, relogin: relogin.status }));
   gdprUserId = null;
 
   const exceptions = browser.events.filter(event => event.method === 'Runtime.exceptionThrown');
   results.exceptions = exceptions.length;
-  expect(exceptions.length === 0, 'f20.test.mjs lanzó ' + exceptions.length + ' excepción(es) JS');
+  expect(exceptions.length === 0, 'f20.test.mjs lanzó ' + exceptions.length + ' excepción(es) JS: ' + exceptions.map(e => e.params?.exceptionDetails?.text || '').join(' | ').slice(0, 300));
 } catch (error) {
   expect(false, 'f20.test.mjs falló: ' + (error && error.message ? error.message : String(error)));
 } finally {
   try { if (gdprUserId) await api('DELETE', `/api/admin/users/${gdprUserId}`, undefined, adminCookie); } catch {}
   browser.close();
 }
-
-results.sections = results.sections || {};
 process.exit(checks.finish(results) ? 0 : 1);

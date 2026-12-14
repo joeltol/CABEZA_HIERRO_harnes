@@ -49,7 +49,7 @@ results.initial = await readUI();
 await browser.evaluate(`document.querySelector('[data-jump="underveis"]').click()`);
 await sleep(300);
 results.beforeGps = await readUI();
-expect(/07/.test(results.beforeGps.screen), 'screen label should show 07, got ' + results.beforeGps.screen);
+expect(/05/.test(results.beforeGps.screen), 'screen label should show 05, got ' + results.beforeGps.screen);
 expect(results.beforeGps.simHidden === false, 'simulator should be visible before GPS');
 expect(results.beforeGps.statusHidden === true, 'gps status should start hidden');
 expect(results.beforeGps.btn === 'Bruk GPS', 'button should offer GPS, got ' + results.beforeGps.btn);
