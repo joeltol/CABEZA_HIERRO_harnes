@@ -328,7 +328,7 @@
         'saved.exploreCta': 'Utforsk hoder',
         'collection.saved': 'Lagret',
         'profile.settingsRow': 'Innstillinger',
-        'profile.settingsRowSub': 'Språk, pister, kontrast og varsler',
+        'profile.settingsRowSub': 'Språk, ledetråder, kontrast og varsler',
         'profile.accountRow': 'Konto og synkronisering',
         'profile.accountRowSub': 'Innlogging, FH-kode og lokal sikkerhetskopi',
         'profile.aboutRow': 'Om Jernhoder og HiddenHeads',
@@ -342,7 +342,7 @@
         'konto.title': 'Konto og synkronisering',
         'privacy.title': 'Personvern og dine data',
         'about.christian': 'Jernhoder er skapt av billedhugger Christian Sunde i Flekkefjord.',
-        'settings.sub': 'Språk, pister, kontrast og varsler.',
+        'settings.sub': 'Språk, ledetråder, kontrast og varsler.',
         'map.layerToggle': 'Bytt kartlag · {style}',
         'filter.close': 'Lukk',
         'filter.clear': 'Nullstill',
@@ -515,7 +515,12 @@
         'ach.milestones': 'Milepæler',
         'ach.progressByArea': 'Fremgang per område',
         'ach.done': 'Oppnådd',
-        'ach.lead': 'Sobri oversikt over hva du har funnet — ingen rangering.',
+        'ach.lead': 'Oversikt over hva du har funnet — ingen rangering.',
+        'ach.zoneTitle': '{zone} komplett',
+        'ach.zoneDesc': 'Alle jernhodene i {zone} funnet.',
+        'explore.loading': 'Laster hoder …',
+        'explore.loadError': 'Kunne ikke laste hoder. Prøv igjen.',
+        'explore.zeroResults': '0 av {total} hoder matcher filtrene',
         'ach.first-find': 'Første hode',
         'ach.explorer-10': 'Utforsker',
         'ach.region-flekkefjord': 'Flekkefjord komplett',
@@ -713,7 +718,7 @@
         'mer.aboutTitle': 'Om prosjektet & regionen',
         'mer.aboutSub': 'Historien, regionen, støttespillerne og introduksjonen.',
         'mer.settingsTitle': 'Innstillinger, konto & GDPR',
-        'mer.settingsSub': 'Språk, pister, konto, installasjon og personvern.',
+        'mer.settingsSub': 'Språk, ledetråder, konto og personvern.',
         'plan.title': 'Planlegging & fellesskap',
         'plan.sub': 'Planlegg neste hodejakt og oppdag sammen med andre.',
         'plan.watchTitle': 'Ønskeliste',
@@ -1650,7 +1655,7 @@
       if (el) el.textContent = accountStatusLabel();
     }
 
-    // ---------- F5 · Hitos sobrios (offline-first) ----------
+    // ---------- F5 · Milepæler (offline-first) ----------
     // Catálogo de respaldo para funcionar sin red la primera vez; cuando hay
     // sesión y API se sustituye por el catálogo y las fechas reales.
     const LOCAL_ACHIEVEMENTS = [
@@ -1668,10 +1673,11 @@
       const found = new Set(Array.isArray(state.foundHeadIds) ? state.foundHeadIds : []);
       const regions = {};
       verifiedHeads.forEach(head => {
-        if (headCollection(head) === 'hidden_head' || !head.region) return;
-        if (!regions[head.region]) regions[head.region] = { slug: head.region, name: head.regionName || head.region, found: 0, total: 0 };
-        regions[head.region].total += 1;
-        if (found.has(head.id)) regions[head.region].found += 1;
+        if (headCollection(head) === 'hidden_head') return;
+        const slug = head.region || 'flekkefjord';
+        if (!regions[slug]) regions[slug] = { slug, name: head.regionName || (slug === 'flekkefjord' ? 'Flekkefjord' : slug), found: 0, total: 0 };
+        regions[slug].total += 1;
+        if (found.has(head.id)) regions[slug].found += 1;
       });
       return { foundCount: Math.max(Number(state.foundCount) || 0, found.size), regions };
     }
@@ -1704,7 +1710,34 @@
       const local = localAchievementMetrics();
       const serverRegions = {};
       (stored.regions || []).forEach(region => { if (region && region.slug) serverRegions[region.slug] = region; });
-      const items = stored.catalog.map(ach => {
+      const regionTotal = slug => {
+        const localRegion = local.regions[slug];
+        if (localRegion && Number(localRegion.total) > 0) return Number(localRegion.total);
+        const serverRegion = serverRegions[slug];
+        return serverRegion ? Number(serverRegion.total) || 0 : 0;
+      };
+      // F21-b: hitos reales del catálogo. Las regiones sin cabezas reales
+      // (Knaben/Åseral/Rødløper) se retiran; las zonas reales se generan solas.
+      const base = stored.catalog.filter(ach => {
+        const rule = ach.rule || {};
+        if (rule.type === 'found') return Number(rule.count) > 0;
+        if (rule.type === 'region') return regionTotal(String(rule.region || '')) > 0;
+        return false;
+      });
+      const zones = [];
+      verifiedHeads.forEach(head => {
+        if (headCollection(head) === 'hidden_head') return;
+        const zone = head && head.zone ? String(head.zone).trim() : '';
+        if (zone && zones.indexOf(zone) === -1) zones.push(zone);
+      });
+      const zoneItems = zones.map(zone => ({
+        code: 'zone-' + zone,
+        title: t('ach.zoneTitle', { zone }),
+        description: t('ach.zoneDesc', { zone }),
+        rule: { type: 'zone', zone }
+      }));
+      const catalog = base.concat(zoneItems);
+      const items = catalog.map(ach => {
         const rule = ach.rule || {};
         let current = 0;
         let target = 0;
@@ -1714,6 +1747,11 @@
         } else if (rule.type === 'region') {
           const region = local.regions[String(rule.region || '')] || serverRegions[String(rule.region || '')];
           if (region) { current = Number(region.found) || 0; target = Number(region.total) || 0; }
+        } else if (rule.type === 'zone') {
+          const zone = String(rule.zone || '');
+          const heads = verifiedHeads.filter(head => headCollection(head) !== 'hidden_head' && head.zone === zone);
+          current = heads.filter(isHeadFound).length;
+          target = heads.length;
         }
         return {
           code: ach.code, title: ach.title, description: ach.description,
@@ -1742,7 +1780,7 @@
     function achievementsCardHtml() {
       if (!featureEnabled('achievements')) return '';
       const view = achievementView();
-      return `<div class="card mt-3">
+      return `<div class="card mt-3" id="samling-milestones">
         <div class="row between">
           <b class="small">${t('ach.milestones')}</b>
           <span class="pill-badge tabular">${view.unlockedCount} / ${view.items.length}</span>
@@ -4777,6 +4815,46 @@ function computeConsensus(trail) {
     let savedUndo = null;
     let savedUndoTimer = null;
     let exploreLimit = 8;
+    let catalogReady = false;
+
+    function activeFilterCount() {
+      let n = 0;
+      if (state.mapCollection && state.mapCollection !== 'Alle') n++;
+      if (state.mapZone && state.mapZone !== 'Alle') n++;
+      if (state.statusFilter && state.statusFilter !== 'Alle') n++;
+      if (state.accessFilter && state.accessFilter !== 'Alle') n++;
+      if (state.maxKm != null) n++;
+      if (state.nearMe) n++;
+      return n;
+    }
+
+    function syncFilterChips() {
+      const n = activeFilterCount();
+      const label = n ? t('explore.filters') + ' (' + n + ')' : t('explore.filters');
+      ['explore-filters-btn', 'map-filters-btn'].forEach(id => {
+        const button = document.getElementById(id);
+        if (!button) return;
+        const span = button.querySelector('[data-filter-label]');
+        if (span) span.textContent = label;
+        button.classList.toggle('active', n > 0);
+        button.setAttribute('aria-pressed', String(n > 0));
+      });
+    }
+
+    // F21-b: limpia filtros heredados/ocultos que podían dejar Utforsk en 0/0
+    // (Nær meg antiguo, límite de km, zona/colección que ya no existe, texto vacío).
+    function sanitizeExploreFilters() {
+      const before = [state.searchQuery, state.nearMe, state.maxKm, state.mapCollection, state.mapZone, state.statusFilter, state.accessFilter].join('|');
+      if (typeof state.searchQuery === 'string' && !state.searchQuery.trim()) state.searchQuery = '';
+      if (state.nearMe) state.nearMe = false;
+      if (state.maxKm != null) state.maxKm = null;
+      if (state.mapCollection !== 'Alle' && mapCollectionKeys().indexOf(state.mapCollection) === -1) state.mapCollection = 'Alle';
+      if (state.mapZone !== 'Alle' && activeZoneList().indexOf(state.mapZone) === -1) state.mapZone = 'Alle';
+      if (['Alle', 'Funnet', 'Ikke funnet'].indexOf(state.statusFilter) === -1) state.statusFilter = 'Alle';
+      if (['Alle', 'Lett', 'Sti og terreng', 'Krevende'].indexOf(state.accessFilter) === -1) state.accessFilter = 'Alle';
+      const after = [state.searchQuery, state.nearMe, state.maxKm, state.mapCollection, state.mapZone, state.statusFilter, state.accessFilter].join('|');
+      if (before !== after) { try { AppStorage.save(); } catch {} }
+    }
 
     function gpsFixNow() {
       const last = mapGpsLastFix;
@@ -4949,17 +5027,42 @@ function computeConsensus(trail) {
       if (state.screen !== 'utforsk') return;
       const grid = document.getElementById('head-grid');
       if (!grid) return;
+      const count = document.getElementById('explore-count');
+      const empty = document.getElementById('head-empty');
+      const emptyText = document.getElementById('explore-empty-text');
+      const resetBtn = document.getElementById('reset-head-filters');
+      const hint = document.getElementById('explore-hint');
+      const more = document.getElementById('explore-more-btn');
+      const clearBtn = document.getElementById('clear-search');
+      const input = document.getElementById('search-input');
+      if (input && input.value !== state.searchQuery) input.value = state.searchQuery || '';
+      if (clearBtn && input) clearBtn.hidden = !input.value.trim();
+      const all = Array.isArray(verifiedHeads) ? verifiedHeads.length : 0;
+      if (!all) {
+        grid.innerHTML = '';
+        const msg = catalogReady ? t('explore.loadError') : t('explore.loading');
+        if (count) count.textContent = msg;
+        if (empty) empty.hidden = false;
+        if (emptyText) emptyText.textContent = msg;
+        if (resetBtn) resetBtn.hidden = true;
+        if (hint) hint.hidden = true;
+        if (more) more.hidden = true;
+        syncFilterChips();
+        return;
+      }
       const data = exploreData();
       const total = data.heads.length;
       const shown = Math.min(Math.max(8, exploreLimit), total);
       grid.innerHTML = data.heads.slice(0, shown).map(head => exploreCardHtml(head, data.fix)).join('');
-      const empty = document.getElementById('head-empty');
       if (empty) empty.hidden = total > 0;
-      const hint = document.getElementById('explore-hint');
+      if (emptyText) emptyText.textContent = t('explore.empty');
+      if (resetBtn) resetBtn.hidden = total > 0;
       if (hint) hint.hidden = data.near || total === 0;
-      const count = document.getElementById('explore-count');
-      if (count) count.textContent = data.near ? `${t('explore.nearTitle')} · ${shown} / ${total}` : `${t('explore.featuredTitle')} · ${shown} / ${total}`;
-      const more = document.getElementById('explore-more-btn');
+      if (count) {
+        count.textContent = total
+          ? (data.near ? `${t('explore.nearTitle')} · ${shown} / ${total}` : `${t('explore.featuredTitle')} · ${shown} / ${total}`)
+          : t('explore.zeroResults', { total: all });
+      }
       if (more) {
         more.hidden = total <= shown;
         more.textContent = t('explore.more', { shown, total });
@@ -4981,6 +5084,7 @@ function computeConsensus(trail) {
         accessChip.classList.toggle('active', active);
         accessChip.setAttribute('aria-pressed', String(active));
       }
+      syncFilterChips();
     }
 
     // ---------- Samling: Funnet y Lagret (♡) ----------
@@ -5013,10 +5117,10 @@ function computeConsensus(trail) {
           <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
           <p class="xs muted mt-2 tabular" id="samling-progress-text">${t('utforsk.found', { found: state.foundCount, total })}</p>
         </div>
-        ${achievementsCardHtml()}
         ${foundHeads.length
           ? `<div class="samling-list mt-3" id="found-list">${foundHeads.map(head => samlingRowHtml(head, { saved: false, fix })).join('')}</div>`
           : `<div class="card mt-3" id="found-empty"><p class="small muted">${t('collection.none')}</p><button class="btn btn-secondary mt-3" type="button" data-nav="utforsk">${t('saved.exploreCta')}</button></div>`}
+        ${achievementsCardHtml()}
         ${hiddenHeadsPassportHtml()}`;
     }
 
@@ -5082,6 +5186,7 @@ function computeConsensus(trail) {
       applyChipStates();
       const apply = document.getElementById('filter-apply');
       if (apply) apply.textContent = t('filter.showHeads', { count: focusHeads().length });
+      syncFilterChips();
       sheet.hidden = false;
     }
 
@@ -5106,8 +5211,10 @@ function computeConsensus(trail) {
       exploreLimit = 8;
       const input = document.getElementById('search-input');
       if (input) input.value = '';
+      syncCollectionChips();
       applyChipStates();
       refreshFilterCount();
+      syncFilterChips();
       renderExploreList();
     }
 
@@ -5153,10 +5260,10 @@ function computeConsensus(trail) {
               <div class="explore-search search-box">
                 ${icons.search}
                 <input type="search" id="search-input" value="${escapeHtml(state.searchQuery)}" placeholder="${t('utforsk.search')}" aria-label="${t('utforsk.search')}" autocomplete="off">
-                <button class="xs muted" id="clear-search" type="button" style="border:0;background:none;cursor:pointer;font-weight:700" ${state.searchQuery ? '' : 'hidden'}>✕</button>
+                <button class="xs muted" id="clear-search" type="button" style="border:0;background:none;cursor:pointer;font-weight:700" ${String(state.searchQuery || '').trim() ? '' : 'hidden'}>✕</button>
               </div>
               <div class="explore-chips" role="group" aria-label="${t('explore.filters')}">
-                <button class="chip explore-chip" id="explore-filters-btn" type="button">${icons.sliders} ${t('explore.filters')}</button>
+                <button class="chip explore-chip" id="explore-filters-btn" type="button" aria-pressed="false">${icons.sliders}<span data-filter-label>${t('explore.filters')}</span></button>
                 <button class="chip explore-chip" id="explore-near-chip" type="button" aria-pressed="false">${t('explore.nearest')}</button>
                 <button class="chip explore-chip" type="button" data-explore-status="Ikke funnet" aria-pressed="false">${t('filter.notFound')}</button>
                 <button class="chip explore-chip" type="button" data-explore-access="Lett" aria-pressed="false">${t('filter.easy')}</button>
@@ -5166,12 +5273,12 @@ function computeConsensus(trail) {
                 <span class="xs muted" id="explore-count"></span>
               </div>
               <div class="card" id="head-empty" style="text-align:center" hidden>
-                <p class="small muted">${t('explore.empty')}</p>
-                <button class="btn btn-secondary mt-3" id="reset-head-filters" type="button">${t('explore.reset')}</button>
+                <p class="small muted" id="explore-empty-text">${t('explore.empty')}</p>
+                <button class="btn btn-secondary mt-3" id="reset-head-filters" type="button" hidden>${t('explore.reset')}</button>
               </div>
               <div class="explore-list" id="head-grid"></div>
               <button class="btn btn-secondary explore-more" id="explore-more-btn" type="button" hidden></button>
-              <button class="map-fab explore-map-fab" id="explore-map-btn" type="button" aria-label="${t('explore.mapCta')}" title="${t('explore.mapCta')}">${icons.pin}<span>${t('explore.mapCta')}</span></button>
+              <button class="explore-map-fab" id="explore-map-btn" type="button" aria-label="${t('explore.mapCta')}" title="${t('explore.mapCta')}">${icons.pin}<span>${t('explore.mapCta')}</span></button>
               ${filterPanelHtml()}
             </div>`;
         }
@@ -5196,7 +5303,7 @@ function computeConsensus(trail) {
                   <button class="chip ${state.mapCollection === 'Alle' ? 'active' : ''}" type="button" data-map-collection="Alle" aria-pressed="${state.mapCollection === 'Alle'}">${t('filter.all')}</button>
                   <button class="chip ${state.mapCollection === 'jernhode' ? 'active' : ''}" type="button" data-map-collection="jernhode" aria-pressed="${state.mapCollection === 'jernhode'}">${t('collection.jernhode')}</button>
                   <button class="chip ${state.statusFilter === 'Ikke funnet' ? 'active' : ''}" type="button" data-status="Ikke funnet" aria-pressed="${state.statusFilter === 'Ikke funnet'}">${t('filter.notFound')}</button>
-                  <button class="chip" id="map-filters-btn" type="button">${icons.sliders} ${t('explore.filters')}</button>
+                  <button class="chip" id="map-filters-btn" type="button" aria-pressed="false">${icons.sliders}<span data-filter-label>${t('explore.filters')}</span></button>
                 </div>
               </div>
               <div class="map-search-pill" id="map-search-pill" hidden>
@@ -6345,6 +6452,7 @@ let leafletMap = null;
         button.classList.toggle('active', state.nearMe);
         button.setAttribute('aria-pressed', String(state.nearMe));
       });
+      syncFilterChips();
     }
 
     function updateFilterCount() {
@@ -6353,6 +6461,7 @@ let leafletMap = null;
       if (btn) btn.textContent = t('filter.showHeads', { count });
       const apply = document.getElementById('filter-apply');
       if (apply) apply.textContent = t('filter.showHeads', { count });
+      syncFilterChips();
     }
 
     function visibleHeads() {
@@ -6522,6 +6631,8 @@ let leafletMap = null;
         const nextKey = merged.map(head => head.id).join(',');
         if (nextKey === previousKey) return;
         verifiedHeads = merged;
+        catalogReady = true;
+        sanitizeExploreFilters();
         state.verifiedMeta = { published: data.published, totalTarget: data.totalTarget };
         drawVerifiedHeads(false);
         syncVerifiedCount();
@@ -6535,7 +6646,7 @@ let leafletMap = null;
       const bundled = await fetchVerifiedHeadsData();
       // Sin JSON empaquetado (o inaccesible) se usa la última caché de /api/heads.
       const source = bundled || readApiHeadsCache();
-      if (!source) return false;
+      if (!source) { catalogReady = true; refreshHeadCatalog(); return false; }
       // Modelo normalizado: colección con fallback y foto opcional.
       const jernhoder = source.points
         .map(normalizeHead)
@@ -6559,6 +6670,8 @@ let leafletMap = null;
       // Hidden heads sólo existen con el preview activo: un guardado de una
       // sesión de prueba no puede dejar el mapa vacío en la app normal.
       if (state.mapCollection === 'hidden_head' && !previewModeEnabled()) state.mapCollection = 'Alle';
+      catalogReady = true;
+      sanitizeExploreFilters();
       // Primera visita (o aviso de esculturas nuevas): nunca rompe el arranque.
       // Sólo los Jernhoder publicados cuentan para el aviso «Nytt jernhode».
       registerVerifiedHeads(jernhoder);
@@ -6976,6 +7089,7 @@ let leafletMap = null;
         registerVerifiedHeads(data.points);
         if (nextKey !== previousKey) {
           verifiedHeads = jernhoder.concat(previewHeads);
+          sanitizeExploreFilters();
           state.verifiedMeta = {
             published: data.published || jernhoder.length,
             totalTarget: data.totalTarget || state.totalHeads
@@ -7649,7 +7763,7 @@ let leafletMap = null;
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v41';
+    const APP_VERSION_FALLBACK = 'jernhoder-v42';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -8540,7 +8654,7 @@ let leafletMap = null;
         state.searchQuery = e.target.value;
         exploreLimit = 8;
         const clear = document.getElementById('clear-search');
-        if (clear) clear.hidden = !state.searchQuery;
+        if (clear) clear.hidden = !state.searchQuery.trim();
         applyFilterVisibility();
       }
 

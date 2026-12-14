@@ -27,7 +27,8 @@ async function screenText(browser) {
       '.welcome-title', '.welcome-sub', '.welcome-step b', '.welcome-step span', '.welcome-kicker', '#welcome-start',
       '.install-cta b', '.install-cta span', '.account-actions .btn', '#account-card .small', '#account-card .xs',
       '.transfer-code', '#install-sheet-title', '#install-sheet-ok', '#filter-sheet-title',
-      '.explore-found', '.head-popup-kicker', '.map-search-notice b', '.map-search-notice p', '.map-search-notice .btn'
+      '.explore-found', '.head-popup-kicker', '.map-search-notice b', '.map-search-notice p', '.map-search-notice .btn',
+      '.achievement-row b', '.achievement-row span'
     ].join(',');
     const nodes = Array.from(document.querySelectorAll(selectors));
     return nodes.filter(el => el && el.getClientRects().length > 0)
@@ -248,13 +249,18 @@ async function recordScreen(browser, name) {
       passport: /HiddenHeads passport/i.test(document.body.innerText),
       collections: /\\b\\d+ collections?\\b/i.test(document.body.innerText),
       chapter: /Iron Heads is chapter 1 of HiddenHeads/i.test(document.body.innerText),
-      norwegian: /HiddenHeads-passet|samlinger|I gang|søsterappen|kapittel/i.test(document.body.innerText)
+      norwegian: /HiddenHeads-passet|samlinger|I gang|søsterappen|kapittel/i.test(document.body.innerText),
+      milestoneRows: Array.from(document.querySelectorAll('#samling-milestones .achievement-row')).map(el => (el.innerText || '').replace(/\\s+/g, ' ').trim())
     })`);
     results.samlingEn = samlingEn;
     expect(samlingEn.title === 'Collection' && samlingEn.tabs.join('|') === 'Found|Saved' && /^0 of 107 found$/.test(samlingEn.progress)
       && samlingEn.milestones, 'Samling EN should show Found/Saved, progress and milestones, got ' + JSON.stringify(samlingEn));
     expect(samlingEn.passport && samlingEn.collections && samlingEn.chapter && !samlingEn.norwegian,
       'the HiddenHeads passport should stay English (F14), got ' + JSON.stringify(samlingEn));
+    const milestonesEn = samlingEn.milestoneRows.join(' | ');
+    expect(samlingEn.milestoneRows.length === 9 && /Gyland complete/.test(milestonesEn) && /Sira & Fjell complete/.test(milestonesEn)
+      && !/Knaben complete|Åseral complete|Rødløper complete/.test(milestonesEn),
+      'Milepæler must show real catalog zones in EN (no Knaben/Åseral/Rødløper), got ' + JSON.stringify(samlingEn.milestoneRows));
     await recordScreen(browser, 'samling_funnet');
     await browser.evaluate(`document.querySelector('[data-ctab="Lagret"]').click()`);
     await sleep(600);

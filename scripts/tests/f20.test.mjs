@@ -74,6 +74,43 @@ try {
     && results.tabs.map(t => t.label.replace(/\s*\d+$/, '')).join('|') === 'Utforsk|Kart|Samling|Profil',
     'the bottom bar must have exactly Utforsk, Kart, Samling, Profil, got ' + JSON.stringify(results.tabs));
 
+  // F21-b · Arranque limpio: nunca 0/0 sin explicación; × oculto con buscador vacío.
+  results.cleanBoot = await browser.evaluate(`(() => {
+    const cards = document.querySelectorAll('#head-grid [data-head]').length;
+    const count = document.getElementById('explore-count')?.textContent || '';
+    const clear = document.getElementById('clear-search');
+    return { cards, count, clearHidden: clear?.hidden, clearDisplay: getComputedStyle(clear).display, emptyHidden: document.getElementById('head-empty')?.hidden };
+  })()`);
+  expect(results.cleanBoot.cards > 0 && results.cleanBoot.cards === 8 && !/0\s*\/\s*0/.test(results.cleanBoot.count)
+    && results.cleanBoot.clearHidden === true && results.cleanBoot.clearDisplay === 'none' && results.cleanBoot.emptyHidden === true,
+    'Utforsk must load real cards on a clean open (never 0/0) with the search × hidden, got ' + JSON.stringify(results.cleanBoot));
+  // F21-b · Filtros heredados/ocultos en localStorage (Nær meg viejo, maxKm, zona/colección
+  // inexistentes, texto en blanco): se limpian solos y Utforsk arranca con tarjetas.
+  await browser.evaluate(`(() => {
+    const saved = JSON.parse(localStorage.getItem('jernhoder_app_v3') || '{}');
+    saved.nearMe = true; saved.maxKm = 5; saved.mapZone = 'Finnes ikke'; saved.mapCollection = 'no_such';
+    saved.searchQuery = '   '; saved.statusFilter = 'Alle'; saved.accessFilter = 'Alle';
+    localStorage.setItem('jernhoder_app_v3', JSON.stringify(saved));
+    return true;
+  })()`);
+  await sleep(150);
+  await browser.reload();
+  await browser.waitFor(`document.querySelectorAll('#head-grid [data-head]').length > 0`, 12000);
+  await sleep(750);
+  results.staleFilters = await browser.evaluate(`(() => ({
+    screen: document.getElementById('current-screen-label')?.textContent || '',
+    cards: document.querySelectorAll('#head-grid [data-head]').length,
+    count: document.getElementById('explore-count')?.textContent || '',
+    input: document.getElementById('search-input')?.value,
+    clearHidden: document.getElementById('clear-search')?.hidden,
+    filterChip: document.getElementById('explore-filters-btn')?.innerText.trim() || '',
+    emptyHidden: document.getElementById('head-empty')?.hidden
+  }))()`);
+  expect(results.staleFilters.cards === 8 && !/0\s*\/\s*0/.test(results.staleFilters.count)
+    && results.staleFilters.input === '' && results.staleFilters.clearHidden === true
+    && results.staleFilters.filterChip === 'Filtre' && results.staleFilters.emptyHidden === true,
+    'stale hidden filters (nearMe/maxKm/invalid zone+collection) must self-heal on load, got ' + JSON.stringify(results.staleFilters));
+
   // --- 2. Samling: sub-pestañas Funnet/Lagret y estado vacío limpio ---
   await browser.evaluate(`document.querySelector('.tab-item[data-route="samling"]').click(), true`);
   await browser.waitFor(`!!document.querySelector('[data-ctab="Lagret"]')`, 8000);
@@ -114,7 +151,18 @@ try {
       fabBottom: Math.round(document.getElementById('explore-map-btn')?.getBoundingClientRect().bottom || 0),
       tabTop: Math.round(document.getElementById('tab-bar')?.getBoundingClientRect().top || 0),
       fabW: document.getElementById('explore-map-btn')?.offsetWidth || 0,
-      fabH: document.getElementById('explore-map-btn')?.offsetHeight || 0
+      fabH: document.getElementById('explore-map-btn')?.offsetHeight || 0,
+      fab: (() => {
+        const f = document.getElementById('explore-map-btn');
+        const r = f.getBoundingClientRect();
+        const sp = f.querySelector('span');
+        const sr = sp.getBoundingClientRect();
+        return {
+          w: Math.round(r.width), h: Math.round(r.height), display: getComputedStyle(f).display, dir: getComputedStyle(f).flexDirection,
+          text: sp?.textContent || '', scrollW: f.scrollWidth, clientW: f.clientWidth, radius: getComputedStyle(f).borderRadius,
+          inside: sr.left >= r.left - 0.5 && sr.right <= r.right + 0.5 && sr.top >= r.top - 0.5 && sr.bottom <= r.bottom + 0.5
+        };
+      })()
     };
   })()`);
   expect(results.explore.cards === 8 && results.explore.more === `Vis flere (8 av ${allPoints.length})`
@@ -122,8 +170,11 @@ try {
     'Utforsk should render 8 photo cards, 4 quick chips and «Vis flere (8 av N)», got ' + JSON.stringify(results.explore));
   expect(results.explore.hintHidden === false && /Ingen hoder i nærheten ennå · Utforsk Jernhoder i Flekkefjord/.test(results.explore.hint),
     'without GPS Utforsk should show the honest no-nearby-heads line, got ' + JSON.stringify(results.explore));
-  expect(results.explore.fabBottom <= results.explore.tabTop - 8 && results.explore.fabW > 0 && results.explore.fabH === 44,
-    'the floating Kart button must sit above the tab bar, got ' + JSON.stringify(results.explore));
+  expect(results.explore.fabBottom <= results.explore.tabTop - 8 && results.explore.fab.w > results.explore.fab.h
+    && /flex/.test(results.explore.fab.display) && results.explore.fab.dir === 'row' && results.explore.fab.text === 'Kart'
+    && results.explore.fab.scrollW <= results.explore.fab.clientW + 1 && results.explore.fab.inside
+    && results.explore.fab.radius === '999px',
+    'the floating Kart FAB must be a clean horizontal pill (icon + «Kart», width > height, no clipping) above the tab bar, got ' + JSON.stringify(results.explore.fab));
   // ♡: un toque guarda sin salir; otro quita.
   await browser.evaluate(`document.querySelectorAll('#head-grid [data-save-head]')[0].click(), true`);
   await sleep(500);
@@ -153,11 +204,15 @@ try {
   // Búsqueda y chips rápidos.
   await browser.evaluate(`(() => { const i = document.getElementById('search-input'); i.focus(); i.value = 'Hidra'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
   await sleep(500);
-  results.search = await browser.evaluate(`({ cards: document.querySelectorAll('#head-grid [data-head]').length, more: document.getElementById('explore-more-btn')?.textContent || '', names: Array.from(document.querySelectorAll('#head-grid .explore-name')).slice(0, 3).map(el => el.textContent) })`);
-  expect(results.search.cards === 8 && results.search.more.startsWith('Vis flere (8 av ') && results.search.names.length === 3,
-    'searching Hidra should filter the list and keep 8 cards + Vis flere, got ' + JSON.stringify(results.search));
+  results.search = await browser.evaluate(`({ cards: document.querySelectorAll('#head-grid [data-head]').length, more: document.getElementById('explore-more-btn')?.textContent || '', names: Array.from(document.querySelectorAll('#head-grid .explore-name')).slice(0, 3).map(el => el.textContent), clearHidden: document.getElementById('clear-search')?.hidden, clearDisplay: getComputedStyle(document.getElementById('clear-search')).display })`);
+  expect(results.search.cards === 8 && results.search.more.startsWith('Vis flere (8 av ') && results.search.names.length === 3
+    && results.search.clearHidden === false && results.search.clearDisplay !== 'none',
+    'searching Hidra should filter the list and show the clear ×, got ' + JSON.stringify(results.search));
   await browser.evaluate(`document.getElementById('clear-search').click(), true`);
-  await sleep(400);
+  await sleep(450);
+  results.clearedSearch = await browser.evaluate(`({ cards: document.querySelectorAll('#head-grid [data-head]').length, clearHidden: document.getElementById('clear-search')?.hidden, clearDisplay: getComputedStyle(document.getElementById('clear-search')).display })`);
+  expect(results.clearedSearch.cards === 8 && results.clearedSearch.clearHidden === true && results.clearedSearch.clearDisplay === 'none',
+    'clearing the search must hide its × again, got ' + JSON.stringify(results.clearedSearch));
   await browser.evaluate(`document.querySelector('[data-explore-status]').click(), true`);
   await sleep(500);
   results.notFoundChip = await browser.evaluate(`({ active: document.querySelector('[data-explore-status]')?.classList.contains('active'), cards: document.querySelectorAll('#head-grid [data-head]').length, found: document.querySelectorAll('#head-grid .explore-found').length })`);
@@ -185,15 +240,39 @@ try {
     'HiddenHeads (<2 zones) must hide the zone row in the filter panel, got ' + JSON.stringify(results.panelHidden));
   await browser.evaluate(`document.getElementById('filter-apply').click(), true`);
   await sleep(600);
-  results.hiddenList = await browser.evaluate(`({ cards: document.querySelectorAll('#head-grid [data-head]').length, moreHidden: document.getElementById('explore-more-btn')?.hidden, footer: (document.getElementById('explore-count')?.textContent || '') })`);
-  expect(results.hiddenList.cards === previewPoints.length && results.hiddenList.moreHidden === true,
-    'the HiddenHeads collection should show exactly its 7 heads, got ' + JSON.stringify(results.hiddenList));
+  results.hiddenList = await browser.evaluate(`({ cards: document.querySelectorAll('#head-grid [data-head]').length, moreHidden: document.getElementById('explore-more-btn')?.hidden, footer: (document.getElementById('explore-count')?.textContent || ''), chip: (document.getElementById('explore-filters-btn')?.innerText || '').trim(), chipActive: document.getElementById('explore-filters-btn')?.classList.contains('active') })`);
+  expect(results.hiddenList.cards === previewPoints.length && results.hiddenList.moreHidden === true
+    && results.hiddenList.chip === 'Filtre (1)' && results.hiddenList.chipActive === true,
+    'the HiddenHeads collection should show 7 heads and mark the Filtre chip with (1), got ' + JSON.stringify(results.hiddenList));
   await browser.evaluate(`document.getElementById('explore-filters-btn').click(), true`);
   await sleep(350);
   await browser.evaluate(`document.getElementById('filter-clear').click(), true`);
-  await sleep(250);
+  await sleep(300);
   await browser.evaluate(`document.getElementById('filter-apply').click(), true`);
-  await sleep(500);
+  await sleep(550);
+  // F21-b · Dos filtros activos (zona + estado): contador Filtre (2) y estado 0 explicado.
+  await browser.evaluate(`document.getElementById('explore-filters-btn').click(), true`);
+  await sleep(400);
+  await browser.evaluate(`document.querySelector('#filter-sheet [data-map-zone="Gyland"]').click(), true`);
+  await sleep(300);
+  await browser.evaluate(`document.querySelector('#filter-sheet [data-status="Funnet"]').click(), true`);
+  await sleep(350);
+  results.twoFilters = await browser.evaluate(`({ chip: (document.getElementById('explore-filters-btn')?.innerText || '').trim(), active: document.getElementById('explore-filters-btn')?.classList.contains('active'), pressed: document.getElementById('explore-filters-btn')?.getAttribute('aria-pressed') })`);
+  expect(results.twoFilters.chip === 'Filtre (2)' && results.twoFilters.active === true && results.twoFilters.pressed === 'true',
+    'two panel filters (zone + status) should mark the chip as Filtre (2), got ' + JSON.stringify(results.twoFilters));
+  await browser.evaluate(`document.getElementById('filter-apply').click(), true`);
+  await sleep(600);
+  results.zeroState = await browser.evaluate(`({ cards: document.querySelectorAll('#head-grid [data-head]').length, count: document.getElementById('explore-count')?.textContent || '', emptyHidden: document.getElementById('head-empty')?.hidden, emptyText: document.getElementById('explore-empty-text')?.textContent || '', resetHidden: document.getElementById('reset-head-filters')?.hidden, chip: (document.getElementById('explore-filters-btn')?.innerText || '').trim() })`);
+  expect(results.zeroState.cards === 0 && /^0 av 110 hoder matcher filtrene$/.test(results.zeroState.count)
+    && results.zeroState.emptyHidden === false && /Ingen hoder matcher/.test(results.zeroState.emptyText)
+    && results.zeroState.resetHidden === false && results.zeroState.chip === 'Filtre (2)',
+    'an empty filtered result must explain itself (count + empty card + Filtre (2)), got ' + JSON.stringify(results.zeroState));
+  await browser.evaluate(`document.getElementById('reset-head-filters').click(), true`);
+  await sleep(650);
+  results.afterReset = await browser.evaluate(`({ cards: document.querySelectorAll('#head-grid [data-head]').length, count: document.getElementById('explore-count')?.textContent || '', chip: (document.getElementById('explore-filters-btn')?.innerText || '').trim(), emptyHidden: document.getElementById('head-empty')?.hidden, input: document.getElementById('search-input')?.value })`);
+  expect(results.afterReset.cards === 8 && !/0\s*\/\s*0/.test(results.afterReset.count) && results.afterReset.chip === 'Filtre'
+    && results.afterReset.emptyHidden === true && results.afterReset.input === '',
+    '«Nullstill» must restore the full list and clear the Filtre counter, got ' + JSON.stringify(results.afterReset));
   // Botón flotante Kart: conserva búsqueda/filtros actuales.
   await browser.evaluate(`(() => { const i = document.getElementById('search-input'); i.value = 'Gyland'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
   await sleep(450);
@@ -401,10 +480,30 @@ try {
   }
   await browser.evaluate(`document.querySelector('[data-ctab="Funnet"]').click(), true`);
   await sleep(600);
-  results.found = await browser.evaluate(`(() => { const rows = Array.from(document.querySelectorAll('#found-list .samling-row')); return { rows: rows.length, progress: document.getElementById('samling-progress-text')?.textContent || '', first: rows[0] ? { name: rows[0].querySelector('b')?.textContent || '', thumb: !!rows[0].querySelector('.samling-thumb img'), open: !!rows[0].querySelector('[data-open-head]'), text: rows[0].innerText.replace(/\\s+/g, ' ').trim() } : null, milestones: /Milepæler/.test(document.body.innerText), badge: document.getElementById('nav-badge')?.textContent || '' }; })()`);
+  results.found = await browser.evaluate(`(() => {
+    const rows = Array.from(document.querySelectorAll('#found-list .samling-row'));
+    const order = Array.from(document.querySelectorAll('#samling-content > *')).map(el => el.id || '');
+    const milestoneRows = Array.from(document.querySelectorAll('#samling-milestones .achievement-row')).map(el => (el.innerText || '').replace(/\\s+/g, ' ').trim());
+    return {
+      rows: rows.length, progress: document.getElementById('samling-progress-text')?.textContent || '',
+      first: rows[0] ? { name: rows[0].querySelector('b')?.textContent || '', thumb: !!rows[0].querySelector('.samling-thumb img'), open: !!rows[0].querySelector('[data-open-head]'), text: rows[0].innerText.replace(/\\s+/g, ' ').trim() } : null,
+      milestones: /Milepæler/.test(document.body.innerText), badge: document.getElementById('nav-badge')?.textContent || '',
+      order, milestoneRows, lead: document.querySelector('#samling-milestones .xs.muted')?.textContent || '',
+      foundAbove: order.indexOf('found-list') > -1 && order.indexOf('samling-milestones') > order.indexOf('found-list')
+    };
+  })()`);
   expect(results.found.rows === 1 && /^1 av 107 funnet$/.test(results.found.progress) && results.found.first?.thumb
     && results.found.first?.open && results.found.first.name === foundHead.name && results.found.badge === '1',
-    'Funnet must show real progress (1 av 107), milestones and the found head row, got ' + JSON.stringify(results.found));
+    'Funnet must show real progress (1 av 107) and the found head row, got ' + JSON.stringify(results.found));
+  // F21-b · Hallazgos reales ANTES de Milepæler; hitos reales del catálogo (sin Knaben/Åseral/Rødløper).
+  const achText = results.found.milestoneRows.join(' | ');
+  expect(results.found.foundAbove === true && results.found.milestoneRows.length === 9
+    && !/Knaben komplett|Åseral komplett|Rødløper komplett/.test(achText)
+    && /Sira & Fjell komplett/.test(achText) && /Sentrum komplett/.test(achText) && /Hidra & Andabeløy komplett/.test(achText)
+    && /Gyland komplett/.test(achText) && /Kyst & Brufjell komplett/.test(achText)
+    && results.found.milestoneRows.every(row => /Oppnådd|\d+ \/ \d+/.test(row))
+    && /Oversikt over hva du har funnet/.test(results.found.lead) && !/Sobri/.test(results.found.lead),
+    'Funnet must list real finds above real catalog milestones (no fake Knaben/Åseral/Rødløper), got ' + JSON.stringify({ order: results.found.order, rows: results.found.milestoneRows, lead: results.found.lead }));
 
   // --- 11. Profil: lista plana, subvistas y versión v41 ---
   await browser.evaluate(`document.querySelector('.tab-item[data-route="profil"]').click(), true`);
@@ -419,12 +518,16 @@ try {
     version: document.getElementById('app-version')?.textContent || '',
     versionBottom: Math.round(document.getElementById('app-version')?.getBoundingClientRect().bottom || 0),
     tabTop: Math.round(document.getElementById('tab-bar')?.getBoundingClientRect().top || 0),
-    roleAccess: !!document.getElementById('account-role-access')
+    roleAccess: !!document.getElementById('account-role-access'),
+    subs: Array.from(document.querySelectorAll('.profile-row .xs')).map(el => el.textContent.trim()),
+    body: document.body.innerText
   }))()`);
   expect(results.profile.rows.join(',') === 'innstillinger,konto,om,personvern,profil-install'
-    && results.profile.guestCta && results.profile.version === 'Versjon: jernhoder-v41'
-    && results.profile.versionBottom <= results.profile.tabTop - 4 && results.profile.roleAccess === false,
-    'Profil must be a flat list (Innstillinger/Konto/Om/Personvern/Installer) with v41 footer, got ' + JSON.stringify(results.profile));
+    && results.profile.guestCta && results.profile.version === 'Versjon: jernhoder-v42'
+    && results.profile.versionBottom <= results.profile.tabTop - 4 && results.profile.roleAccess === false
+    && /Språk, ledetråder, kontrast og varsler/.test(results.profile.subs[0] || '')
+    && !/pister|Sobri/i.test(results.profile.subs.join(' ') + ' ' + results.profile.body),
+    'Profil must be a flat list (Innstillinger/Konto/Om/Personvern/Installer) with v42 footer, got ' + JSON.stringify(results.profile));
   // Instalar: guía breve.
   await browser.evaluate(`document.getElementById('profil-install').click(), true`);
   await sleep(600);
@@ -530,6 +633,19 @@ try {
   expect(backWelcome && results.closed.welcome && results.closed.guest && authAfter && authAfter.authenticated === false && relogin.status === 401,
     'deleting the account must clear the session, return to welcome and block re-login, got ' + JSON.stringify({ closed: results.closed, authAfter, relogin: relogin.status }));
   gdprUserId = null;
+
+  // F21-b · 0 fugas españolas («pister», «Sobri») en fuentes ni artefactos.
+  const leakWord = /pister|sobri/i;
+  for (const rel of ['src/app-runtime.js', 'src/app.html', 'assets/i18n/en.js', 'assets/i18n/en.json', 'app.html']) {
+    const content = readFileSync(join(repo, rel), 'utf8');
+    expect(!leakWord.test(content), rel + ' must not contain the Spanish leaks «pister»/«Sobri»');
+  }
+
+  // F21-b · El catálogo real no tiene cabezas en Knaben/Åseral/Rødløper: sus hitos no pueden ser regiones.
+  const dataZones = Array.from(new Set(data.points.map(point => point.zone)));
+  const fakeMilestoneRegions = data.points.filter(point => /Knaben|Åseral|Rødløper/i.test(String(point.zone || '') + ' ' + String(point.region || '')));
+  expect(dataZones.length === 5 && fakeMilestoneRegions.length === 0 && data.regions === undefined,
+    'the catalog must contain only real Flekkefjord zones (no Knaben/Åseral/Rødløper heads), got ' + JSON.stringify({ zones: dataZones, fake: fakeMilestoneRegions.length }));
 
   const exceptions = browser.events.filter(event => event.method === 'Runtime.exceptionThrown');
   results.exceptions = exceptions.length;
