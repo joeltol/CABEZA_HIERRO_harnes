@@ -190,7 +190,14 @@ try {
       gps: gps ? { w: Math.round(gps.width), h: Math.round(gps.height), bottom: Math.round(gps.bottom), aria: document.getElementById('map-gps-btn')?.getAttribute('aria-label') } : null,
       layer: layer ? { w: Math.round(layer.width), h: Math.round(layer.height), bottom: Math.round(layer.bottom) } : null,
       tabTop: Math.round(tab?.top || 0),
-      searchVisible: !!document.getElementById('map-search-input') && document.getElementById('map-search-input').getBoundingClientRect().width > 80,
+      searchVisible: !!document.getElementById('map-search-input') && document.getElementById('map-search-input').getBoundingClientRect().width > 300,
+      headerH: Math.round(header?.height || 0),
+      rows: document.querySelector('.map-header')?.children.length || 0,
+      rowClasses: Array.from(document.querySelector('.map-header')?.children || []).map(el => el.className),
+      submit: !!document.getElementById('map-search-submit'),
+      verified: !!document.getElementById('verified-count'),
+      clearHidden: document.getElementById('map-search-clear')?.hidden,
+      clearDisplay: getComputedStyle(document.getElementById('map-search-clear')).display,
       chips: Array.from(document.querySelectorAll('.map-chips-row .chip')).map(el => (el.innerText || '').trim()),
       fabs: document.querySelectorAll('.map-fab-stack button').length
     };
@@ -206,24 +213,38 @@ try {
     && results.map.searchVisible && results.map.chips.join('|') === 'Alle|Jernhoder|Ikke funnet|Filtre',
     'the map needs a 44×44 layers button, always-visible search and one clean chips row, got ' + JSON.stringify(results.map));
   expect(results.map.fabs === 2, 'floating controls should be layers + GPS only, got ' + JSON.stringify(results.map.fabs));
+  // F21-c · Cabecera de 2 filas compacta (≤108 px), sin lupa exterior, sin 2/107 y × oculto.
+  expect(results.map.headerH <= 108 && results.map.headerH <= 112 && results.map.rows === 2
+    && results.map.rowClasses.join('|') === 'map-search-row|map-chips-row' && !results.map.submit && !results.map.verified
+    && results.map.clearHidden === true && results.map.clearDisplay === 'none',
+    'Kart header must be two compact rows (≤108 px) with no circular search button, no 2/107 pill and the × hidden, got ' + JSON.stringify(results.map));
 
   // --- 3. LOD y filtros: colección/estado/zona siempre resaltan, nunca ocultan ---
   expect(await setMapZoom(15), 'zoom 15 should apply');
   await sleep(800);
-  results.lod = await browser.evaluate(`({ glyphs: document.querySelectorAll('.search-zone-glyph').length, blobs: document.querySelectorAll('.search-zone-blob').length, markers: document.querySelectorAll('.leaflet-interactive').length, label: document.getElementById('verified-count-value')?.textContent || '' })`);
-  expect(results.lod.glyphs === allHeads && results.lod.blobs === allHeads && results.lod.markers === allHeads
-    && results.lod.label === `0 / ${totalTarget}`,
-    'near LOD should draw 110 blobs + 110 glyphs and keep 0/107 counter, got ' + JSON.stringify(results.lod));
+  results.lod = await browser.evaluate(`({ glyphs: document.querySelectorAll('.search-zone-glyph').length, blobs: document.querySelectorAll('.search-zone-blob').length, markers: document.querySelectorAll('.leaflet-interactive').length, verifiedPill: !!document.getElementById('verified-count') })`);
+  expect(results.lod.glyphs === allHeads && results.lod.blobs === allHeads && results.lod.markers === allHeads && results.lod.verifiedPill === false,
+    'near LOD should draw 110 blobs + 110 glyphs with no 2/107 pill on the map, got ' + JSON.stringify(results.lod));
   await setMapZoom(13.25);
   await sleep(500);
   // Colección Jernhoder (chip superior) resalta y atenúa; nunca borra.
   await browser.evaluate(`document.querySelector('.map-chips-row [data-map-collection="jernhode"]').click(), true`);
   await sleep(900);
-  results.collectionFocus = await browser.evaluate(`(() => ({ glyphs: document.querySelectorAll('.search-zone-glyph').length, dimmed: document.querySelectorAll('.search-zone-glyph.is-dimmed').length, pill: document.getElementById('map-focus-text')?.textContent || '' }))()`);
-  expect(results.collectionFocus.glyphs === allHeads && results.collectionFocus.dimmed === previewCount && /Jernhoder/.test(results.collectionFocus.pill),
-    'collection focus must keep all glyphs and dim only the other collection, got ' + JSON.stringify(results.collectionFocus));
-  await browser.evaluate(`document.getElementById('map-focus-clear').click(), true`);
-  await sleep(700);
+  results.collectionFocus = await browser.evaluate(`(() => ({ glyphs: document.querySelectorAll('.search-zone-glyph').length, dimmed: document.querySelectorAll('.search-zone-glyph.is-dimmed').length, pillHidden: document.getElementById('map-focus-pill')?.hidden, pill: document.getElementById('map-focus-text')?.textContent || '', filterChip: (document.getElementById('map-filters-btn')?.innerText || '').trim() }))()`);
+  expect(results.collectionFocus.glyphs === allHeads && results.collectionFocus.dimmed === previewCount && results.collectionFocus.pillHidden === true
+    && results.collectionFocus.pill === '' && results.collectionFocus.filterChip === 'Filtre',
+    'Jernhoder chip must dim the other collection with NO duplicate focus pill and NO Filtre (1), got ' + JSON.stringify(results.collectionFocus));
+  await browser.evaluate(`document.querySelector('.map-chips-row [data-map-collection="Alle"]').click(), true`);
+  await sleep(800);
+  // «Ikke funnet» también es un chip visible: sin pastilla duplicada ni contador.
+  await browser.evaluate(`document.querySelector('.map-chips-row [data-status="Ikke funnet"]').click(), true`);
+  await sleep(1000);
+  results.notFoundChip = await browser.evaluate(`({ chipActive: document.querySelector('.map-chips-row [data-status="Ikke funnet"]')?.classList.contains('active'), focusHidden: document.getElementById('map-focus-pill')?.hidden, filterChip: (document.getElementById('map-filters-btn')?.innerText || '').trim(), highlighted: document.querySelectorAll('.search-zone-glyph.is-highlighted').length })`);
+  expect(results.notFoundChip.chipActive && results.notFoundChip.focusHidden === true && results.notFoundChip.filterChip === 'Filtre'
+    && results.notFoundChip.highlighted === allHeads,
+    '«Ikke funnet» chip must filter without a duplicate pill or Filtre (1), got ' + JSON.stringify(results.notFoundChip));
+  await browser.evaluate(`document.querySelector('.map-chips-row [data-status="Ikke funnet"]').click(), true`);
+  await sleep(800);
   // Panel de filtros bajo demanda: colección HiddenHeads oculta la fila de zonas (<2 zonas).
   await browser.evaluate(`document.getElementById('map-filters-btn').click(), true`);
   await sleep(500);
@@ -248,9 +269,10 @@ try {
     'HiddenHeads (<2 zones) must hide the zone group in the panel, got ' + JSON.stringify(results.hiddenFilter));
   await browser.evaluate(`document.getElementById('filter-apply').click(), true`);
   await sleep(1100);
-  results.hiddenFocus = await browser.evaluate(`(() => ({ glyphs: document.querySelectorAll('.search-zone-glyph').length, highlighted: document.querySelectorAll('.search-zone-glyph.is-highlighted').length, pill: document.getElementById('map-focus-text')?.textContent || '', panelHidden: document.getElementById('filter-sheet')?.hidden }))()`);
-  expect(results.hiddenFocus.glyphs === allHeads && results.hiddenFocus.highlighted === previewCount && results.hiddenFocus.panelHidden,
-    'HiddenHeads focus should highlight its 7 glyphs without hiding others, got ' + JSON.stringify(results.hiddenFocus));
+  results.hiddenFocus = await browser.evaluate(`(() => ({ glyphs: document.querySelectorAll('.search-zone-glyph').length, highlighted: document.querySelectorAll('.search-zone-glyph.is-highlighted').length, pill: document.getElementById('map-focus-text')?.textContent || '', pillHidden: document.getElementById('map-focus-pill')?.hidden, filterChip: (document.getElementById('map-filters-btn')?.innerText || '').trim(), searchPillHidden: document.getElementById('map-search-pill')?.hidden, panelHidden: document.getElementById('filter-sheet')?.hidden }))()`);
+  expect(results.hiddenFocus.glyphs === allHeads && results.hiddenFocus.highlighted === previewCount && results.hiddenFocus.panelHidden
+    && results.hiddenFocus.pillHidden === false && results.hiddenFocus.filterChip === 'Filtre (1)' && results.hiddenFocus.searchPillHidden === true,
+    'HiddenHeads panel filter should highlight 7 glyphs, mark Filtre (1) and show a single focus pill, got ' + JSON.stringify(results.hiddenFocus));
   await browser.evaluate(`document.getElementById('map-focus-clear').click(), true`);
   await sleep(700);
   // Zona Gyland: el encuadre F16 sigue funcionando sin cajón inferior.
@@ -319,13 +341,49 @@ try {
     'the second tap after recentering should turn GPS off, got ' + JSON.stringify(results.gpsOffAgain));
 
   // --- 5. Buscador siempre visible: local, extrajero (Stavanger) y volver ---
-  await browser.evaluate(`(() => { const i = document.getElementById('map-search-input'); i.focus(); i.value = ${JSON.stringify(SEARCH_TERM)}; document.getElementById('map-search-submit').click(); return true; })()`);
+  await browser.evaluate(`(() => { const i = document.getElementById('map-search-input'); i.focus(); i.value = ${JSON.stringify(SEARCH_TERM)}; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); return true; })()`);
   const localPill = await browser.waitFor(`(() => { const p = document.getElementById('map-search-pill'); return p && !p.hidden && (document.getElementById('map-search-pill-text')?.textContent || '').includes(${JSON.stringify(SEARCH_TERM)}); })()`, 8000);
   await sleep(700);
-  results.localSearch = await browser.evaluate(`({ pill: document.getElementById('map-search-pill-text')?.textContent || '', glyphs: document.querySelectorAll('.search-zone-glyph').length, focusHidden: document.getElementById('map-focus-pill')?.hidden })`);
-  expect(localPill && results.localSearch.glyphs === allHeads, 'local map search should land on Gyland heads keeping all glyphs, got ' + JSON.stringify(results.localSearch));
-  await browser.evaluate(`document.getElementById('map-search-pill-close')?.click(); document.getElementById('map-focus-clear')?.click(); true`);
+  results.localSearch = await browser.evaluate(`({ pill: document.getElementById('map-search-pill-text')?.textContent || '', glyphs: document.querySelectorAll('.search-zone-glyph').length, focusHidden: document.getElementById('map-focus-pill')?.hidden, visiblePills: [document.getElementById('map-search-pill'), document.getElementById('map-focus-pill')].filter(el => el && !el.hidden).length })`);
+  expect(localPill && results.localSearch.glyphs === allHeads && results.localSearch.focusHidden === true && results.localSearch.visiblePills === 1,
+    'local map search should land on Gyland heads with ONE pill (no focus pill), got ' + JSON.stringify(results.localSearch));
+  await browser.evaluate(`document.getElementById('map-search-pill-close')?.click(); true`);
+  await sleep(600);
+  await browser.evaluate(`document.querySelector('.map-chips-row [data-map-collection="Alle"]').click(), true`);
   await sleep(700);
+  // F21-c · Buscar Sira: una sola pastilla «Sira · Jernhoder», 12 px bajo la cabecera y 0 solape con los chips.
+  await browser.evaluate(`(() => { const i = document.getElementById('map-search-input'); i.focus(); i.value = 'Sira'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await sleep(250);
+  results.siraTyped = await browser.evaluate(`({ clearHidden: document.getElementById('map-search-clear')?.hidden, clearDisplay: getComputedStyle(document.getElementById('map-search-clear')).display })`);
+  expect(results.siraTyped.clearHidden === false && results.siraTyped.clearDisplay !== 'none', 'map search × must show while typing, got ' + JSON.stringify(results.siraTyped));
+  await browser.evaluate(`document.getElementById('map-search-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); true`);
+  const siraReady = await browser.waitFor(`(() => { const p = document.getElementById('map-search-pill'); return p && !p.hidden && /Sira/.test(document.getElementById('map-search-pill-text')?.textContent || ''); })()`, 8000);
+  await sleep(600);
+  results.sira = await browser.evaluate(`(() => {
+    const sp = document.getElementById('map-search-pill');
+    const fp = document.getElementById('map-focus-pill');
+    const header = document.querySelector('.map-header');
+    const chips = document.querySelector('.map-chips-row');
+    const sr = sp?.getBoundingClientRect();
+    const cr = chips?.getBoundingClientRect();
+    const hr = header?.getBoundingClientRect();
+    return {
+      pillText: document.getElementById('map-search-pill-text')?.textContent || '',
+      focusHidden: fp?.hidden, visiblePills: [sp, fp].filter(el => el && !el.hidden).length,
+      gapHeader: sr && hr ? Math.round(sr.top - hr.bottom) : null,
+      gapChips: sr && cr ? Math.round(sr.top - cr.bottom) : null,
+      overlapChips: sr && cr ? Math.round(Math.max(0, Math.min(sr.bottom, cr.bottom) - Math.max(sr.top, cr.top))) : 0,
+      clearHidden: document.getElementById('map-search-clear')?.hidden, input: document.getElementById('map-search-input')?.value
+    };
+  })()`);
+  expect(siraReady && /Sira · Jernhoder/.test(results.sira.pillText) && results.sira.focusHidden === true && results.sira.visiblePills === 1
+    && results.sira.gapHeader >= 10 && results.sira.gapChips >= 10 && results.sira.overlapChips === 0
+    && results.sira.clearHidden === true && results.sira.input === '',
+    'Sira search must show ONE «Sira · Jernhoder» pill, ≥10 px below header/chips and 0 overlap, got ' + JSON.stringify(results.sira));
+  await browser.evaluate(`document.getElementById('map-search-pill-close')?.click(); true`);
+  await sleep(600);
+  await browser.evaluate(`document.querySelector('.map-chips-row [data-map-collection="Alle"]').click(), true`);
+  await sleep(600);
   await browser.evaluate(`(() => {
     const original = window.fetch;
     window.fetch = function (url) {
@@ -337,14 +395,16 @@ try {
     };
     const i = document.getElementById('map-search-input');
     i.value = 'Stavanger';
-    document.getElementById('map-search-submit').click();
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     return true;
   })()`);
   const noticeShown = await browser.waitFor(`(() => { const n = document.getElementById('map-search-notice'); return n && !n.hidden; })()`, 9000);
   await sleep(400);
-  results.globalSearch = await browser.evaluate(`({ notice: !document.getElementById('map-search-notice')?.hidden, title: document.getElementById('map-search-notice-title')?.textContent || '', glyphs: document.querySelectorAll('.search-zone-glyph').length, searchVisible: document.getElementById('map-search-input')?.getBoundingClientRect().width > 80 })`);
-  expect(noticeShown && results.globalSearch.notice && /Stavanger/.test(results.globalSearch.title) && results.globalSearch.searchVisible,
-    'a city without heads should keep the map clean and show the honest notice, got ' + JSON.stringify(results.globalSearch));
+  results.globalSearch = await browser.evaluate(`({ notice: !document.getElementById('map-search-notice')?.hidden, title: document.getElementById('map-search-notice-title')?.textContent || '', glyphs: document.querySelectorAll('.search-zone-glyph').length, searchVisible: document.getElementById('map-search-input')?.getBoundingClientRect().width > 300, focusHidden: document.getElementById('map-focus-pill')?.hidden, searchPillHidden: document.getElementById('map-search-pill')?.hidden, overlays: [document.getElementById('map-search-notice'), document.getElementById('map-search-pill'), document.getElementById('map-focus-pill')].filter(el => el && !el.hidden).length })`);
+  expect(noticeShown && results.globalSearch.notice && /Stavanger/.test(results.globalSearch.title) && results.globalSearch.searchVisible
+    && results.globalSearch.focusHidden === true && results.globalSearch.searchPillHidden === true && results.globalSearch.overlays === 1,
+    'a city without heads should show ONE honest notice with no stacked pills, got ' + JSON.stringify(results.globalSearch));
   await browser.evaluate(`document.getElementById('map-search-nearest').click(), true`);
   await browser.waitFor(`document.getElementById('map-search-notice').hidden`, 7000);
   await sleep(1000);

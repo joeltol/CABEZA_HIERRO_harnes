@@ -297,13 +297,26 @@ try {
       ratioViewport: +((map?.height || 0) / 844).toFixed(3),
       gpsButtons: document.querySelectorAll('#map-gps-controls button').length,
       offButton: !!document.getElementById('map-gps-off'),
-      gps: gps ? { w: Math.round(gps.width), h: Math.round(gps.height), bottom: Math.round(gps.bottom) } : null,
-      layer: layer ? { w: Math.round(layer.width), h: Math.round(layer.height), bottom: Math.round(layer.bottom) } : null,
-      searchVisible: !!document.getElementById('map-search-input') && document.getElementById('map-search-input').getBoundingClientRect().width > 80,
+      gps: gps ? { w: Math.round(gps.width), h: Math.round(gps.height), bottom: Math.round(gps.bottom), left: Math.round(gps.left), top: Math.round(gps.top), right: Math.round(gps.right) } : null,
+      layer: layer ? { w: Math.round(layer.width), h: Math.round(layer.height), bottom: Math.round(layer.bottom), left: Math.round(layer.left), top: Math.round(layer.top), right: Math.round(layer.right) } : null,
+      searchVisible: !!document.getElementById('map-search-input') && document.getElementById('map-search-input').getBoundingClientRect().width > 300,
       chips: Array.from(document.querySelectorAll('.map-chips-row .chip')).map(el => el.innerText.trim()),
       tabTop: Math.round(tab?.top || 0),
       focus: document.getElementById('map-focus-text')?.textContent || '',
-      pills: { count: document.getElementById('verified-count-value')?.textContent || '', weatherHidden: document.getElementById('weather-kart')?.hidden },
+      headerH: Math.round(header?.height || 0),
+      rows: document.querySelector('.map-header')?.children.length || 0,
+      rowClasses: Array.from(document.querySelector('.map-header')?.children || []).map(el => el.className),
+      submit: !!document.getElementById('map-search-submit'),
+      verified: !!document.getElementById('verified-count'),
+      clearHidden: document.getElementById('map-search-clear')?.hidden,
+      clearDisplay: getComputedStyle(document.getElementById('map-search-clear')).display,
+      weather: (() => {
+        const w = document.getElementById('weather-kart');
+        if (!w || w.hidden || getComputedStyle(w).display === 'none') return null;
+        const wr = w.getBoundingClientRect();
+        const ov = el => { const x = el.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(wr.right, x.right) - Math.max(wr.left, x.left)) * Math.max(0, Math.min(wr.bottom, x.bottom) - Math.max(wr.top, x.top))); };
+        return { text: w.textContent, t: Math.round(wr.top), b: Math.round(wr.bottom), l: Math.round(wr.left), r: Math.round(wr.right), w: Math.round(wr.width), h: Math.round(wr.height), overlapGps: ov(document.getElementById('map-gps-btn')), overlapLayer: ov(document.getElementById('toggle-map-layer')), overlapChips: ov(document.querySelector('.map-header')) };
+      })(),
       glyphs: document.querySelectorAll('.search-zone-glyph').length
     };
   })()`);
@@ -316,7 +329,68 @@ try {
   expect(results.map.chips.join('|') === 'Alle|Jernhoder|Ikke funnet|Filtre' && results.map.searchVisible
     && /gyland/i.test(results.map.focus) && results.map.glyphs === allPoints.length,
     'the map should keep the search/filters from Utforsk, with always-visible search and clean chips, got ' + JSON.stringify(results.map));
+  // F21-c · Cabecera de 2 filas (≤108 px), sin lupa circular exterior, sin contador 2/107 y × oculto.
+  expect(results.map.headerH <= 108 && results.map.headerH <= 112 && results.map.rows === 2
+    && results.map.rowClasses.join('|') === 'map-search-row|map-chips-row' && !results.map.submit && !results.map.verified
+    && results.map.clearHidden === true && results.map.clearDisplay === 'none',
+    'Kart header must be two compact rows (≤108 px) with no external search button, no 2/107 pill and the × hidden, got ' + JSON.stringify(results.map));
+  // F21-c · Clima discreto abajo a la izquierda: 0 solape con GPS/capas y ≥8 px sobre el tab bar.
+  expect(results.map.weather && /°C/.test(results.map.weather.text) && results.map.weather.l <= 20
+    && results.map.weather.b <= results.map.tabTop - 8 && results.map.weather.overlapGps === 0 && results.map.weather.overlapLayer === 0
+    && results.map.weather.overlapChips === 0,
+    'weather pill must sit bottom-left, 0 overlap with tab bar, GPS/layers and header, got ' + JSON.stringify({ weather: results.map.weather, gps: results.map.gps, layer: results.map.layer, tabTop: results.map.tabTop }));
   await browser.evaluate(`document.getElementById('map-focus-clear').click(), true`);
+  await sleep(600);
+
+  // F21-c · Chips superiores: Jernhoder / Ikke funnet NO generan pastilla duplicada ni Filtre (1).
+  await browser.evaluate(`document.querySelector('.map-chips-row [data-map-collection="jernhode"]').click(), true`);
+  await sleep(1200);
+  results.chipJernhoder = await browser.evaluate(`({ filterChip: (document.getElementById('map-filters-btn')?.innerText || '').trim(), focusHidden: document.getElementById('map-focus-pill')?.hidden, focusText: document.getElementById('map-focus-text')?.textContent || '', active: document.querySelector('.map-chips-row [data-map-collection="jernhode"]')?.classList.contains('active'), dimmed: document.querySelectorAll('.search-zone-glyph.is-dimmed').length, glyphs: document.querySelectorAll('.search-zone-glyph').length })`);
+  expect(results.chipJernhoder.active && results.chipJernhoder.focusHidden === true && results.chipJernhoder.focusText === ''
+    && results.chipJernhoder.filterChip === 'Filtre' && results.chipJernhoder.glyphs === allPoints.length && results.chipJernhoder.dimmed === previewPoints.length,
+    'clicking Jernhoder must highlight without a duplicate «Jernhoder ×» pill or Filtre (1), got ' + JSON.stringify(results.chipJernhoder));
+  await browser.evaluate(`document.querySelector('.map-chips-row [data-map-collection="jernhode"]').click(), true`);
+  await sleep(700);
+  await browser.evaluate(`document.querySelector('.map-chips-row [data-status="Ikke funnet"]').click(), true`);
+  await sleep(1100);
+  results.chipNotFound = await browser.evaluate(`({ filterChip: (document.getElementById('map-filters-btn')?.innerText || '').trim(), focusHidden: document.getElementById('map-focus-pill')?.hidden, focusText: document.getElementById('map-focus-text')?.textContent || '', active: document.querySelector('.map-chips-row [data-status="Ikke funnet"]')?.classList.contains('active'), highlighted: document.querySelectorAll('.search-zone-glyph.is-highlighted').length })`);
+  expect(results.chipNotFound.active && results.chipNotFound.focusHidden === true && results.chipNotFound.focusText === ''
+    && results.chipNotFound.filterChip === 'Filtre' && results.chipNotFound.highlighted === allPoints.length,
+    'clicking «Ikke funnet» must filter without a duplicate pill or Filtre (1), got ' + JSON.stringify(results.chipNotFound));
+  await browser.evaluate(`document.querySelector('.map-chips-row [data-status="Ikke funnet"]').click(), true`);
+  await sleep(700);
+
+  // F21-c · Buscar Sira: UNA sola pastilla, 12 px bajo la cabecera, 0 solape con los chips.
+  await browser.evaluate(`(() => { const i = document.getElementById('map-search-input'); i.focus(); i.value = 'Sira'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await sleep(300);
+  results.siraTyped = await browser.evaluate(`({ clearHidden: document.getElementById('map-search-clear')?.hidden, clearDisplay: getComputedStyle(document.getElementById('map-search-clear')).display })`);
+  expect(results.siraTyped.clearHidden === false && results.siraTyped.clearDisplay !== 'none', 'the map search × must appear when typing, got ' + JSON.stringify(results.siraTyped));
+  await browser.evaluate(`document.getElementById('map-search-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); true`);
+  const siraPillReady = await browser.waitFor(`(() => { const p = document.getElementById('map-search-pill'); return p && !p.hidden && /Sira/.test(document.getElementById('map-search-pill-text')?.textContent || ''); })()`, 8000);
+  await sleep(600);
+  results.sira = await browser.evaluate(`(() => {
+    const r = e => { const x = e?.getBoundingClientRect(); return x ? { t: Math.round(x.top), b: Math.round(x.bottom), l: Math.round(x.left), r: Math.round(x.right) } : null; };
+    const sp = document.getElementById('map-search-pill');
+    const fp = document.getElementById('map-focus-pill');
+    const header = document.querySelector('.map-header');
+    const chips = document.querySelector('.map-chips-row');
+    const sr = sp?.getBoundingClientRect();
+    const cr = chips?.getBoundingClientRect();
+    const hr = header?.getBoundingClientRect();
+    return {
+      pillVisible: !!sp && !sp.hidden, pillText: document.getElementById('map-search-pill-text')?.textContent || '',
+      focusHidden: fp?.hidden, visiblePills: [sp, fp].filter(el => el && !el.hidden).length,
+      gapHeader: sr && hr ? Math.round(sr.top - hr.bottom) : null,
+      gapChips: sr && cr ? Math.round(sr.top - cr.bottom) : null,
+      overlapChips: sr && cr ? Math.round(Math.max(0, Math.min(sr.bottom, cr.bottom) - Math.max(sr.top, cr.top))) : 0,
+      clearHidden: document.getElementById('map-search-clear')?.hidden, input: document.getElementById('map-search-input')?.value
+    };
+  })()`);
+  expect(siraPillReady && results.sira.pillVisible && /Sira · Jernhoder/.test(results.sira.pillText) && results.sira.focusHidden === true
+    && results.sira.visiblePills === 1 && results.sira.gapHeader >= 10 && results.sira.gapChips >= 10 && results.sira.overlapChips === 0
+    && results.sira.clearHidden === true && results.sira.input === '',
+    'searching Sira must show exactly one pill «Sira · Jernhoder» with ≥10 px and 0 overlap under the header/chips, got ' + JSON.stringify(results.sira));
+  await browser.evaluate(`document.getElementById('map-search-pill-close').click(), true`);
   await sleep(600);
 
   // GPS: permiso + posición, ciclo encender → centrar → apagar.
@@ -385,17 +459,19 @@ try {
       fabDisplay: sstyle ? sstyle.display : '',
       overlap: Math.round(overlap),
       dimmed: document.querySelectorAll('.search-zone-glyph.is-dimmed').length,
-      focusHidden: document.getElementById('map-focus-pill')?.hidden
+      focusHidden: document.getElementById('map-focus-pill')?.hidden,
+      weatherDisplay: getComputedStyle(document.getElementById('weather-kart')).display
     };
   })()`);
   expect(popupReady && results.ficha.screen.startsWith('03') && results.ficha.headId === firstCard.id && results.ficha.photo
     && results.ficha.name && results.ficha.zone && results.ficha.hike && results.ficha.save && results.ficha.close
-    && results.ficha.fabDisplay === 'none' && results.ficha.overlap === 0 && results.ficha.dimmed === 0 && results.ficha.focusHidden === true,
+    && results.ficha.fabDisplay === 'none' && results.ficha.overlap === 0 && results.ficha.dimmed === 0 && results.ficha.focusHidden === true
+    && results.ficha.weatherDisplay === 'none',
     'tapping an Utforsk card must jump cleanly to its ficha (photo/Let her/♡/×) with 0 overlap, got ' + JSON.stringify(results.ficha));
   await browser.evaluate(`document.querySelector('.leaflet-popup-close-button').click(), true`);
   await sleep(600);
-  results.fichaClosed = await browser.evaluate(`(() => { const stack = document.querySelector('.map-fab-stack'); const g = document.getElementById('map-gps-btn')?.getBoundingClientRect(); return { fabDisplay: stack ? getComputedStyle(stack).display : '', gpsBottom: Math.round(g?.bottom || 0), tabTop: Math.round(document.getElementById('tab-bar')?.getBoundingClientRect().top || 0), gpsW: document.getElementById('map-gps-btn')?.offsetWidth || 0 }; })()`);
-  expect(results.fichaClosed.fabDisplay !== 'none' && results.fichaClosed.gpsW === 44 && results.fichaClosed.gpsBottom <= results.fichaClosed.tabTop - 8,
+  results.fichaClosed = await browser.evaluate(`(() => { const stack = document.querySelector('.map-fab-stack'); const g = document.getElementById('map-gps-btn')?.getBoundingClientRect(); const w = document.getElementById('weather-kart'); return { fabDisplay: stack ? getComputedStyle(stack).display : '', gpsBottom: Math.round(g?.bottom || 0), tabTop: Math.round(document.getElementById('tab-bar')?.getBoundingClientRect().top || 0), gpsW: document.getElementById('map-gps-btn')?.offsetWidth || 0, weatherDisplay: getComputedStyle(w).display }; })()`);
+  expect(results.fichaClosed.fabDisplay !== 'none' && results.fichaClosed.weatherDisplay !== 'none' && results.fichaClosed.gpsW === 44 && results.fichaClosed.gpsBottom <= results.fichaClosed.tabTop - 8,
     'closing the ficha must restore the floating controls above the tab bar, got ' + JSON.stringify(results.fichaClosed));
 
   // --- 8. GPS lejos (>50 km): línea honesta y destacados ---
@@ -523,7 +599,7 @@ try {
     body: document.body.innerText
   }))()`);
   expect(results.profile.rows.join(',') === 'innstillinger,konto,om,personvern,profil-install'
-    && results.profile.guestCta && results.profile.version === 'Versjon: jernhoder-v42'
+    && results.profile.guestCta && results.profile.version === 'Versjon: jernhoder-v43'
     && results.profile.versionBottom <= results.profile.tabTop - 4 && results.profile.roleAccess === false
     && /Språk, ledetråder, kontrast og varsler/.test(results.profile.subs[0] || '')
     && !/pister|Sobri/i.test(results.profile.subs.join(' ') + ' ' + results.profile.body),

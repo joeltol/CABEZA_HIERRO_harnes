@@ -4818,13 +4818,16 @@ function computeConsensus(trail) {
     let catalogReady = false;
 
     function activeFilterCount() {
+      // F21-c: sólo filtros internos del panel (zona, acceso, colección fuera de
+      // los chips rápidos o estado «Funnet»). Jernhoder / «Ikke funnet» ya se ven
+      // en los chips superiores y no cuentan.
       let n = 0;
-      if (state.mapCollection && state.mapCollection !== 'Alle') n++;
+      if (state.mapCollection && state.mapCollection !== 'Alle' && state.mapCollection !== 'jernhode') n++;
       if (state.mapZone && state.mapZone !== 'Alle') n++;
-      if (state.statusFilter && state.statusFilter !== 'Alle') n++;
-      if (state.accessFilter && state.accessFilter !== 'Alle') n++;
-      if (state.maxKm != null) n++;
-      if (state.nearMe) n++;
+      if (state.statusFilter === 'Funnet') n++;
+      if (state.accessFilter && state.accessFilter !== 'Alle') {
+        if (!(state.screen === 'utforsk' && state.accessFilter === 'Lett')) n++;
+      }
       return n;
     }
 
@@ -5291,13 +5294,8 @@ function computeConsensus(trail) {
                   <div class="map-search-field">
                     ${icons.search}
                     <input type="search" id="map-search-input" placeholder="${t('map.searchPlaceOrHead')}" aria-label="${t('map.searchPlaceOrHead')}" autocomplete="off" enterkeyhint="search">
-                    <button class="map-search-clear" id="map-search-clear" type="button" aria-label="${t('map.searchClose')}" title="${t('map.searchClose')}">✕</button>
+                    <button class="map-search-clear" id="map-search-clear" type="button" hidden aria-label="${t('map.searchClose')}" title="${t('map.searchClose')}">✕</button>
                   </div>
-                  <button class="map-search-submit" id="map-search-submit" type="button" aria-label="${t('map.searchSubmit')}" title="${t('map.searchSubmit')}">${icons.search}</button>
-                </div>
-                <div class="map-meta-row">
-                  <span class="map-pill" id="verified-count">${icons.jernhoder}<span class="tabular" id="verified-count-value">${state.foundCount} / ${state.totalHeads}</span></span>
-                  <span class="map-pill weather-pill" id="weather-kart" hidden></span>
                 </div>
                 <div class="map-chips-row" role="group" aria-label="${t('explore.filters')}">
                   <button class="chip ${state.mapCollection === 'Alle' ? 'active' : ''}" type="button" data-map-collection="Alle" aria-pressed="${state.mapCollection === 'Alle'}">${t('filter.all')}</button>
@@ -5306,24 +5304,25 @@ function computeConsensus(trail) {
                   <button class="chip" id="map-filters-btn" type="button" aria-pressed="false">${icons.sliders}<span data-filter-label>${t('explore.filters')}</span></button>
                 </div>
               </div>
-              <div class="map-search-pill" id="map-search-pill" hidden>
-                <span id="map-search-pill-text"></span>
-                <button type="button" id="map-search-pill-close" aria-label="${t('map.searchClose')}" title="${t('map.searchClose')}">✕</button>
-              </div>
-              <div class="map-search-notice" id="map-search-notice" role="status" hidden>
-                <div class="map-search-notice-head">
-                  <b id="map-search-notice-title"></b>
-                  <button type="button" id="map-search-notice-close" aria-label="${t('map.searchClose')}" title="${t('map.searchClose')}">✕</button>
-                </div>
-                <p id="map-search-notice-body">${t('map.noHeadsHereMessage')}</p>
-                <button class="btn btn-primary btn-sm" type="button" id="map-search-nearest">${t('map.showNearestHeads')}</button>
-              </div>
-              <div class="map-focus-pill" id="map-focus-pill" hidden>
-                <span class="map-focus-text" id="map-focus-text"></span>
-                <button class="map-focus-clear" type="button" id="map-focus-clear" aria-label="${t('focus.clear')}" title="${t('focus.clear')}">✕</button>
-              </div>
               <div class="map-stage">
                 <div id="app-leaflet-map" class="map-canvas"></div>
+                <div class="map-search-pill" id="map-search-pill" hidden>
+                  <span id="map-search-pill-text"></span>
+                  <button type="button" id="map-search-pill-close" aria-label="${t('map.searchClose')}" title="${t('map.searchClose')}">✕</button>
+                </div>
+                <div class="map-search-notice" id="map-search-notice" role="status" hidden>
+                  <div class="map-search-notice-head">
+                    <b id="map-search-notice-title"></b>
+                    <button type="button" id="map-search-notice-close" aria-label="${t('map.searchClose')}" title="${t('map.searchClose')}">✕</button>
+                  </div>
+                  <p id="map-search-notice-body">${t('map.noHeadsHereMessage')}</p>
+                  <button class="btn btn-primary btn-sm" type="button" id="map-search-nearest">${t('map.showNearestHeads')}</button>
+                </div>
+                <div class="map-focus-pill" id="map-focus-pill" hidden>
+                  <span class="map-focus-text" id="map-focus-text"></span>
+                  <button class="map-focus-clear" type="button" id="map-focus-clear" aria-label="${t('focus.clear')}" title="${t('focus.clear')}">✕</button>
+                </div>
+                <span class="map-pill weather-pill map-weather-pill" id="weather-kart" hidden></span>
                 <div class="map-near-banner" id="map-near-banner" role="status" aria-live="polite" hidden>
                   <p id="map-near-text">${t('nearBarTitle')}</p>
                   <button class="map-near-open" type="button" id="map-near-open">${t('foundCta')}</button>
@@ -6069,7 +6068,7 @@ let leafletMap = null;
       const box = leafletMap.getContainer().getBoundingClientRect();
       const rect = el => { const r = el && el.getBoundingClientRect(); return r && r.height ? r : null; };
       let top = 24;
-      [rect(document.querySelector('.map-header')), rect(document.getElementById('map-search-pill')), rect(document.getElementById('map-focus-pill'))]
+      [rect(document.querySelector('.map-header')), rect(document.getElementById('map-search-pill')), rect(document.getElementById('map-search-notice')), rect(document.getElementById('map-focus-pill'))]
         .forEach(r => { if (r) top = Math.max(top, r.bottom - box.top + 12); });
       let bottom = 24;
       const nearBanner = rect(document.getElementById('map-near-banner'));
@@ -6187,6 +6186,7 @@ let leafletMap = null;
     function hideMapSearchPill() {
       const pill = document.getElementById('map-search-pill');
       if (pill) pill.hidden = true;
+      syncFocusPill();
     }
 
     function showMapSearchPill(place, collection) {
@@ -6195,11 +6195,13 @@ let leafletMap = null;
       if (!pill || !text) return;
       text.textContent = t('map.placeCollection', { place, collection });
       pill.hidden = false;
+      syncFocusPill();
     }
 
     function hideMapSearchNotice() {
       const notice = document.getElementById('map-search-notice');
       if (notice) notice.hidden = true;
+      syncFocusPill();
     }
 
     function showMapSearchNotice(place) {
@@ -6210,6 +6212,7 @@ let leafletMap = null;
       title.textContent = t('map.placeCollection', { place, collection: t('collection.hidden_head') });
       body.textContent = t('map.noHeadsHereMessage');
       notice.hidden = false;
+      syncFocusPill();
     }
 
     // Tarjeta/resultado de Utforsk: salto limpio al mapa, sin modo filtro.
@@ -6226,10 +6229,17 @@ let leafletMap = null;
       return true;
     }
 
+    function syncMapSearchClear() {
+      const input = document.getElementById('map-search-input');
+      const clear = document.getElementById('map-search-clear');
+      if (clear && input) clear.hidden = !input.value.trim();
+    }
+
     function closeMapSearchBar() {
       mapSearchOpen = false;
       const input = document.getElementById('map-search-input');
       if (input) { input.value = ''; input.blur(); }
+      syncMapSearchClear();
     }
 
     function openMapSearchBar() {
@@ -6237,6 +6247,7 @@ let leafletMap = null;
       if (!input) return;
       mapSearchOpen = true;
       input.focus();
+      syncMapSearchClear();
     }
 
     function headMatchesSearch(head, query) {
@@ -6386,21 +6397,36 @@ let leafletMap = null;
       if (heads.length) focusHeadsOnMap(heads, { fromTab: true, exact: true });
     }
 
+    // F21-c: la pastilla oscura sólo resume filtros que NO están ya visibles en
+    // los chips superiores; Jernhoder / «Ikke funnet» no la generan.
+    function hasFocusPill() {
+      if (searchFocusQuery()) return true;
+      if (state.mapZone && state.mapZone !== 'Alle') return true;
+      if (state.accessFilter && state.accessFilter !== 'Alle') return true;
+      if (state.mapCollection && state.mapCollection !== 'Alle' && state.mapCollection !== 'jernhode') return true;
+      if (state.statusFilter === 'Funnet') return true;
+      return false;
+    }
+
+    function mapSearchOverlayVisible() {
+      const searchPill = document.getElementById('map-search-pill');
+      const notice = document.getElementById('map-search-notice');
+      return Boolean((searchPill && !searchPill.hidden) || (notice && !notice.hidden));
+    }
+
     function focusLabel() {
       const parts = [];
       const search = searchFocusQuery();
       if (search) parts.push('"' + search + '"');
       if (state.mapZone && state.mapZone !== 'Alle') parts.push(state.mapZone);
-      if (state.mapCollection && state.mapCollection !== 'Alle') {
+      if (state.mapCollection && state.mapCollection !== 'Alle' && state.mapCollection !== 'jernhode') {
         parts.push(state.mapCollection === 'hidden_head' ? t('filter.hiddenHeads') : t('filter.ironHeads'));
       }
       if (state.statusFilter === 'Funnet') parts.push(t('filter.found'));
-      if (state.statusFilter === 'Ikke funnet') parts.push(t('filter.notFound'));
       if (state.accessFilter && state.accessFilter !== 'Alle') {
         const accessKeys = { 'Lett': 'access.easy', 'Sti og terreng': 'access.terrain', 'Krevende': 'access.demanding' };
         parts.push(t(accessKeys[state.accessFilter] || 'access.terrain'));
       }
-      if (state.nearMe) parts.push(t('filter.nearMe'));
       return parts.join(' · ');
     }
 
@@ -6408,7 +6434,8 @@ let leafletMap = null;
       const pill = document.getElementById('map-focus-pill');
       const text = document.getElementById('map-focus-text');
       if (!pill) return;
-      const active = hasActiveFocus();
+      // Nunca dos pastillas flotantes: con búsqueda/aviso activo manda la de búsqueda.
+      const active = hasFocusPill() && !mapSearchOverlayVisible();
       pill.hidden = !active;
       if (text) text.textContent = active ? focusLabel() : '';
     }
@@ -7763,7 +7790,7 @@ let leafletMap = null;
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v42';
+    const APP_VERSION_FALLBACK = 'jernhoder-v43';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -8300,7 +8327,8 @@ let leafletMap = null;
 
       const collectionButton = e.target.closest('[data-map-collection]');
       if (collectionButton) {
-        state.mapCollection = collectionButton.dataset.mapCollection;
+        const picked = collectionButton.dataset.mapCollection;
+        state.mapCollection = collectionButton.closest('.map-chips-row') && state.mapCollection === picked ? 'Alle' : picked;
         syncCollectionChips();
         applyChipStates();
         refreshMapFocus();
@@ -8320,7 +8348,8 @@ let leafletMap = null;
 
       const statusButton = e.target.closest('[data-status]');
       if (statusButton) {
-        state.statusFilter = statusButton.dataset.status;
+        const picked = statusButton.dataset.status;
+        state.statusFilter = statusButton.closest('.map-chips-row') && state.statusFilter === picked ? 'Alle' : picked;
         applyChipStates();
         refreshMapFocus();
         if (state.screen === 'utforsk') { exploreLimit = 8; applyHeadVisibility(); }
@@ -8642,6 +8671,10 @@ let leafletMap = null;
     });
 
     document.addEventListener('input', e => {
+      if (e.target.id === 'map-search-input') {
+        syncMapSearchClear();
+        return;
+      }
       if (e.target.id === 'distance-sim-slider') {
         if (state.gpsActive) return; // GPS overtar; simulatoren er skjult
         updateProximity(Number(e.target.value));
