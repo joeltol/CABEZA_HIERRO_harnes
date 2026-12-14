@@ -1,4 +1,4 @@
-
+﻿
     const icons = {
       search: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
       download: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
@@ -614,6 +614,7 @@
         'account.password': 'Passord (minst 8 tegn)',
         'account.cancel': 'Avbryt',
         'account.syncCard': 'Konto og synkronisering',
+        'account.role': 'Rolle',
         'account.syncNow': 'Synkroniser nå',
         'account.logout': 'Logg ut',
         'account.export': 'Eksporter data',
@@ -625,6 +626,15 @@
         'pilot.code': 'Tilgangskode',
         'pilot.unlock': 'Åpne',
         'pilot.invalid': 'Feil tilgangskode. Prøv igjen.',
+        'pilot.accountTitle': 'Har du pilotkonto?',
+        'pilot.accountText': 'Logg inn med pilot-, helper-, artist- eller admin-konto for å åpne uten kode.',
+        'pilot.accountEmail': 'E-post',
+        'pilot.accountPassword': 'Passord',
+        'pilot.accountSubmit': 'Logg inn med konto',
+        'pilot.accountError': 'Kontoen kunne ikke åpne piloten. Sjekk e-posten og passordet.',
+        'access.fieldMode': 'Feltmodus',
+        'access.admin': 'Admin',
+        'access.tools': 'Verktøy',
         'status.found': 'Funnet',
         'codes.transferPrompt': 'Overføringskode (f.eks. FH-4829):'
       },
@@ -777,6 +787,49 @@
       }
     }
 
+    // F19 · Login de cuenta desde la pantalla de «Lukket pilot»: un pilot,
+    // helper, artist o superadmin abre la app sin código (bypass automático).
+    async function submitPilotLogin() {
+      const emailEl = document.getElementById('pilot-login-email');
+      const passEl = document.getElementById('pilot-login-password');
+      const errEl = document.getElementById('pilot-login-error');
+      const btn = document.getElementById('pilot-login-submit');
+      const email = emailEl ? emailEl.value.trim() : '';
+      const password = passEl ? passEl.value : '';
+      if (errEl) errEl.hidden = true;
+      if (!email || password.length < 8) {
+        if (errEl) errEl.hidden = false;
+        return;
+      }
+      if (btn) btn.disabled = true;
+      try {
+        const data = await apiRequest('POST', '/auth/login', { email, password });
+        if (data && data.user) {
+          state.account.loggedIn = true;
+          state.account.email = data.user.email || email;
+          state.account.displayName = data.user.display_name || t('account.defaultName');
+          state.account.role = data.user.role || data.role || '';
+          state.account.capabilities = data.capabilities || data.user.capabilities || null;
+          accountForm = null;
+          transferNotice = null;
+          AppStorage.save();
+          await refreshConfigNow();
+          if (state.config.pilot_unlocked) {
+            showToast('Logget inn');
+            render('fade');
+            return;
+          }
+          try { await apiRequest('POST', '/auth/logout'); } catch {}
+          resetAccount();
+          if (errEl) errEl.hidden = false;
+        }
+      } catch (error) {
+        if (errEl) errEl.hidden = false;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
     // ---------- F10 · Instalar en pantalla de inicio + CTA de cuenta ----------
     let deferredInstallPrompt = null;
     if (typeof window !== 'undefined') {
@@ -921,6 +974,9 @@
         loggedIn: false,
         email: '',
         displayName: '',
+        // F19: rol y capacidades del usuario autenticado (los expone /auth/me).
+        role: '',
+        capabilities: null,
         syncStatus: 'idle', // idle | syncing | synced | error
         lastSyncAt: null
       },
@@ -1355,6 +1411,8 @@
       state.account.loggedIn = false;
       state.account.email = '';
       state.account.displayName = '';
+      state.account.role = '';
+      state.account.capabilities = null;
       state.account.syncStatus = 'idle';
       state.account.lastSyncAt = null;
       accountForm = null;
@@ -1433,12 +1491,26 @@
           state.account.loggedIn = true;
           state.account.email = me.user.email || '';
           state.account.displayName = me.user.display_name || '';
+          state.account.role = me.user.role || '';
+          state.account.capabilities = me.capabilities || me.user.capabilities || null;
           applySettings(me.settings);
           AppStorage.save();
+          refreshFromScreen('#account-card');
         }
       } catch (error) {
         if (error.code === 'unauthorized' || error.status === 401) resetAccount();
       }
+    }
+
+    // F19: refresca /config (pilot_unlocked + rol) tras iniciar sesión, para que
+    // un pilot/helper/artist/superadmin abra la app sin código de piloto.
+    async function refreshConfigNow() {
+      if (!isOnline()) return;
+      try {
+        const data = await apiRequest('GET', '/config');
+        state.config = mergeConfig(data);
+        try { localStorage.setItem(CONFIG_KEY, JSON.stringify(state.config)); } catch {}
+      } catch (error) { /* sin red: se conserva la config cacheada */ }
     }
 
     function accountStatusLabel() {
@@ -1622,10 +1694,164 @@
     }
     if (typeof window !== 'undefined') window.addEventListener('pagehide', flushEvents);
 
+    // ---------- F19 · Telemetría ligera App vs HTML (heartbeat 45 s) ----------
+    // device_id UUID anónimo + modo standalone/navegador + segundos activos
+    // (0-300 por pulso) + instalación. Solo mientras la pestaña está visible;
+    // envío final con sendBeacon al ocultar/cerrar. Silencioso offline/file://.
+    const TELEMETRY_DEVICE_KEY = 'jernhoder_device_id';
+    const TELEMETRY_INSTALLED_KEY = 'jernhoder_app_installed';
+    const TELEMETRY_HEARTBEAT_MS = 45000;
+    const TELEMETRY_ACTIVE_MAX = 300;
+    let telemetryTimer = null;
+    let telemetryLastSendAt = 0;
+    let telemetryBooted = false;
+
+    function telemetryStandalone() {
+      try {
+        if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+        if (navigator.standalone === true) return true;
+      } catch {}
+      return false;
+    }
+
+    function telemetryInstalled() {
+      let stored = false;
+      try { stored = localStorage.getItem(TELEMETRY_INSTALLED_KEY) === '1'; } catch {}
+      if (telemetryStandalone() || stored) {
+        if (!stored) {
+          try { localStorage.setItem(TELEMETRY_INSTALLED_KEY, '1'); } catch {}
+        }
+        return true;
+      }
+      return false;
+    }
+
+    function telemetryUuid() {
+      try {
+        if (window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+      } catch {}
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+        const r = (Math.random() * 16) | 0;
+        return (c === 'x' ? r : ((r & 0x3) | 0x8)).toString(16);
+      });
+    }
+
+    function telemetryDeviceId() {
+      let id = '';
+      try { id = localStorage.getItem(TELEMETRY_DEVICE_KEY) || ''; } catch {}
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) {
+        id = telemetryUuid();
+        try { localStorage.setItem(TELEMETRY_DEVICE_KEY, id); } catch {}
+      }
+      return id;
+    }
+
+    function telemetrySend(final) {
+      try {
+        if (location.protocol === 'file:') return false;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+        const now = Date.now();
+        const active = telemetryLastSendAt > 0
+          ? Math.max(0, Math.min(TELEMETRY_ACTIVE_MAX, Math.round((now - telemetryLastSendAt) / 1000)))
+          : 0;
+        telemetryLastSendAt = now;
+        const payload = {
+          device_id: telemetryDeviceId(),
+          mode: telemetryStandalone() ? 'app' : 'html',
+          active_seconds: active,
+          installed: telemetryInstalled()
+        };
+        const body = JSON.stringify(payload);
+        if (final && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+          try {
+            if (navigator.sendBeacon(apiBase() + '/telemetry', new Blob([body], { type: 'application/json' }))) return true;
+          } catch {}
+        }
+        fetch(apiBase() + '/telemetry', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+          credentials: 'same-origin',
+          keepalive: Boolean(final)
+        }).catch(() => {});
+        return true;
+      } catch { return false; }
+    }
+
+    function telemetryTick() {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      telemetrySend(false);
+    }
+
+    function telemetryStartTimer() {
+      if (telemetryTimer) clearInterval(telemetryTimer);
+      telemetryTimer = setInterval(telemetryTick, TELEMETRY_HEARTBEAT_MS);
+    }
+
+    function telemetryStopTimer() {
+      if (telemetryTimer) { clearInterval(telemetryTimer); telemetryTimer = null; }
+    }
+
+    function telemetryBoot() {
+      if (telemetryBooted) return;
+      telemetryBooted = true;
+      telemetryDeviceId();
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      telemetryLastSendAt = Date.now();
+      telemetrySend(false);
+      telemetryStartTimer();
+    }
+
+    function telemetryOnVisibility() {
+      if (!telemetryBooted) return;
+      if (document.visibilityState === 'hidden') {
+        telemetrySend(true);
+        telemetryStopTimer();
+        telemetryLastSendAt = 0;
+      } else {
+        telemetryLastSendAt = Date.now();
+        telemetrySend(false);
+        telemetryStartTimer();
+      }
+    }
+
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', telemetryOnVisibility);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', () => { if (telemetryLastSendAt > 0) telemetrySend(true); });
+      window.addEventListener('appinstalled', () => {
+        try { localStorage.setItem(TELEMETRY_INSTALLED_KEY, '1'); } catch {}
+        telemetrySend(false);
+      });
+      // Solo para pruebas/diagnóstico local; no contiene datos sensibles.
+      window.__jernhoderTelemetry = {
+        deviceId: telemetryDeviceId,
+        send: final => telemetrySend(Boolean(final)),
+        installed: telemetryInstalled,
+        standalone: telemetryStandalone
+      };
+    }
+
 
     function accountInitials() {
       const name = state.account.displayName || t('account.defaultName');
       return name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'JF';
+    }
+
+    // F19: accesos de rol en la PWA. Modo Campo para superadmin/artist/helper;
+    // Admin completo solo para superadmin. El resto no ve ningún acceso.
+    function accountRoleAccessHtml() {
+      const role = state.account.role || '';
+      const field = ['superadmin', 'artist', 'helper'].indexOf(role) !== -1;
+      const admin = role === 'superadmin';
+      if (!field && !admin) return '';
+      return `
+        <div class="account-role-block" id="account-role-access" data-role="${escapeHtml(role)}">
+          <span class="xs muted">${t('access.tools')}</span>
+          <div class="account-actions" style="margin-top:6px">
+            ${field ? `<a class="btn btn-secondary" id="account-field-mode" data-access="field-mode" href="./admin.html?field=1">${t('access.fieldMode')}</a>` : ''}
+            ${admin ? `<a class="btn btn-secondary" id="account-admin" data-access="admin" href="./admin.html">${t('access.admin')}</a>` : ''}
+          </div>
+        </div>`;
     }
 
     function accountSectionHtml() {
@@ -1655,6 +1881,8 @@
               <div class="avatar-circle">${accountInitials()}</div>
               <div style="flex:1;min-width:0"><b class="small">${escapeHtml(state.account.displayName || t('account.defaultName'))}</b><p class="xs muted">${escapeHtml(state.account.email)}</p></div>
             </div>
+            <p class="xs muted mt-2" id="account-role" data-role="${escapeHtml(state.account.role || '')}">${t('account.role')}: <b>${escapeHtml(state.account.role || 'user')}</b></p>
+            ${accountRoleAccessHtml()}
             <div class="account-actions">
               <button class="btn btn-secondary" id="account-sync-now">${t('account.syncNow')}</button>
               <button class="btn btn-secondary" id="account-logout">${t('account.logout')}</button>
@@ -1729,6 +1957,8 @@
             state.account.loggedIn = true;
             state.account.email = data.user.email || email.trim();
             state.account.displayName = data.user.display_name || name.trim() || t('account.defaultName');
+            state.account.role = data.user.role || data.role || '';
+            state.account.capabilities = data.capabilities || data.user.capabilities || null;
             state.account.syncStatus = 'idle';
             accountForm = null;
             transferNotice = null;
@@ -1736,6 +1966,10 @@
             refreshFromScreen('#account-card');
             showToast(reg ? 'Konto opprettet' : 'Logget inn');
             silentSync();
+            // F19: con rol pilot+ la puerta de piloto se abre sola al iniciar sesión.
+            refreshConfigNow().then(() => {
+              if (state.config.pilot_gate_enabled && state.config.pilot_unlocked) render('fade');
+            }).catch(() => {});
           }
         } catch (error) {
           showError(error.message || t('account.genericError'));
@@ -7406,7 +7640,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v38';
+    const APP_VERSION_FALLBACK = 'jernhoder-v39';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -7444,6 +7678,16 @@
               <input class="text-input" id="pilot-code" type="text" autocomplete="off" spellcheck="false" maxlength="64">
               <p class="xs" id="pilot-error" role="alert" style="color:var(--accent)" hidden>${t('pilot.invalid')}</p>
               <button class="btn btn-primary mt-3" id="pilot-unlock" type="button">${t('pilot.unlock')}</button>
+              <form class="pilot-account-form mt-4" id="pilot-login-form" novalidate>
+                <p class="small" style="font-weight:700">${t('pilot.accountTitle')}</p>
+                <p class="xs muted">${t('pilot.accountText')}</p>
+                <label class="field-label" for="pilot-login-email">${t('pilot.accountEmail')}</label>
+                <input class="text-input" id="pilot-login-email" type="email" autocomplete="username" inputmode="email" spellcheck="false" required>
+                <label class="field-label" for="pilot-login-password">${t('pilot.accountPassword')}</label>
+                <input class="text-input" id="pilot-login-password" type="password" autocomplete="current-password" required>
+                <p class="xs" id="pilot-login-error" role="alert" style="color:var(--accent)" hidden>${t('pilot.accountError')}</p>
+                <button class="btn btn-secondary mt-2" id="pilot-login-submit" type="submit">${t('pilot.accountSubmit')}</button>
+              </form>
             </div>
           </div>
         </section>`;
@@ -8008,6 +8252,8 @@
           resetAccount();
           refreshFromScreen('#account-card');
           showToast('Logget ut');
+          // F19: al cerrar sesión se reevalúa la puerta de piloto.
+          refreshConfigNow().then(() => render('fade')).catch(() => {});
         })();
         return;
       }
@@ -8365,6 +8611,13 @@
       });
     }
 
+    document.addEventListener('submit', event => {
+      if (event.target && event.target.id === 'pilot-login-form') {
+        event.preventDefault();
+        void submitPilotLogin();
+      }
+    });
+
     window.onload = function () {
       // F8: configuración (módulos + puerta de piloto) con caché offline; pinta
       // la app o la pantalla de desbloqueo antes de cargar datos del mapa.
@@ -8375,5 +8628,7 @@
       refreshAccount();
       fetchAchievements();
       applyLangToDom();
+      // F19: telemetría ligera (heartbeat 45 s + envío final al ocultar/cerrar).
+      telemetryBoot();
     };
   

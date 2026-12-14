@@ -62,13 +62,18 @@ Stier, føre og terreng er støtteinformasjon — ikke produktet.
 
 | Rolle | Kan | Kan ikke |
 |---|---|---|
-| `visitor` | se kart, finne verk, egen samling, melde funn | publisere, redigere, slette, se andres data |
-| `helper` | sende **forslag**: koordinater, foto, rapport, nytt verk i åpen kolleksjon | publisere, redigere, slette, eksportere (403) |
-| `artist` | alt `helper` kan + godkjenne/avvise forslag, opprette/korrigere verk, publisere, eksportere | endre roller/administrere brukere |
-| `admin` | alt `artist` kan + roller, kolleksjoner, sletting/gjenoppretting, revisjonslogg | — |
+| `user` | se kart, finne verk, egen samling, melde funn (bloqueado por `pilot_gate` mientras el piloto cerrado esté activo, salvo código) | publisere, redigere, slette, se andres data |
+| `pilot` | app completa durante «Lukket pilot» con bypass automático de `pilot_gate` al iniciar sesión | catálogo, Modo Campo, administración |
+| `helper` | Modo Campo: enviar **forslag** (koordinater, foto, rapport, nytt verk) + bypass de `pilot_gate` | publisere, redigere, slette, eksportere (403) |
+| `artist` | catálogo directo (verk, GPS, tekster, offisielle bilder), godkjenne/avvise forslag, eksportere + bypass de `pilot_gate` | brukere, roller, innstillinger, statistikk (403) |
+| `superadmin` | alt `artist` kan + brukere/roller, sletting/oppretting, `pilot_gate`, `features`, statistikk, revisjonslogg | — (aldri slette/degradere siste aktive `superadmin`) |
 
-Forslag fra `helper` er alltid `pending` til `artist`/`admin` godkjenner. Godkjenning
-bruker koordinater/foto direkte på verket; «nytt verk» opprettes som **kladd**.
+F19: `admin` → `superadmin` y `visitor` → `user` se migran en `009_roles_and_telemetry.sql`.
+Los forslag fra `helper` son siempre `pending` hasta que `artist`/`superadmin` los aprueba;
+la aprobación aplica coordenadas/foto sobre el verke y «nytt verk» se crea como **kladd**.
+El panel (`admin.html`) muestra KPIs de usuarios, PWA-installasjoner, App vs HTML,
+tiempo/días activos, concurrencia (3 min) y serie diaria de 14 días; la telemetría es
+anónima (`device_id` UUID, sin IP en claro).
 
 ---
 

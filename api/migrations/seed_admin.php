@@ -2,11 +2,15 @@
 declare(strict_types=1);
 
 /**
- * Seed idempotente del panel y del rol helper:
- *   - admin  : control total del archivo maestro.
- *   - artist : Christian; correcciones, moderación y publicación.
- *   - helper : entusiasta del piloto; SOLO puede enviar propuestas (never
- *              publica, edita ni borra: esas rutas responden 403).
+ * Seed idempotente del panel y de la jerarquía de 5 roles (F19):
+ *   - superadmin : Admin total (usuarios, roles, pilot_gate, features, stats,
+ *                  catálogo). Sustituye al antiguo rol `admin`.
+ *   - artist     : Christian; catálogo directo, fotos oficiales y bypass de
+ *                  pilot_gate. Sin usuarios ni configuración del sistema.
+ *   - helper     : entusiasta del piloto; SOLO propuestas de campo (nunca
+ *                  publica, edita ni borra) y bypass de pilot_gate.
+ *   - pilot      : app completa durante «Lukket pilot» (bypass de pilot_gate).
+ *   - user       : público general (bloqueado por pilot_gate salvo clave).
  *
  *   php api/migrations/seed_admin.php
  *
@@ -25,9 +29,11 @@ require_once __DIR__ . '/../lib/db.php';
 
 // Credenciales locales de prueba (documentadas en docs/F0-local.md).
 $accounts = [
-    ['email' => 'admin@jernhoder.local', 'password' => 'jernhoder-admin', 'name' => 'Christian Sunde', 'role' => 'admin'],
+    ['email' => 'admin@jernhoder.local', 'password' => 'jernhoder-admin', 'name' => 'Christian Sunde', 'role' => 'superadmin'],
     ['email' => 'artist@jernhoder.local', 'password' => 'jernhoder-artist', 'name' => 'Christian Sunde · artist', 'role' => 'artist'],
-    ['email' => 'helper@jernhoder.local', 'password' => 'jernhoder-helper', 'name' => 'Felthelper · pilot', 'role' => 'helper'],
+    ['email' => 'helper@jernhoder.local', 'password' => 'jernhoder-helper', 'name' => 'Felthelper · helper', 'role' => 'helper'],
+    ['email' => 'pilot@jernhoder.local', 'password' => 'jernhoder-pilot', 'name' => 'Pilot · Jernhoder', 'role' => 'pilot'],
+    ['email' => 'user@jernhoder.local', 'password' => 'jernhoder-user', 'name' => 'Utforsker', 'role' => 'user'],
 ];
 
 try {
@@ -58,7 +64,12 @@ try {
     }
 
     fwrite(STDOUT, sprintf(
-        "Seed admin OK · creadas: %d · actualizadas: %d\n  admin : admin@jernhoder.local / jernhoder-admin\n  artist: artist@jernhoder.local / jernhoder-artist\n  helper: helper@jernhoder.local / jernhoder-helper\n",
+        "Seed admin OK · creadas: %d · actualizadas: %d\n"
+        . "  superadmin: admin@jernhoder.local / jernhoder-admin\n"
+        . "  artist    : artist@jernhoder.local / jernhoder-artist\n"
+        . "  helper    : helper@jernhoder.local / jernhoder-helper\n"
+        . "  pilot     : pilot@jernhoder.local / jernhoder-pilot\n"
+        . "  user      : user@jernhoder.local / jernhoder-user\n",
         $created,
         $updated
     ));

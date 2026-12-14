@@ -431,6 +431,7 @@ window.__HH_I18N_EN = {
         'account.password': 'Password (at least 8 characters)',
         'account.cancel': 'Cancel',
         'account.syncCard': 'Account and sync',
+        'account.role': 'Role',
         'account.syncNow': 'Sync now',
         'account.logout': 'Sign out',
         'account.export': 'Export data',
@@ -442,6 +443,15 @@ window.__HH_I18N_EN = {
         'pilot.code': 'Access code',
         'pilot.unlock': 'Open',
         'pilot.invalid': 'Wrong access code. Try again.',
+        'pilot.accountTitle': 'Have a pilot account?',
+        'pilot.accountText': 'Sign in with a pilot, helper, artist or admin account to open without a code.',
+        'pilot.accountEmail': 'Email',
+        'pilot.accountPassword': 'Password',
+        'pilot.accountSubmit': 'Sign in with account',
+        'pilot.accountError': 'That account could not unlock the pilot. Check the email and password.',
+        'access.fieldMode': 'Field mode',
+        'access.admin': 'Admin',
+        'access.tools': 'Tools',
         'status.found': 'Found',
         'codes.transferPrompt': 'Transfer code (e.g. FH-4829):'
       };

@@ -2309,6 +2309,22 @@
     .pilot-lock-text { font-size: 13px; color: var(--muted); margin-top: 8px; }
     .pilot-lock-card .field-label { display: block; margin-top: 16px; }
     .pilot-lock-card .text-input { margin-top: 6px; }
+    /* F19: acceso con cuenta desde la puerta de piloto + accesos de rol. */
+    .pilot-account-form {
+      display: grid;
+      gap: 8px;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      text-align: left;
+    }
+    .pilot-account-form .field-label { margin-top: 4px; }
+    .pilot-account-form .text-input { margin-top: 0; }
+    .account-role-block {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+    }
     body.pilot-locked .tab-bar { display: none; }
 
     /* F9 · Filtros en modo highlight: nunca se ocultan cabezas, se resaltan. */

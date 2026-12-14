@@ -313,6 +313,30 @@
     .stats-table .num { text-align: right; font-variant-numeric: tabular-nums; }
     .stats-note { font-size: 12px; color: var(--muted); margin-top: 10px; }
 
+    /* F19 · KPIs, tabla diaria y gestión de usuarios */
+    body:not([data-role="superadmin"]) .superadmin-only { display: none !important; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 14px; }
+    .kpi-card { border: 1px solid var(--line-soft); border-radius: 14px; padding: 12px 14px; background: #fff; }
+    .kpi-card .kpi-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 800; }
+    .kpi-card .kpi-value { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .kpi-card .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+    .stats-section-title { font-size: 12px; font-weight: 800; margin-top: 18px; letter-spacing: 0.01em; }
+    .role-counts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+    .role-count { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(36, 61, 49, 0.07); color: var(--forest); font-weight: 700; }
+    .users-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+    .users-toolbar input[type="search"], .users-toolbar select, .modal-form input, .modal-form select {
+      font: inherit; font-size: 13px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink);
+    }
+    .users-toolbar input[type="search"] { flex: 1 1 200px; min-width: 160px; }
+    .users-table-wrap { overflow-x: auto; margin-top: 10px; }
+    .users-table { min-width: 820px; }
+    .users-table select.role-select { font: inherit; font-size: 12px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+    .users-table .user-actions { white-space: nowrap; }
+    .users-empty { padding: 18px; text-align: center; color: var(--muted); font-size: 13px; }
+    .modal-form { display: grid; gap: 8px; margin-top: 12px; text-align: left; }
+    .modal-form label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .modal-form .error-summary { margin-bottom: 4px; }
+
     /* F8 · Moduler & Pilot */
     .settings-grid { display: grid; gap: 8px; margin-top: 12px; }
     .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 12px; background: #fff; }
@@ -432,10 +456,11 @@
     <span class="mode-pill" id="mode-pill" data-mode="php">Live</span>
     <div class="topbar-actions">
       <button class="btn btn-quiet btn-sm" type="button" id="open-grunnlag" hidden>Prosjektgrunnlag</button>
-      <button class="btn btn-quiet btn-sm admin-only" type="button" id="open-stats">Statistikk</button>
+      <button class="btn btn-quiet btn-sm superadmin-only" type="button" id="open-users">Brukere</button>
+      <button class="btn btn-quiet btn-sm admin-only superadmin-only" type="button" id="open-stats">Statistikk</button>
       <button class="btn btn-quiet btn-sm" type="button" id="open-proposals" hidden>Forslag <span class="count" id="proposals-count">0</span></button>
       <button class="btn btn-quiet btn-sm admin-only" type="button" id="open-reviews" hidden>Vurderinger <span class="count" id="reviews-count">0</span></button>
-      <button class="btn btn-quiet btn-sm" type="button" id="open-modules" hidden>Moduler &amp; Pilot</button>
+      <button class="btn btn-quiet btn-sm superadmin-only" type="button" id="open-modules" hidden>Moduler &amp; Pilot</button>
       <button class="btn btn-quiet btn-sm admin-only" type="button" id="export-csv">CSV</button>
       <button class="btn btn-quiet btn-sm admin-only" type="button" id="export-geojson">GeoJSON</button>
       <button class="btn btn-quiet btn-sm admin-only" type="button" id="push-test">Send testvarsel</button>
@@ -471,8 +496,10 @@
       </form>
 
       <p class="auth-note" id="auth-note">
-        Logg inn med rolle <b>artist</b> eller <b>admin</b> (arkivet) eller <b>helper</b> (bare forslag fra felt).
-        Lokalt: <code>admin@jernhoder.local</code> / <code>jernhoder-admin</code> og
+        Logg inn med fem roller: <b>superadmin</b> (admin total), <b>artist</b> (katalog og offisielle bilder),
+        <b>helper</b> (feltforslag), <b>pilot</b> (app i lukket pilot) eller <b>user</b> (publikum).
+        Lokalt: <code>admin@jernhoder.local</code> / <code>jernhoder-admin</code>,
+        <code>artist@jernhoder.local</code> / <code>jernhoder-artist</code> og
         <code>helper@jernhoder.local</code> / <code>jernhoder-helper</code>.
       </p>
 
@@ -768,10 +795,82 @@
     </div>
   </dialog>
 
+  <dialog class="confirm wide" id="users-dialog" aria-labelledby="users-title">
+    <div class="confirm-body">
+      <h2 id="users-title">Brukere</h2>
+      <p>Registrerte kontoer, roller og telemetri (App vs HTML). Endringer krever superadmin.</p>
+      <div class="role-counts" id="users-role-counts"></div>
+      <div class="users-toolbar">
+        <input type="search" id="users-search" placeholder="Søk navn eller e-post …" aria-label="Søk bruker" autocomplete="off">
+        <select id="users-role-filter" aria-label="Filtrer på rolle">
+          <option value="">Alle roller</option>
+          <option value="superadmin">superadmin</option>
+          <option value="artist">artist</option>
+          <option value="helper">helper</option>
+          <option value="pilot">pilot</option>
+          <option value="user">user</option>
+        </select>
+        <button class="btn btn-primary btn-sm" type="button" id="users-create-open">Opprett bruker</button>
+        <button class="btn btn-secondary btn-sm" type="button" id="users-refresh">Oppdater</button>
+      </div>
+      <div class="users-table-wrap">
+        <table class="stats-table users-table" id="users-table">
+          <thead>
+            <tr><th>Navn</th><th>E-post</th><th>Rolle</th><th>Modo</th><th class="num">Funn</th><th class="num">Dager</th><th class="num">Tid</th><th>Sist sett</th><th></th></tr>
+          </thead>
+          <tbody id="users-body"></tbody>
+        </table>
+      </div>
+      <p class="stats-note" id="users-note"></p>
+    </div>
+    <div class="confirm-actions">
+      <button class="btn btn-secondary" type="button" id="users-close">Lukk</button>
+    </div>
+  </dialog>
+
+  <dialog class="confirm" id="user-create-dialog" aria-labelledby="user-create-title">
+    <div class="confirm-body">
+      <h2 id="user-create-title">Opprett bruker</h2>
+      <p>Velg ett av de fem rollene. Passordet lagres hashet med <code>password_hash</code>.</p>
+      <form class="modal-form" id="user-create-form" novalidate>
+        <div class="error-summary" id="user-create-error" role="alert" hidden></div>
+        <label for="user-create-name">Navn</label>
+        <input id="user-create-name" type="text" maxlength="80" autocomplete="off" required>
+        <label for="user-create-email">E-post</label>
+        <input id="user-create-email" type="email" autocomplete="off" required>
+        <label for="user-create-password">Passord (min. 8 tegn)</label>
+        <input id="user-create-password" type="password" minlength="8" autocomplete="new-password" required>
+        <label for="user-create-role">Rolle</label>
+        <select id="user-create-role">
+          <option value="user">user · Publikum</option>
+          <option value="pilot">pilot · App i lukket pilot</option>
+          <option value="helper">helper · Modo Campo (feltforslag)</option>
+          <option value="artist">artist · Katalog og offisielle bilder</option>
+          <option value="superadmin">superadmin · Admin total</option>
+        </select>
+        <div class="confirm-actions" style="padding:8px 0 0;justify-content:flex-start">
+          <button class="btn btn-primary" type="submit" id="user-create-submit">Opprett bruker</button>
+          <button class="btn btn-secondary" type="button" id="user-create-cancel">Avbryt</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="confirm" id="user-delete-dialog" aria-labelledby="user-delete-title">
+    <div class="confirm-body">
+      <h2 id="user-delete-title">Slette brukeren?</h2>
+      <p id="user-delete-text">Slettingen fjerner kontoen og alt tilknyttet innhold (sesjoner, funn, vurderinger, kode FH-XXXX, telemetrikoblinger). Kan ikke angres.</p>
+    </div>
+    <div class="confirm-actions">
+      <button class="btn btn-secondary" type="button" id="user-delete-cancel">Avbryt</button>
+      <button class="btn btn-danger" type="button" id="user-delete-confirm">Slett bruker</button>
+    </div>
+  </dialog>
+
   <dialog class="confirm wide" id="stats-dialog" aria-labelledby="stats-title">
     <div class="confirm-body">
       <h2 id="stats-title">Statistikk</h2>
-      <p>Resumen real desde <code>GET /api/admin/stats</code> (métricas de <code>head_metrics</code> recalculadas al pedirlo).</p>
+      <p>Tall fra <code>GET /api/admin/stats</code> (solo superadmin): registrering, PWA-installasjon, App vs HTML, brukstid, aktive nå og 14 dagers serie.</p>
       <div id="stats-body"></div>
       <p class="stats-note" id="stats-note"></p>
     </div>
@@ -848,14 +947,24 @@
         busy: false,
         mobileTab: 'felt',
         queueCount: 0,
-        helperHeadId: null
+        helperHeadId: null,
+        users: [],
+        usersCounts: {},
+        usersTotal: 0,
+        usersQuery: '',
+        usersRole: '',
+        userDeleteId: null
       };
 
       var IDB_NAME = 'jernhoder-felt';
       var IDB_STORE = 'queue';
 
       function isAdminRole() {
-        return Boolean(state.user) && (state.user.role === 'artist' || state.user.role === 'admin');
+        return Boolean(state.user) && (state.user.role === 'artist' || state.user.role === 'superadmin');
+      }
+
+      function isSuperadminRole() {
+        return Boolean(state.user) && state.user.role === 'superadmin';
       }
 
       function isHelperRole() {
@@ -914,7 +1023,7 @@
       }
 
       function hasStudioRole(user) {
-        return Boolean(user) && ['artist', 'admin', 'helper'].indexOf(user.role) !== -1;
+        return Boolean(user) && ['superadmin', 'artist', 'helper'].indexOf(user.role) !== -1;
       }
 
       /* ---------- Auth ---------- */
@@ -923,7 +1032,7 @@
         var me = await apiRequest('GET', '/me');
         if (!hasStudioRole(me && me.user)) {
           try { await apiRequest('POST', '/auth/logout'); } catch (e) { /* ignore */ }
-          throw new Error('Kontoen mangler rollen artist, admin eller helper.');
+          throw new Error('Kontoen mangler en rolle med tilgang til studio (superadmin, artist eller helper).');
         }
         state.user = me.user;
         await enterStudio();
@@ -1394,6 +1503,21 @@
           }).join('') + '</tr>';
         }).join('') + '</tbody></table>';
       }
+      function fmtMinutes(minutes) {
+        var value = Number(minutes) || 0;
+        return value >= 60 ? (Math.round(value / 6) / 10) + ' t' : value + ' min';
+      }
+      function fmtRelative(value) {
+        if (!value) return '–';
+        var iso = String(value).replace(' ', 'T');
+        var date = new Date(/Z$|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z');
+        if (isNaN(date.getTime())) return String(value);
+        var diff = Math.max(0, Math.round((Date.now() - date.getTime()) / 60000));
+        if (diff < 1) return 'nå';
+        if (diff < 60) return diff + ' min';
+        if (diff < 1440) return Math.round(diff / 60) + ' t';
+        return Math.round(diff / 1440) + ' d';
+      }
       async function renderStats() {
         var body = byId('stats-body');
         var note = byId('stats-note');
@@ -1407,22 +1531,80 @@
           return;
         }
         var totals = lastStats.totals || {};
+        var users = lastStats.users || {};
+        var roles = users.by_role || {};
+        var inst = lastStats.installations || {};
+        var avh = lastStats.app_vs_html || {};
+        var usage = lastStats.usage || {};
+        var conc = lastStats.concurrency || {};
+        var roleBreakdown = ['superadmin', 'artist', 'helper', 'pilot', 'user'].map(function (role) {
+          return role + ': ' + (Number(roles[role]) || 0);
+        }).join(' · ');
         var kpi = [
-          ['Registrerte brukere', totals.users],
+          {
+            id: 'stat-users-total', label: 'Registrerte', value: Number(users.total) || 0,
+            sub: roleBreakdown + ' · nye i dag: ' + (Number(users.new_today) || 0) + ' · 7 d: ' + (Number(users.new_7d) || 0) + ' · 30 d: ' + (Number(users.new_30d) || 0)
+          },
+          {
+            id: 'stat-installations', label: 'PWA-installasjoner', value: Number(inst.total) || 0,
+            sub: 'dispositivos únicos con la app instalada (installed_at / standalone)'
+          },
+          {
+            id: 'stat-app-vs-html', label: 'App vs HTML', value: (Number(avh.app_only_devices) || 0) + ' / ' + (Number(avh.html_only_devices) || 0),
+            sub: 'solo App / solo HTML · ambas: ' + (Number(avh.both_devices) || 0) + ' · sesiones App ' + (Number(avh.app_sessions) || 0) + ' · HTML ' + (Number(avh.html_sessions) || 0)
+          },
+          {
+            id: 'stat-installed-html', label: 'Tienen app pero usan HTML', value: Number(avh.installed_but_html) || 0,
+            sub: (Number(avh.installed_but_html_pct) || 0) + ' % de las instaladas siguen abriendo HTML'
+          },
+          {
+            id: 'stat-online-now', label: 'Activos ahora («a la vez»)', value: Number(conc.online_now) || 0,
+            sub: 'últimos ' + (Number(conc.window_seconds) || 180) + ' s · pico de hoy: ' + (Number(conc.peak_today) || 0) + ' · pico histórico: ' + (Number(conc.peak_all_time) || 0)
+          },
+          {
+            id: 'stat-usage', label: 'Tiempo de uso', value: fmtMinutes(usage.total_minutes),
+            sub: Math.round(Number(usage.total_active_seconds) || 0) + ' s totales · ' + (Number(usage.total_sessions) || 0) + ' sesiones · media ' + (usage.avg_minutes_per_session || 0) + ' min/sesión · ' + (usage.avg_minutes_per_day || 0) + ' min/día'
+          },
+          {
+            id: 'stat-days', label: 'Días activos', value: Number(usage.active_days) || 0,
+            sub: 'media ' + (usage.avg_active_days_per_user || 0) + ' días/usuario · usuarios con telemetría: ' + (Number(usage.active_users) || 0)
+          }
+        ];
+        var daily = Array.isArray(lastStats.daily) ? lastStats.daily : [];
+        var dailyRows = daily.map(function (day) {
+          return '<tr data-day="' + esc(day.date) + '">' +
+            '<td>' + esc(day.date) + '</td>' +
+            '<td class="num">' + (Number(day.active_users) || 0) + '</td>' +
+            '<td class="num">' + (Number(day.active_devices) || 0) + '</td>' +
+            '<td class="num">' + (Number(day.app_sessions) || 0) + '</td>' +
+            '<td class="num">' + (Number(day.html_sessions) || 0) + '</td>' +
+            '<td class="num">' + (Number(day.total_minutes) || 0) + '</td>' +
+            '<td class="num">' + (Number(day.peak_concurrent) || 0) + '</td></tr>';
+        }).join('');
+        var kpiHtml = '<div class="kpi-grid" id="stats-kpis">' + kpi.map(function (card) {
+          return '<div class="kpi-card" id="' + card.id + '">' +
+            '<div class="kpi-label">' + esc(card.label) + '</div>' +
+            '<div class="kpi-value">' + esc(String(card.value)) + '</div>' +
+            '<div class="kpi-sub">' + esc(card.sub) + '</div></div>';
+        }).join('') + '</div>';
+        var dailyHtml = '<p class="stats-section-title">Siste 14 dager</p>' +
+          '<div class="users-table-wrap"><table class="stats-table" id="stats-daily">' +
+          '<thead><tr><th>Dato</th><th class="num">Brukere</th><th class="num">Enheter</th><th class="num">App-økter</th><th class="num">HTML-økter</th><th class="num">Minutter</th><th class="num">Pico</th></tr></thead>' +
+          '<tbody id="stats-daily-body">' + (dailyRows || '<tr><td colspan="7" class="users-empty">Ingen data ennå.</td></tr>') + '</tbody></table></div>';
+        var section = function (title) {
+          return '<p class="stats-section-title">' + esc(title) + '</p>';
+        };
+        var legacyKpi = '<table class="stats-table"><tbody>' + [
           ['Jernhoder publisert', totals.published_heads],
           ['Totalt funn', totals.found],
           ['Visninger (aggregert)', totals.views],
           ['Anonyme hendelser', totals.events],
           ['Push-abonnementer aktive', totals.push_active],
           ['Ventende koordinater', totals.pending_coords]
-        ];
-        var section = function (title) {
-          return '<p class="auth-note" style="font-weight:700;margin-top:16px">' + esc(title) + '</p>';
-        };
-        body.innerHTML =
-          '<table class="stats-table"><tbody>' + kpi.map(function (pair) {
-            return '<tr><td>' + esc(pair[0]) + '</td><td class="num">' + Number(pair[1] || 0) + '</td></tr>';
-          }).join('') + '</tbody></table>' +
+        ].map(function (pair) {
+          return '<tr><td>' + esc(pair[0]) + '</td><td class="num">' + Number(pair[1] || 0) + '</td></tr>';
+        }).join('') + '</tbody></table>';
+        body.innerHTML = kpiHtml + dailyHtml +
           section('Mest besøkte') + statsRows(lastStats.top_visited || [], [
             { label: 'Jernhode', key: function (h) { return h.name; } },
             { label: 'Region', key: function (h) { return h.region_name; } },
@@ -1435,8 +1617,118 @@
             { label: 'Region', key: function (h) { return h.region_name; } },
             { label: 'Funn', num: true, key: function (h) { return h.found_count; } },
             { label: 'Konvertering %', num: true, key: function (h) { return h.conversion_rate; } }
-          ]);
+          ]) +
+          section('Arkiv') + legacyKpi;
         note.textContent = 'Oppdatert ' + ((lastStats.recompute && lastStats.recompute.computed_at) || 'nå') + '.';
+      }
+
+      /* ---------- F19 · Gestión de usuarios (solo superadmin) ---------- */
+      function roleSelectHtml(user) {
+        var roles = ['superadmin', 'artist', 'helper', 'pilot', 'user'];
+        return '<select class="role-select" data-user-role="' + esc(user.id) + '" aria-label="Rolle for ' + esc(user.name) + '">' +
+          roles.map(function (role) {
+            return '<option value="' + role + '"' + (user.role === role ? ' selected' : '') + '>' + role + '</option>';
+          }).join('') + '</select>';
+      }
+      function renderUsers() {
+        var counts = state.usersCounts || {};
+        byId('users-role-counts').innerHTML = ['superadmin', 'artist', 'helper', 'pilot', 'user'].map(function (role) {
+          return '<span class="role-count" data-role-count="' + role + '">' + role + ': ' + (Number(counts[role]) || 0) + '</span>';
+        }).join('');
+        var users = state.users || [];
+        var body = byId('users-body');
+        if (!users.length) {
+          body.innerHTML = '<tr><td colspan="9" class="users-empty">Ingen brukere matcher filteret.</td></tr>';
+        } else {
+          body.innerHTML = users.map(function (user) {
+            return '<tr data-user-row="' + esc(user.id) + '" data-user-email="' + esc(user.email) + '">' +
+              '<td>' + esc(user.name) + '</td>' +
+              '<td>' + esc(user.email) + '</td>' +
+              '<td>' + roleSelectHtml(user) + '</td>' +
+              '<td>' + esc(user.mode) + '</td>' +
+              '<td class="num">' + (Number(user.found_synced) || 0) + '</td>' +
+              '<td class="num">' + (Number(user.days_active) || 0) + '</td>' +
+              '<td class="num">' + (Number(user.usage_minutes) || 0) + ' min</td>' +
+              '<td>' + esc(fmtRelative(user.last_seen_at)) + '</td>' +
+              '<td class="user-actions"><button class="btn btn-danger btn-sm" type="button" data-user-delete="' + esc(user.id) + '" data-user-name="' + esc(user.name) + '">Slett</button></td>' +
+            '</tr>';
+          }).join('');
+        }
+        byId('users-note').textContent = 'Viser ' + users.length + ' av ' + (Number(state.usersTotal) || 0) + ' registrerte. Roller: superadmin, artist, helper, pilot, user.';
+      }
+      async function loadUsers() {
+        if (!isSuperadminRole()) return;
+        var params = [];
+        if (state.usersQuery) params.push('query=' + encodeURIComponent(state.usersQuery));
+        if (state.usersRole) params.push('role=' + encodeURIComponent(state.usersRole));
+        try {
+          var data = await apiRequest('GET', '/admin/users' + (params.length ? '?' + params.join('&') : ''));
+          state.users = (data && data.users) || [];
+          state.usersCounts = (data && data.by_role) || {};
+          state.usersTotal = Number(data && data.total) || 0;
+          renderUsers();
+        } catch (error) {
+          toast(error.message || 'Kunne ikke hente brukere');
+        }
+      }
+      async function openUsersDialog() {
+        if (!isSuperadminRole()) return;
+        byId('users-dialog').showModal();
+        await loadUsers();
+      }
+      async function createUserFromForm(event) {
+        event.preventDefault();
+        var err = byId('user-create-error');
+        err.hidden = true;
+        var payload = {
+          name: byId('user-create-name').value.trim(),
+          email: byId('user-create-email').value.trim(),
+          password: byId('user-create-password').value,
+          role: byId('user-create-role').value
+        };
+        var btn = byId('user-create-submit');
+        btn.disabled = true;
+        try {
+          var data = await apiRequest('POST', '/admin/users', payload);
+          byId('user-create-dialog').close();
+          byId('user-create-form').reset();
+          toast('Bruker opprettet: ' + ((data && data.user && data.user.email) || payload.email));
+          await loadUsers();
+        } catch (error) {
+          err.hidden = false;
+          err.textContent = error.message || 'Kunne ikke opprette brukeren';
+        } finally {
+          btn.disabled = false;
+        }
+      }
+      async function changeUserRole(userId, role) {
+        try {
+          await apiRequest('PATCH', '/admin/users/' + encodeURIComponent(userId) + '/role', { role: role });
+          toast('Rolle oppdatert');
+          await loadUsers();
+        } catch (error) {
+          toast(error.message || 'Kunne ikke endre rollen');
+          await loadUsers();
+        }
+      }
+      function askDeleteUser(userId, name) {
+        state.userDeleteId = userId;
+        byId('user-delete-text').textContent = (name ? '«' + name + '»' : 'Brukeren') +
+          ' blir slettet permanent sammen med sesjoner, funn, vurderinger, kode FH-XXXX og telemetrikoblinger. Dette kan ikke angres.';
+        byId('user-delete-dialog').showModal();
+      }
+      async function confirmDeleteUser() {
+        if (!state.userDeleteId) return;
+        var id = state.userDeleteId;
+        byId('user-delete-dialog').close();
+        try {
+          await apiRequest('DELETE', '/admin/users/' + encodeURIComponent(id));
+          toast('Brukeren er slettet');
+          state.userDeleteId = null;
+          await loadUsers();
+        } catch (error) {
+          toast(error.message || 'Kunne ikke slette brukeren');
+        }
       }
 
       /* ---------- Editor ---------- */
@@ -1748,11 +2040,10 @@
 
       /* ---------- F8 · Módulos & Pilot ---------- */
       function applyFeatureVisibility() {
-        if (!state.user || state.user.role === 'admin') return;
+        if (!state.user || state.user.role === 'superadmin') return;
         var features = state.features || {};
-        if (state.user.role === 'helper') return;
+        if (isHelperRole()) return;
         if (features.reviews === false) byId('open-reviews').hidden = true;
-        if (features.stats === false) byId('open-stats').hidden = true;
         if (features.push === false) byId('push-test').hidden = true;
         var enBlock = document.querySelector('#head-form details');
         if (enBlock) enBlock.hidden = features.i18n === false;
@@ -1767,7 +2058,7 @@
         } catch (error) { /* sin módulos: el panel sigue funcionando */ }
       }
       async function loadModules() {
-        if (!state.user || state.user.role !== 'admin') return;
+        if (!isSuperadminRole()) return;
         byId('open-modules').hidden = false;
         try {
           var data = await apiRequest('GET', '/admin/settings');
@@ -1845,7 +2136,7 @@
         byId('studio').hidden = false;
         byId('studio').focus();
         setMode();
-        var role = state.user ? state.user.role : 'visitor';
+        var role = state.user ? state.user.role : 'user';
         document.body.setAttribute('data-role', role);
         byId('logout-btn').hidden = false;
         byId('open-grunnlag').hidden = false;
@@ -1864,8 +2155,9 @@
           await listHeads();
         }
         await loadConfig();
-        if (state.user && state.user.role === 'admin') {
+        if (isSuperadminRole()) {
           await loadModules();
+          await loadUsers();
         }
         renderList();
         if (isAdminRole()) {
@@ -1925,6 +2217,41 @@
       byId('confirm-delete').addEventListener('click', confirmDelete);
 
       byId('open-stats').addEventListener('click', renderStats);
+
+      /* ---------- F19 · eventos de gestión de usuarios ---------- */
+      byId('open-users').addEventListener('click', openUsersDialog);
+      byId('users-close').addEventListener('click', function () { byId('users-dialog').close(); });
+      byId('users-refresh').addEventListener('click', loadUsers);
+      byId('users-search').addEventListener('input', function (e) {
+        state.usersQuery = e.target.value.trim();
+        clearTimeout(window.__usersDebounce);
+        window.__usersDebounce = setTimeout(loadUsers, 220);
+      });
+      byId('users-role-filter').addEventListener('change', function (e) {
+        state.usersRole = e.target.value;
+        loadUsers();
+      });
+      byId('users-create-open').addEventListener('click', function () {
+        byId('user-create-error').hidden = true;
+        byId('user-create-form').reset();
+        byId('user-create-dialog').showModal();
+        byId('user-create-name').focus();
+      });
+      byId('user-create-cancel').addEventListener('click', function () { byId('user-create-dialog').close(); });
+      byId('user-create-form').addEventListener('submit', createUserFromForm);
+      byId('users-body').addEventListener('change', function (e) {
+        var select = e.target.closest('[data-user-role]');
+        if (select) changeUserRole(select.getAttribute('data-user-role'), select.value);
+      });
+      byId('users-body').addEventListener('click', function (e) {
+        var del = e.target.closest('[data-user-delete]');
+        if (del) askDeleteUser(del.getAttribute('data-user-delete'), del.getAttribute('data-user-name'));
+      });
+      byId('user-delete-cancel').addEventListener('click', function () {
+        byId('user-delete-dialog').close();
+        state.userDeleteId = null;
+      });
+      byId('user-delete-confirm').addEventListener('click', confirmDeleteUser);
       byId('open-modules').addEventListener('click', function () { renderModules(); });
       byId('modules-close').addEventListener('click', function () { byId('modules-dialog').close(); });
       byId('modules-save').addEventListener('click', saveModules);

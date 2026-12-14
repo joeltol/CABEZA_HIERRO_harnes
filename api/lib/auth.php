@@ -161,6 +161,8 @@ function session_user(): ?array
 
     // last_seen_at: refresco barato, sin escritura extra por cada lectura.
     db_exec('UPDATE sessions SET last_seen_at = NOW() WHERE id = :id', ['id' => $row['session_id']]);
+    // F19: última actividad visible del usuario para la gestión de usuarios.
+    db_exec('UPDATE users SET last_seen_at = NOW() WHERE id = :id', ['id' => (int) $row['id']]);
 
     return [
         'id' => (int) $row['id'],

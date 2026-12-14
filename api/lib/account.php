@@ -8,15 +8,18 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/roles.php';
 
 /** Campos públicos de un usuario (nunca password_hash ni detalles de sesión). */
 function public_user(array $u): array
 {
+    $role = (string) $u['role'];
     return [
         'id' => (int) $u['id'],
         'email' => (string) $u['email'],
         'display_name' => (string) $u['display_name'],
-        'role' => (string) $u['role'],
+        'role' => $role,
+        'capabilities' => role_capabilities($role),
         'locale' => (string) $u['locale'],
         'preferred_lang' => (string) ($u['preferred_lang'] ?? 'no'),
         'push_optin' => (bool) $u['push_optin'],
@@ -224,7 +227,7 @@ function sync_merge_bucketlist(int $userId, mixed $items): array
  * Genera y guarda un código de traspaso de 6 caracteres alfanuméricos
  * (p. ej. FH4829, mostrado como FH-4829). TTL de 15 minutos y un solo uso.
  */
-function transfer_code_create(mixed $payload, string $ipHash): array
+function transfer_code_create(mixed $payload, string $ipHash, ?int $userId = null): array
 {
     $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin I/O/0/1 para evitar confusiones
     $max = strlen($alphabet) - 1;
@@ -238,9 +241,14 @@ function transfer_code_create(mixed $payload, string $ipHash): array
         $exists = db_one('SELECT code FROM transfer_codes WHERE code = :code', ['code' => $code]);
         if ($exists === null) {
             db_exec(
-                'INSERT INTO transfer_codes (code, payload, ip_hash, expires_at)
-                 VALUES (:code, :payload, :ip, NOW() + INTERVAL 15 MINUTE)',
-                ['code' => $code, 'payload' => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'ip' => $ipHash]
+                'INSERT INTO transfer_codes (code, payload, ip_hash, user_id, expires_at)
+                 VALUES (:code, :payload, :ip, :uid, NOW() + INTERVAL 15 MINUTE)',
+                [
+                    'code' => $code,
+                    'payload' => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'ip' => $ipHash,
+                    'uid' => $userId,
+                ]
             );
             return [
                 'code' => $code,

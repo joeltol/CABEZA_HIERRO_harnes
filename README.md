@@ -36,9 +36,16 @@ Cuentas locales (creadas por `seed_admin.php`):
 
 | Rol | Cuenta | Contraseña |
 |---|---|---|
-| `admin` | `admin@jernhoder.local` | `jernhoder-admin` |
+| `superadmin` | `admin@jernhoder.local` | `jernhoder-admin` |
 | `artist` | `artist@jernhoder.local` | `jernhoder-artist` |
 | `helper` | `helper@jernhoder.local` | `jernhoder-helper` |
+| `pilot` | `pilot@jernhoder.local` | `jernhoder-pilot` |
+| `user` | `user@jernhoder.local` | `jernhoder-user` |
+
+Jerarquía F19: `superadmin` (admin total) · `artist` (catálogo/fotos oficiales) ·
+`helper` (Modo Campo, propuestas) · `pilot` (app con bypass de `pilot_gate`) ·
+`user` (público, bloqueado por `pilot_gate` salvo código). El antiguo `admin` pasa a
+`superadmin` y `visitor` a `user` en la migración `009_roles_and_telemetry.sql`.
 
 Detalle del entorno y estructura portable a Domeneshop: [`docs/F0-local.md`](docs/F0-local.md).
 

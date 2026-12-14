@@ -1,7 +1,7 @@
-﻿// Service worker mínimo de Jernhoder.
+// Service worker mínimo de Jernhoder.
 // Navegación, código y datos: red primero (la app nunca se queda vieja) y caché como
 // respaldo sin conexión. Las imágenes siguen saliendo del caché para ahorrar datos.
-const CACHE = 'jernhoder-v38';
+const CACHE = 'jernhoder-v39';
 // Una red lenta no debe dejar la app en blanco ni congelar la carga: pasado este
 // tiempo se responde con la copia guardada.
 const NETWORK_TIMEOUT = 4500;
@@ -78,6 +78,9 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(request.url);
   if (url.origin !== location.origin) return;
+  // F19: la API nunca se cachea. /auth/me, /config y /me cambian con la sesión
+  // (rol, pilot_gate, telemetría); una copia vieja rompería el cambio de rol.
+  if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
     // Red primero. Sin red se sirve la propia URL pedida y, sólo si no hay copia,

@@ -1,7 +1,7 @@
 // Verificación de la API (F0 + F1 + F2 + F2.5 + F3 + F4) contra el entorno local ya arrancado.
 // Uso: node scripts/verify-api.mjs   (requiere `scripts/local-env.ps1 start`)
 import { spawnSync } from 'node:child_process';
-import { generateKeyPairSync, randomBytes } from 'node:crypto';
+import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 
 const BASE = process.env.API_BASE || 'http://127.0.0.1:8081';
 
@@ -32,6 +32,7 @@ const post = (path, body, cookie) => request('POST', path, { body, cookie });
 const put = (path, body, cookie) => request('PUT', path, { body, cookie });
 const delReq = (path, cookie) => request('DELETE', path, { cookie });
 const delBody = (path, body, cookie) => request('DELETE', path, { body, cookie });
+const patch = (path, body, cookie) => request('PATCH', path, { body, cookie });
 
 function sessionCookie(setCookie) {
   const match = /(jernhoder_session=[^;]+)/.exec(setCookie || '');
@@ -199,7 +200,7 @@ check('GET /me tras borrar 401', meAfterDelete.status === 401, meAfterDelete.sta
 // F2 · panel del artista: roles, CRUD, foto, audit_log y visibilidad
 // ---------------------------------------------------------------------------
 const adminLogin = await post('/api/auth/login', { email: 'admin@jernhoder.local', password: 'jernhoder-admin' });
-check('login admin (seed) con rol admin', adminLogin.status === 200 && adminLogin.json?.user?.role === 'admin', { status: adminLogin.status, user: adminLogin.json?.user });
+check('login superadmin (seed, antiguo admin) con rol superadmin', adminLogin.status === 200 && adminLogin.json?.user?.role === 'superadmin' && adminLogin.json?.capabilities?.admin === true, { status: adminLogin.status, user: adminLogin.json?.user });
 const adminCookie = sessionCookie(adminLogin.setCookie);
 
 const artistLogin = await post('/api/auth/login', { email: 'artist@jernhoder.local', password: 'jernhoder-artist' });
@@ -786,6 +787,329 @@ const backup = spawnSync(phpBin, ['-c', 'tools\\php\\php.ini', 'bin/backup-cron.
 let backupJson = null;
 try { backupJson = JSON.parse((backup.stdout || '').trim()); } catch {}
 check('backup-cron --dry-run funciona', backup.status === 0 && backupJson?.ok === true && backupJson.dry_run === true && backupJson.tables >= 10, { status: backup.status, stdout: (backup.stdout || '').slice(0, 200) });
+
+// ---------------------------------------------------------------------------
+// F19 · Jerarquía de 5 roles, gestión de usuarios y telemetría App vs HTML
+// ---------------------------------------------------------------------------
+const f19HeadId = heads.json.heads[0].id;
+const pilotSeed = await post('/api/auth/login', { email: 'pilot@jernhoder.local', password: 'jernhoder-pilot' });
+const pilotSeedCookie = sessionCookie(pilotSeed.setCookie);
+const userSeed = await post('/api/auth/login', { email: 'user@jernhoder.local', password: 'jernhoder-user' });
+const userSeedCookie = sessionCookie(userSeed.setCookie);
+check('login pilot (seed) con rol pilot', pilotSeed.status === 200 && pilotSeed.json?.user?.role === 'pilot', pilotSeed.status);
+check('login user (seed) con rol user', userSeed.status === 200 && userSeed.json?.user?.role === 'user', userSeed.status);
+
+// --- Matriz de roles: /auth/me, capacidades y accesos ---
+const anonMe = await get('/api/auth/me');
+check('GET /api/auth/me sin sesión: anónimo limpio', anonMe.status === 200 && anonMe.json?.authenticated === false && anonMe.json?.role === null && anonMe.json?.capabilities?.admin === false, anonMe.json);
+const adminMe = await get('/api/auth/me', adminCookie);
+check('GET /api/auth/me superadmin: rol + capacidades', adminMe.status === 200 && adminMe.json?.role === 'superadmin' && adminMe.json?.capabilities?.admin === true && adminMe.json?.capabilities?.field_mode === true && adminMe.json?.capabilities?.catalog_edit === true, adminMe.json);
+const artistMe = await get('/api/auth/me', artistCookie);
+check('GET /api/auth/me artist: campo y catálogo, sin admin', artistMe.json?.role === 'artist' && artistMe.json?.capabilities?.field_mode === true && artistMe.json?.capabilities?.catalog_edit === true && artistMe.json?.capabilities?.admin === false, artistMe.json);
+const helperMe = await get('/api/auth/me', helperCookie);
+check('GET /api/auth/me helper: campo y bypass, sin catálogo directo', helperMe.json?.role === 'helper' && helperMe.json?.capabilities?.field_mode === true && helperMe.json?.capabilities?.catalog_edit === false && helperMe.json?.capabilities?.admin === false, helperMe.json);
+const pilotMe = await get('/api/auth/me', pilotSeedCookie);
+check('GET /api/auth/me pilot: bypass de piloto, sin campo ni admin', pilotMe.json?.role === 'pilot' && pilotMe.json?.capabilities?.bypass_pilot === true && pilotMe.json?.capabilities?.field_mode === false && pilotMe.json?.capabilities?.admin === false, pilotMe.json);
+const userMe = await get('/api/auth/me', userSeedCookie);
+check('GET /api/auth/me user: sin bypass ni panel', userMe.json?.role === 'user' && userMe.json?.capabilities?.bypass_pilot === false && userMe.json?.capabilities?.admin === false && userMe.json?.capabilities?.field_mode === false, userMe.json);
+
+// --- Gestión de usuarios: solo superadmin ---
+const usersNoAuth = await get('/api/admin/users');
+check('GET /api/admin/users sin sesión 401', usersNoAuth.status === 401, usersNoAuth.status);
+for (const [label, cookie] of [['artist', artistCookie], ['helper', helperCookie], ['pilot', pilotSeedCookie], ['user', userSeedCookie]]) {
+  const denied = await get('/api/admin/users', cookie);
+  check(`GET /api/admin/users con ${label} → 403`, denied.status === 403 && denied.json?.error?.code === 'forbidden', denied.status);
+}
+const usersBase = await get('/api/admin/users', adminCookie);
+check('GET /api/admin/users superadmin: total, desglose 5 roles y listado', usersBase.status === 200
+  && typeof usersBase.json?.total === 'number'
+  && ['superadmin', 'artist', 'helper', 'pilot', 'user'].every(role => typeof usersBase.json?.by_role?.[role] === 'number')
+  && Array.isArray(usersBase.json?.users) && usersBase.json.users.some(u => u.email === 'admin@jernhoder.local' && u.role === 'superadmin'), usersBase.status);
+check('listado de usuarios trae métricas y modo', usersBase.json.users.every(u => 'found_synced' in u && 'days_active' in u && 'usage_minutes' in u && ['Solo App', 'Solo HTML', 'App + HTML', 'Sin actividad'].includes(u.mode)), usersBase.json.users?.[0]);
+
+// --- Protección del último superadmin activo ---
+const adminId = adminLogin.json.user.id;
+const demoteLast = await patch(`/api/admin/users/${adminId}/role`, { role: 'artist' }, adminCookie);
+check('degradar al último superadmin → 409 last_superadmin', demoteLast.status === 409 && demoteLast.json?.error?.code === 'last_superadmin', { status: demoteLast.status, json: demoteLast.json });
+const deleteLast = await delReq(`/api/admin/users/${adminId}`, adminCookie);
+check('borrar al último superadmin → 409 last_superadmin', deleteLast.status === 409 && deleteLast.json?.error?.code === 'last_superadmin', { status: deleteLast.status, json: deleteLast.json });
+const adminStill = await get('/api/auth/me', adminCookie);
+check('el último superadmin sigue activo y con rol superadmin', adminStill.json?.role === 'superadmin' && adminStill.json?.capabilities?.admin === true, adminStill.json?.role);
+const demoteLastPost = await post(`/api/admin/users/${adminId}/role`, { role: 'helper' }, adminCookie);
+check('POST role tampoco degrada al último superadmin', demoteLastPost.status === 409, demoteLastPost.status);
+
+// --- Alta de usuarios desde admin (validación + hash + rol) ---
+const f19Email = `f19-cascade-${runId}@example.com`;
+const f19Password = 'f19-pass-1234';
+const createUser = await post('/api/admin/users', { name: 'F19 Cascade', email: f19Email, password: f19Password, role: 'helper' }, adminCookie);
+const f19UserId = createUser.json?.user?.id;
+check('POST /api/admin/users crea usuario (201) con rol helper', createUser.status === 201 && createUser.json?.user?.role === 'helper' && createUser.json?.user?.id > 0, { status: createUser.status, json: createUser.json });
+const dupUser = await post('/api/admin/users', { name: 'F19 Dup', email: f19Email, password: 'otra-pass-123', role: 'user' }, adminCookie);
+check('POST /api/admin/users email duplicado → 409', dupUser.status === 409 && dupUser.json?.error?.code === 'email_taken', dupUser.status);
+const badRole = await post('/api/admin/users', { name: 'F19 Bad', email: `f19-bad-${runId}@example.com`, password: 'f19-pass-1234', role: 'admin' }, adminCookie);
+check('POST /api/admin/users rol inválido → 422', badRole.status === 422 && badRole.json?.error?.code === 'validation_failed', badRole.status);
+const weakPass = await post('/api/admin/users', { name: 'F19 Weak', email: `f19-weak-${runId}@example.com`, password: 'corta', role: 'user' }, adminCookie);
+check('POST /api/admin/users contraseña corta → 422', weakPass.status === 422, weakPass.status);
+const badEmail = await post('/api/admin/users', { name: 'F19 Mail', email: 'no-es-email', password: 'f19-pass-1234', role: 'user' }, adminCookie);
+check('POST /api/admin/users email inválido → 422', badEmail.status === 422, badEmail.status);
+
+// --- Cambio de rol (PATCH y POST) ---
+const rolePatch = await patch(`/api/admin/users/${f19UserId}/role`, { role: 'pilot' }, adminCookie);
+check('PATCH /admin/users/{id}/role cambia helper → pilot', rolePatch.status === 200 && rolePatch.json?.user?.role === 'pilot', rolePatch.json);
+const rolePost = await post(`/api/admin/users/${f19UserId}/role`, { role: 'user' }, adminCookie);
+check('POST /admin/users/{id}/role cambia pilot → user', rolePost.status === 200 && rolePost.json?.user?.role === 'user', rolePost.json);
+const badRoleChange = await patch(`/api/admin/users/${f19UserId}/role`, { role: 'dios' }, adminCookie);
+check('cambio de rol inválido → 422', badRoleChange.status === 422, badRoleChange.status);
+const roleArtistForbidden = await patch(`/api/admin/users/${f19UserId}/role`, { role: 'artist' }, artistCookie);
+check('artist no puede cambiar roles → 403', roleArtistForbidden.status === 403, roleArtistForbidden.status);
+const auditF19 = await get('/api/admin/audit', adminCookie);
+const f19AuditActions = (auditF19.json?.entries || []).map(entry => entry.action);
+check('auditoría registra alta y cambio de rol', f19AuditActions.includes('user.create') && f19AuditActions.includes('user.role'), f19AuditActions.slice(0, 8));
+
+// --- Matriz de permisos de catálogo/propuestas/estadísticas/ajustes ---
+const statsArtist = await get('/api/admin/stats', artistCookie);
+check('GET /admin/stats con artist → 403 (solo superadmin)', statsArtist.status === 403, statsArtist.status);
+const statsHelper = await get('/api/admin/stats', helperCookie);
+check('GET /admin/stats con helper → 403', statsHelper.status === 403, statsHelper.status);
+const statsPilot = await get('/api/admin/stats', pilotSeedCookie);
+check('GET /admin/stats con pilot → 403', statsPilot.status === 403, statsPilot.status);
+const statsUserDenied = await get('/api/admin/stats', userSeedCookie);
+check('GET /admin/stats con user → 403', statsUserDenied.status === 403, statsUserDenied.status);
+
+const artistCreate = await post('/api/admin/heads', { name: `F19 artist ${runId}`, region: 'knaben', zone: 'Knaben', latitude: 58.42, longitude: 6.92, published: false }, artistCookie);
+const artistHeadId = artistCreate.json?.head?.id;
+check('artist crea escultura directamente (201)', artistCreate.status === 201 && artistHeadId > 0, artistCreate.status);
+const artistUpdate = await put(`/api/admin/heads/${artistHeadId}`, { hint: 'Pista F19', latitude: 58.421, longitude: 6.921 }, artistCookie);
+check('artist edita coordenadas/textos (200)', artistUpdate.status === 200 && artistUpdate.json?.head?.hint === 'Pista F19' && Number(artistUpdate.json?.head?.latitude) === 58.421, artistUpdate.status);
+const artistPhotoGood = await put(`/api/admin/heads/${artistHeadId}`, { hint: 'Pista F19' }, artistCookie);
+check('artist mantiene edición tras cambios parciales', artistPhotoGood.status === 200, artistPhotoGood.status);
+const artistDelete = await delReq(`/api/admin/heads/${artistHeadId}`, artistCookie);
+check('artist borra (soft delete) su obra de prueba', artistDelete.status === 200 && artistDelete.json?.deleted === true, artistDelete.status);
+
+const f19_helperHeads = await get('/api/admin/heads', helperCookie);
+check('helper sigue sin acceso directo a cabezas (403)', f19_helperHeads.status === 403, f19_helperHeads.status);
+const helperUserAdmin = await post('/api/admin/users', { name: 'No', email: 'no@example.com', password: 'no-pass-1234', role: 'user' }, helperCookie);
+check('helper no puede crear usuarios (403)', helperUserAdmin.status === 403, helperUserAdmin.status);
+const helperProposal = await post('/api/helper/proposals', { type: 'report', head_id: f19HeadId, note: 'F19 reporte de campo' }, helperCookie);
+check('helper envía propuesta de campo (201)', helperProposal.status === 201 && helperProposal.json?.proposal?.status === 'pending', helperProposal.status);
+const pilotHeads = await get('/api/admin/heads', pilotSeedCookie);
+check('pilot no accede al catálogo admin (403)', pilotHeads.status === 403, pilotHeads.status);
+const pilotProposal = await post('/api/helper/proposals', { type: 'report', head_id: f19HeadId, note: 'F19 pilot' }, pilotSeedCookie);
+check('pilot no puede proponer en Modo Campo (403)', pilotProposal.status === 403, pilotProposal.status);
+const userProposal = await post('/api/helper/proposals', { type: 'report', head_id: f19HeadId, note: 'F19 user' }, userSeedCookie);
+check('user no puede proponer en Modo Campo (403)', userProposal.status === 403, userProposal.status);
+const pilotSettings = await get('/api/admin/settings', pilotSeedCookie);
+check('pilot no accede a ajustes del sistema (403)', pilotSettings.status === 403, pilotSettings.status);
+const pilotDeleteHead = await delReq(`/api/admin/heads/${reviewHeadId}`, pilotSeedCookie);
+check('pilot no puede borrar obras oficiales (403)', pilotDeleteHead.status === 403, pilotDeleteHead.status);
+
+// --- Bypass de pilot_gate por rol (con la puerta cerrada de verdad) ---
+const gateF19 = await put('/api/admin/settings', { pilot_gate_enabled: true }, adminCookie);
+check('F19: activar pilot_gate con superadmin', gateF19.status === 200 && gateF19.json?.settings?.pilot_gate_enabled === true, gateF19.status);
+const gatedAnon = await get('/api/heads');
+const gatedUser = await get('/api/heads', userSeedCookie);
+const gatedPilot = await get('/api/heads', pilotSeedCookie);
+const gatedPilotCfg = await request('GET', '/api/config', { cookie: pilotSeedCookie });
+const gatedUserCfg = await request('GET', '/api/config', { cookie: userSeedCookie });
+const gatedHelper = await get('/api/heads', helperCookie);
+const gatedArtist = await get('/api/heads', artistCookie);
+const gatedSuper = await get('/api/heads', adminCookie);
+check('pilot_gate cerrado: anónimo 403', gatedAnon.status === 403 && gatedAnon.json?.error?.code === 'pilot_locked', gatedAnon.status);
+check('pilot_gate cerrado: user 403', gatedUser.status === 403, gatedUser.status);
+check('pilot_gate cerrado: pilot 200 (bypass automático)', gatedPilot.status === 200, gatedPilot.status);
+check('pilot_gate cerrado: helper 200 (bypass automático)', gatedHelper.status === 200, gatedHelper.status);
+check('pilot_gate cerrado: artist 200 (bypass automático)', gatedArtist.status === 200, gatedArtist.status);
+check('pilot_gate cerrado: superadmin 200', gatedSuper.status === 200, gatedSuper.status);
+check('/config refleja pilot_unlocked y rol para pilot/user', gatedPilotCfg.json?.pilot_unlocked === true && gatedPilotCfg.json?.role === 'pilot' && gatedUserCfg.json?.pilot_unlocked === false && gatedUserCfg.json?.role === 'user', { pilot: gatedPilotCfg.json, user: gatedUserCfg.json });
+const gatedMePilot = await get('/api/auth/me', pilotSeedCookie);
+check('/auth/me pilot con puerta cerrada: pilot_unlocked=true', gatedMePilot.json?.pilot_unlocked === true && gatedMePilot.json?.role === 'pilot', gatedMePilot.json);
+const telemetryGated = await request('POST', '/api/telemetry', { body: { device_id: randomUUID(), mode: 'html', active_seconds: 1 } });
+check('POST /api/telemetry sigue siendo público con pilot_gate cerrado', telemetryGated.status === 200, telemetryGated.status);
+const gateRestoreF19 = await put('/api/admin/settings', { pilot_gate_enabled: false }, adminCookie);
+check('F19: restaurar pilot_gate abierto', gateRestoreF19.status === 200 && gateRestoreF19.json?.settings?.pilot_gate_enabled === false, gateRestoreF19.status);
+
+// --- Telemetría vinculada al usuario + modos en la gestión ---
+const f19Login = await post('/api/auth/login', { email: f19Email, password: f19Password });
+const f19Cookie = sessionCookie(f19Login.setCookie);
+check('usuario creado desde admin puede iniciar sesión', f19Login.status === 200 && f19Login.json?.user?.role === 'user' && Boolean(f19Cookie), f19Login.status);
+
+// Datos para la cascada: hallazgo, bucketlist, ajustes, valoración, código FH y telemetría.
+const cascadeSync = await post('/api/sync', {
+  visits: [{ head_slug: 'red-001', source: 'manual', found_at: new Date().toISOString() }],
+  bucketlist: [{ client_id: `f19-${runId}`, title: 'F19 bucket item', done: false }],
+  user_settings: { auto_hints: true, f19: true }
+}, f19Cookie);
+check('sync del usuario F19 guarda hallazgo y bucketlist', cascadeSync.status === 200 && (cascadeSync.json?.visits || []).some(v => v.head_slug === 'red-001') && (cascadeSync.json?.bucketlist || []).length >= 1, cascadeSync.status);
+const cascadeTransfer = await post('/api/transfer/create', { visits: [{ head_slug: 'red-001', found_at: new Date().toISOString() }] }, f19Cookie);
+const cascadeCode = cascadeTransfer.json?.code;
+check('usuario F19 crea código FH-XXXX (201)', cascadeTransfer.status === 201 && Boolean(cascadeCode), cascadeTransfer.status);
+const cascadeReview = await request('POST', '/api/reviews', {
+  body: { head_slug: 'red-001', ratings: { area: 5, difficulty: 3, accessibility: 4, distance: 2 } },
+  headers: { 'X-Forwarded-For': `203.0.${ipSeed}.77` },
+  cookie: f19Cookie
+});
+const cascadeReviewId = cascadeReview.json?.review?.id;
+check('usuario F19 crea valoración', cascadeReview.status === 201 && Boolean(cascadeReviewId), cascadeReview.status);
+const f19Device = randomUUID();
+const cascadePulse = await request('POST', '/api/telemetry', { body: { device_id: f19Device, mode: 'app', active_seconds: 60, installed: true }, cookie: f19Cookie });
+check('pulso de telemetría con sesión vincula usuario y modo', cascadePulse.status === 200 && cascadePulse.json?.recorded?.user_linked === true && cascadePulse.json?.recorded?.mode === 'app', cascadePulse.json);
+
+const f19UserRow = (await get(`/api/admin/users?query=${encodeURIComponent(f19Email)}`, adminCookie)).json?.users?.[0];
+check('gestión de usuarios: hallazgos, días, tiempo y modo Solo App', Boolean(f19UserRow)
+  && f19UserRow.found_synced >= 1 && f19UserRow.days_active >= 1 && f19UserRow.active_seconds >= 60
+  && f19UserRow.mode === 'Solo App' && f19UserRow.mode_key === 'app', f19UserRow);
+const filteredHelper = await get('/api/admin/users?role=helper', adminCookie);
+check('filtro por rol helper devuelve solo helper', filteredHelper.status === 200 && (filteredHelper.json?.users || []).every(u => u.role === 'helper') && (filteredHelper.json?.users || []).length >= 1, filteredHelper.status);
+const filteredQuery = await get(`/api/admin/users?query=${encodeURIComponent(f19Email)}&role=pilot`, adminCookie);
+check('filtro texto + rol combinados', filteredQuery.status === 200 && (filteredQuery.json?.users || []).length === 0, filteredQuery.status);
+const noneEmail = `f19-none-${runId}@example.com`;
+const noneCreate = await post('/api/admin/users', { name: 'F19 Sin Actividad', email: noneEmail, password: 'f19-pass-1234', role: 'user' }, adminCookie);
+check('alta de usuario sin telemetría', noneCreate.status === 201 && noneCreate.json?.user?.id > 0, noneCreate.status);
+const noActivityUser = (await get(`/api/admin/users?query=${encodeURIComponent(noneEmail)}`, adminCookie)).json?.users?.[0];
+check('usuario sin telemetría → modo Sin actividad', noActivityUser && noActivityUser.mode === 'Sin actividad' && noActivityUser.days_active === 0 && noActivityUser.mode_key === 'none', noActivityUser);
+const delNone = await delReq(`/api/admin/users/${noneCreate.json.user.id}`, adminCookie);
+check('limpieza: usuario sin actividad borrado', delNone.status === 200 && delNone.json?.deleted === true, delNone.status);
+
+// --- Resto de modos: Solo HTML y App + HTML ---
+async function createF19User(suffix, role = 'user') {
+  const email = `f19-${suffix}-${runId}@example.com`;
+  const created = await post('/api/admin/users', { name: `F19 ${suffix}`, email, password: 'f19-pass-1234', role }, adminCookie);
+  return { email, id: created.json?.user?.id, status: created.status };
+}
+const htmlUser = await createF19User('html');
+const htmlLogin = await post('/api/auth/login', { email: htmlUser.email, password: 'f19-pass-1234' });
+const htmlPulse = await request('POST', '/api/telemetry', { body: { device_id: randomUUID(), mode: 'html', active_seconds: 20 }, cookie: sessionCookie(htmlLogin.setCookie) });
+const htmlRow = (await get(`/api/admin/users?query=${encodeURIComponent(htmlUser.email)}`, adminCookie)).json?.users?.[0];
+check('modo Solo HTML detectado en gestión de usuarios', htmlPulse.status === 200 && htmlRow?.mode === 'Solo HTML' && htmlRow?.mode_key === 'html', htmlRow);
+const bothUser = await createF19User('both');
+const bothLogin = await post('/api/auth/login', { email: bothUser.email, password: 'f19-pass-1234' });
+const bothCookie = sessionCookie(bothLogin.setCookie);
+const bothDevice = randomUUID();
+await request('POST', '/api/telemetry', { body: { device_id: bothDevice, mode: 'app', active_seconds: 10, installed: true }, cookie: bothCookie });
+await request('POST', '/api/telemetry', { body: { device_id: bothDevice, mode: 'html', active_seconds: 10 }, cookie: bothCookie });
+const bothRow = (await get(`/api/admin/users?query=${encodeURIComponent(bothUser.email)}`, adminCookie)).json?.users?.[0];
+check('modo App + HTML detectado en gestión de usuarios', bothRow?.mode === 'App + HTML' && bothRow?.mode_key === 'both' && bothRow?.active_seconds >= 20, bothRow);
+
+// --- Borrado atómico en cascada ---
+const statsBeforeDelete = (await get('/api/admin/stats', adminCookie)).json;
+const reviewsBeforeDelete = await get('/api/admin/reviews?status=approved', adminCookie);
+const hadReview = (reviewsBeforeDelete.json?.reviews || []).some(r => r.id === cascadeReviewId);
+const deleteCascade = await delReq(`/api/admin/users/${f19UserId}`, adminCookie);
+check('DELETE /admin/users/{id} borra usuario y devuelve cascada', deleteCascade.status === 200 && deleteCascade.json?.deleted === true, { status: deleteCascade.status, json: deleteCascade.json });
+const cascaded = deleteCascade.json?.cascaded || {};
+check('cascada borra sesiones, hallazgos, valoraciones, bucketlist, ajustes, consentimientos y códigos FH', cascaded.sessions >= 1 && cascaded.visits >= 1 && cascaded.reviews >= 1 && cascaded.bucketlist >= 1 && cascaded.user_settings >= 1 && cascaded.consents >= 1 && cascaded.transfer_codes >= 1, cascaded);
+check('cascada desvincula telemetría (dispositivo y uso)', cascaded.telemetry_devices_unlinked >= 1 && cascaded.telemetry_usage_unlinked >= 1, cascaded);
+const auditDelete = await get('/api/admin/audit', adminCookie);
+check('auditoría registra user.delete del usuario borrado', (auditDelete.json?.entries || []).some(e => e.action === 'user.delete' && Number(e.entity_id) === f19UserId), (auditDelete.json?.entries || []).slice(0, 5));
+const oldCookieMe = await get('/api/auth/me', f19Cookie);
+check('sesión del usuario borrado deja de valer (401)', oldCookieMe.status === 401 || oldCookieMe.json?.authenticated === false, { status: oldCookieMe.status, auth: oldCookieMe.json?.authenticated });
+const relogin = await post('/api/auth/login', { email: f19Email, password: f19Password });
+check('usuario borrado ya no puede iniciar sesión (401)', relogin.status === 401, relogin.status);
+const goneUser = await get(`/api/admin/users?query=${encodeURIComponent(f19Email)}`, adminCookie);
+check('usuario borrado desaparece de /admin/users', (goneUser.json?.users || []).length === 0, goneUser.json?.users);
+const claimGone = await post('/api/transfer/claim', { code: cascadeCode });
+check('código FH-XXXX del usuario borrado ya no se puede canjear', claimGone.status === 404, claimGone.status);
+const reviewsAfterDelete = await get('/api/admin/reviews?status=approved', adminCookie);
+check('valoración del usuario borrado eliminada', hadReview && !(reviewsAfterDelete.json?.reviews || []).some(r => r.id === cascadeReviewId), { hadReview, id: cascadeReviewId });
+const publicReviewsAfter = await get('/api/heads/red-001/reviews');
+check('media pública de la cabeza recalculada tras borrar la valoración', !(publicReviewsAfter.json?.reviews || []).some(r => r.id === cascadeReviewId)
+  && publicReviewsAfter.status === 200, { count: publicReviewsAfter.json?.count, id: cascadeReviewId });
+const statsAfterDelete = (await get('/api/admin/stats', adminCookie)).json;
+check('hallazgos sincronizados bajan con el borrado en cascada', statsAfterDelete?.totals?.found === Number(statsBeforeDelete?.totals?.found || 0) - 1, { before: statsBeforeDelete?.totals?.found, after: statsAfterDelete?.totals?.found });
+check('tiempo/días de usuario desvinculados al borrar (active_users baja)', Number(statsAfterDelete?.usage?.active_users || 0) === Number(statsBeforeDelete?.usage?.active_users || 0) - 1, { before: statsBeforeDelete?.usage?.active_users, after: statsAfterDelete?.usage?.active_users });
+const pulseAfterDelete = await request('POST', '/api/telemetry', { body: { device_id: f19Device, mode: 'app', active_seconds: 5 }, cookie: f19Cookie });
+check('dispositivo desvinculado: pulso posterior sin user_linked', pulseAfterDelete.status === 200 && pulseAfterDelete.json?.recorded?.user_linked === false, pulseAfterDelete.json?.recorded);
+
+// Ruta POST /{id}/delete (alternativa) y limpieza de usuarios de prueba.
+const delHtml = await post(`/api/admin/users/${htmlUser.id}/delete`, {}, adminCookie);
+check('POST /admin/users/{id}/delete borra en cascada', delHtml.status === 200 && delHtml.json?.deleted === true, delHtml.status);
+const delBoth = await delReq(`/api/admin/users/${bothUser.id}`, adminCookie);
+check('DELETE /admin/users/{id} borra usuario de prueba', delBoth.status === 200 && delBoth.json?.deleted === true, delBoth.status);
+const helperCantDelete = await delReq(`/api/admin/users/${bothUser.id}`, helperCookie);
+check('helper no puede borrar usuarios (403)', helperCantDelete.status === 403, helperCantDelete.status);
+
+// --- Telemetría pública: validación, acotado 0-300 y rate-limit ---
+const badUuid = await request('POST', '/api/telemetry', { body: { device_id: 'no-uuid', mode: 'app', active_seconds: 10 } });
+check('telemetry device_id inválido → 422', badUuid.status === 422 && badUuid.json?.error?.code === 'validation_failed', badUuid.status);
+const badMode = await request('POST', '/api/telemetry', { body: { device_id: randomUUID(), mode: 'desktop', active_seconds: 10 } });
+check('telemetry mode inválido → 422', badMode.status === 422, badMode.status);
+const badActive = await request('POST', '/api/telemetry', { body: { device_id: randomUUID(), mode: 'html', active_seconds: 'mucho' } });
+check('telemetry active_seconds no numérico → 422', badActive.status === 422, badActive.status);
+const clampDevice = randomUUID();
+const clampHigh = await request('POST', '/api/telemetry', { body: { device_id: clampDevice, mode: 'app', active_seconds: 999 } });
+const clampLow = await request('POST', '/api/telemetry', { body: { device_id: clampDevice, mode: 'app', active_seconds: -5 } });
+check('telemetry acota active_seconds a 0-300', clampHigh.json?.recorded?.active_seconds === 300 && clampLow.json?.recorded?.active_seconds === 0, { high: clampHigh.json?.recorded, low: clampLow.json?.recorded });
+check('telemetry modo app implica instalación standalone', clampHigh.json?.recorded?.installed === true, clampHigh.json?.recorded);
+
+// --- App vs HTML, instalaciones, tiempo, días y concurrencia (deltas medidos) ---
+// Un usuario con telemetría viva para medir usuarios activos y media de días.
+const statsUser = await createF19User('stats');
+const statsLogin = await post('/api/auth/login', { email: statsUser.email, password: 'f19-pass-1234' });
+const statsUserCookie = sessionCookie(statsLogin.setCookie);
+await request('POST', '/api/telemetry', { body: { device_id: randomUUID(), mode: 'app', active_seconds: 30, installed: true }, cookie: statsUserCookie });
+const statsBase = (await get('/api/admin/stats', adminCookie)).json;
+const devA = randomUUID();
+const devB = randomUUID();
+const devC = randomUUID();
+const devD = randomUUID();
+const devE = randomUUID();
+const pulses = [];
+pulses.push(await request('POST', '/api/telemetry', { body: { device_id: devA, mode: 'app', active_seconds: 45, installed: true } }));
+pulses.push(await request('POST', '/api/telemetry', { body: { device_id: devA, mode: 'app', active_seconds: 15 } }));
+pulses.push(await request('POST', '/api/telemetry', { body: { device_id: devB, mode: 'html', active_seconds: 30 } }));
+pulses.push(await request('POST', '/api/telemetry', { body: { device_id: devC, mode: 'html', active_seconds: 20, installed: true } }));
+pulses.push(await request('POST', '/api/telemetry', { body: { device_id: devC, mode: 'html', active_seconds: 10 } }));
+pulses.push(await request('POST', '/api/telemetry', { body: { device_id: devD, mode: 'html', active_seconds: 15 } }));
+pulses.push(await request('POST', '/api/telemetry', { body: { device_id: devD, mode: 'app', active_seconds: 25 } }));
+pulses.push(await request('POST', '/api/telemetry', { body: { device_id: devE, mode: 'app', active_seconds: 10 } }));
+check('8 pulsos de telemetría aceptados (200)', pulses.every(p => p.status === 200), pulses.map(p => p.status));
+const statsAfter = (await get('/api/admin/stats', adminCookie)).json;
+const avhBefore = statsBase.app_vs_html;
+const avhAfter = statsAfter.app_vs_html;
+check('App vs HTML: dispositivos solo App (+2)', avhAfter.app_only_devices - avhBefore.app_only_devices === 2, { before: avhBefore.app_only_devices, after: avhAfter.app_only_devices });
+check('App vs HTML: dispositivos solo HTML (+2)', avhAfter.html_only_devices - avhBefore.html_only_devices === 2, { before: avhBefore.html_only_devices, after: avhAfter.html_only_devices });
+check('App vs HTML: dispositivos con ambas (+1)', avhAfter.both_devices - avhBefore.both_devices === 1, { before: avhBefore.both_devices, after: avhAfter.both_devices });
+check('App vs HTML: instalada pero sigue abriendo HTML (+2)', avhAfter.installed_but_html - avhBefore.installed_but_html === 2, { before: avhBefore.installed_but_html, after: avhAfter.installed_but_html });
+check('App vs HTML: porcentaje instalada-que-abre-HTML coherente', avhAfter.installed_but_html_pct === Math.round(avhAfter.installed_but_html / statsAfter.installations.total * 1000) / 10,
+  { installed: statsAfter.installations.total, installedHtml: avhAfter.installed_but_html, pct: avhAfter.installed_but_html_pct });
+check('instalaciones PWA: +4 dispositivos instalados', statsAfter.installations.total - statsBase.installations.total === 4, { before: statsBase.installations.total, after: statsAfter.installations.total });
+check('sesiones App/HTML por delta (+2 app, +3 html)', avhAfter.app_sessions - avhBefore.app_sessions === 2 && avhAfter.html_sessions - avhBefore.html_sessions === 3, { app: [avhBefore.app_sessions, avhAfter.app_sessions], html: [avhBefore.html_sessions, avhAfter.html_sessions] });
+const usageBefore = statsBase.usage;
+const usageAfter = statsAfter.usage;
+check('tiempo acumulado +170 s y sesiones +5', usageAfter.total_active_seconds - usageBefore.total_active_seconds === 170, { before: usageBefore.total_active_seconds, after: usageAfter.total_active_seconds });
+check('media por sesión y por día coherentes', usageAfter.total_sessions - usageBefore.total_sessions === 5
+  && usageAfter.avg_seconds_per_session === Math.round(usageAfter.total_active_seconds / usageAfter.total_sessions * 10) / 10
+  && usageAfter.avg_seconds_per_day === Math.round(usageAfter.total_active_seconds / usageAfter.active_days * 10) / 10, { total: usageAfter.total_active_seconds, sessions: usageAfter.total_sessions, perSession: usageAfter.avg_seconds_per_session, perDay: usageAfter.avg_seconds_per_day });
+check('días activos: media por usuario presente', usageAfter.active_users >= 1 && typeof usageAfter.avg_active_days_per_user === 'number' && usageAfter.avg_active_days_per_user >= 1, usageAfter);
+const conc = statsAfter.concurrency;
+check('concurrencia: online_now incluye los dispositivos recién pulsados (+5)', conc.online_now - statsBase.concurrency.online_now >= 5, { before: statsBase.concurrency.online_now, after: conc.online_now });
+check('concurrencia: pico diario ≥ online_now y ventana 180 s', conc.peak_today >= conc.online_now && conc.window_seconds === 180 && conc.peak_all_time >= conc.peak_today, conc);
+check('serie diaria de 14 días con campos completos', Array.isArray(statsAfter.daily) && statsAfter.daily.length === 14
+  && statsAfter.daily.every(day => 'date' in day && 'active_users' in day && 'active_devices' in day && 'app_sessions' in day && 'html_sessions' in day && 'total_minutes' in day && 'peak_concurrent' in day), statsAfter.daily?.[0]);
+const dailyToday = statsAfter.daily[statsAfter.daily.length - 1];
+const dailyBefore = statsBase.daily[statsBase.daily.length - 1];
+const todayUtc = new Date().toISOString().slice(0, 10);
+check('serie diaria: hoy UTC con +5 dispositivos, +2 sesiones App y +3 HTML', dailyToday.date === todayUtc
+  && dailyToday.active_devices - dailyBefore.active_devices === 5
+  && dailyToday.app_sessions - dailyBefore.app_sessions === 2
+  && dailyToday.html_sessions - dailyBefore.html_sessions === 3, { before: dailyBefore, after: dailyToday });
+check('serie diaria: minutos totales (+170 s) y pico del día', Math.abs((dailyToday.total_minutes - dailyBefore.total_minutes) - 170 / 60) <= 0.11 && dailyToday.peak_concurrent >= 1, { before: dailyBefore, after: dailyToday });
+check('stats conserva el resumen heredado (totals, top_visited, top_found)', Boolean(statsAfter.totals) && Array.isArray(statsAfter.top_visited) && Array.isArray(statsAfter.top_found), Object.keys(statsAfter));
+
+// --- Rate limit de telemetría por dispositivo (heartbeat real ≈ 13/10 min; tope 40) ---
+const rlDevice = randomUUID();
+let rlOk = 0;
+let rlBlocked = 0;
+for (let i = 0; i < 45; i += 1) {
+  const res = await request('POST', '/api/telemetry', {
+    body: { device_id: rlDevice, mode: 'html', active_seconds: 0 }
+  });
+  if (res.status === 200) rlOk += 1;
+  else if (res.status === 429) { rlBlocked = res.status; break; }
+}
+check('POST /api/telemetry aplica rate-limit por dispositivo (429 tras 40 pulsos/10 min)', rlOk === 40 && rlBlocked === 429, { ok: rlOk, blocked: rlBlocked });
+const delStatsUser = await delReq(`/api/admin/users/${statsUser.id}`, adminCookie);
+check('limpieza: usuario de estadísticas borrado', delStatsUser.status === 200 && delStatsUser.json?.deleted === true, delStatsUser.status);
 
 // --- resumen ---
 if (failures > 0) {

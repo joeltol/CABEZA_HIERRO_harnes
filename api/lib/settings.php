@@ -14,6 +14,8 @@ const PILOT_COOKIE = 'hh_pilot';
 const PILOT_TTL = 30 * 86400;
 const PILOT_CODE_MAX = 64;
 
+require_once __DIR__ . '/roles.php';
+
 function settings_defaults(): array
 {
     return [
@@ -105,7 +107,7 @@ function pilot_cookie_valid(): bool
     return hash_equals(pilot_sign($expiry), $signature);
 }
 
-/** ¿Puede el visitante ver el contenido? Puerta abierta, cookie o admin/artist. */
+/** ¿Puede el visitante ver el contenido? Puerta abierta, cookie o rol con bypass. */
 function pilot_unlocked(): bool
 {
     if (!pilot_gate_enabled()) {
@@ -115,7 +117,8 @@ function pilot_unlocked(): bool
         return true;
     }
     $user = session_user();
-    return $user !== null && in_array((string) $user['role'], ['admin', 'artist'], true);
+    // F19: superadmin, artist, helper y pilot se saltan la puerta al iniciar sesión.
+    return $user !== null && role_bypasses_pilot((string) $user['role']);
 }
 
 function pilot_set_cookie(): void

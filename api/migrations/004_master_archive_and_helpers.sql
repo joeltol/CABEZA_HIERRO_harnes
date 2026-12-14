@@ -27,8 +27,10 @@ ALTER TABLE heads
 -- ---------------------------------------------------------------------------
 -- Roller: helper = entusiast i piloten (sender forslag, publiserer ikke)
 -- ---------------------------------------------------------------------------
+-- F19: se incluyen también los roles nuevos para que re-aplicar la migración
+-- sobre una base ya migrada no trunque datos; 009 fija el ENUM final de 5.
 ALTER TABLE users
-  MODIFY COLUMN role ENUM('visitor', 'helper', 'artist', 'admin') NOT NULL DEFAULT 'visitor';
+  MODIFY COLUMN role ENUM('visitor', 'helper', 'artist', 'admin', 'user', 'pilot', 'superadmin') NOT NULL DEFAULT 'visitor';
 
 -- ---------------------------------------------------------------------------
 -- Kø med forslag fra helper (koordinater, foto, rapport eller nytt verk)

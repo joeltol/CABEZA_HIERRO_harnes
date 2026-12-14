@@ -68,6 +68,23 @@ const results = { app: APP };
       && /\{meters\} m away/.test(f18En.meters) && /\{km\} km away/.test(f18En.km)
       && !/Låst|Klar|unna/.test([f18En.locked, f18En.ready, f18En.meters, f18En.km].join(' ')),
       'the new Let-her/distance strings must be English, got ' + JSON.stringify(f18En));
+    // F19: textos nuevos de rol, Modo Campo y login de piloto, sin noruego.
+    const f19En = await browser.evaluate(`JSON.stringify({
+      role: window.__HH_I18N_EN['account.role'],
+      fieldMode: window.__HH_I18N_EN['access.fieldMode'],
+      admin: window.__HH_I18N_EN['access.admin'],
+      tools: window.__HH_I18N_EN['access.tools'],
+      pilotTitle: window.__HH_I18N_EN['pilot.accountTitle'],
+      pilotText: window.__HH_I18N_EN['pilot.accountText'],
+      pilotSubmit: window.__HH_I18N_EN['pilot.accountSubmit'],
+      pilotError: window.__HH_I18N_EN['pilot.accountError']
+    })`).then(JSON.parse);
+    results.f19En = f19En;
+    expect(f19En.role === 'Role' && f19En.fieldMode === 'Field mode' && f19En.admin === 'Admin' && f19En.tools === 'Tools'
+      && /pilot account/i.test(f19En.pilotTitle) && /Sign in with a pilot/.test(f19En.pilotText)
+      && /Sign in with account/.test(f19En.pilotSubmit) && /could not unlock the pilot/.test(f19En.pilotError)
+      && !/Rolle|Feltmodus|Verktøy|Logg inn|Kunne ikke/.test(Object.values(f19En).join(' ')),
+      'the new role/field/pilot strings must be English, got ' + JSON.stringify(f19En));
 
     // Cambiar a EN desde la bienvenida, sin recargar.
     await browser.evaluate(`document.querySelector('.welcome-top [data-set-lang="en"]').click()`);

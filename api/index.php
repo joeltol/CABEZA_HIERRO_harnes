@@ -39,6 +39,9 @@ require_once __DIR__ . '/lib/achievements.php';
 require_once __DIR__ . '/lib/analytics.php';
 require_once __DIR__ . '/lib/i18n.php';
 require_once __DIR__ . '/lib/settings.php';
+require_once __DIR__ . '/lib/roles.php';
+require_once __DIR__ . '/lib/telemetry.php';
+require_once __DIR__ . '/lib/users_admin.php';
 
 send_security_headers();
 $config = app_config();
@@ -83,14 +86,25 @@ if ($pilotGate) {
 }
 
 try {
-    // ---------- GET /config (público: módulos + estado de la puerta) ----------
+    // ---------- GET /config (público: módulos + estado de la puerta + sesión) ----------
     if ($method === 'GET' && $path === '/config') {
         $settings = settings_all();
+        $cfgUser = current_user();
+        $cfgRole = $cfgUser !== null ? (string) $cfgUser['role'] : null;
         json_response([
             'ok' => true,
             'pilot_gate_enabled' => (bool) $settings['pilot_gate_enabled'],
             'pilot_unlocked' => pilot_unlocked(),
             'features' => $settings['features'],
+            // F19: la PWA sabe qué rol hay autenticado sin exponer datos privados.
+            'authenticated' => $cfgUser !== null,
+            'role' => $cfgRole,
+            'capabilities' => role_capabilities($cfgRole ?? ROLE_USER),
+            'user' => $cfgUser === null ? null : [
+                'id' => (int) $cfgUser['id'],
+                'display_name' => (string) $cfgUser['display_name'],
+                'role' => $cfgRole,
+            ],
         ]);
     }
 
@@ -239,7 +253,13 @@ try {
 
         session_create($userId);
         $user = db_one('SELECT * FROM users WHERE id = :id', ['id' => $userId]);
-        json_response(['ok' => true, 'user' => public_user($user)], 201);
+        // F19: el registro público siempre nace con rol `user` (nunca escalada).
+        json_response([
+            'ok' => true,
+            'user' => public_user($user),
+            'role' => 'user',
+            'capabilities' => role_capabilities('user'),
+        ], 201);
     }
 
     // ---------- POST /auth/login ----------
@@ -260,8 +280,18 @@ try {
         }
 
         throttle_clear($email, $ipHash);
+        db_exec('UPDATE users SET last_seen_at = NOW() WHERE id = :id', ['id' => (int) $user['id']]);
         session_create((int) $user['id']);
-        json_response(['ok' => true, 'user' => public_user($user)]);
+        $fresh = db_one('SELECT * FROM users WHERE id = :id', ['id' => (int) $user['id']]);
+        json_response([
+            'ok' => true,
+            'user' => public_user($fresh),
+            'role' => (string) $fresh['role'],
+            'capabilities' => role_capabilities((string) $fresh['role']),
+            // F19: un rol con bypass (pilot/helper/artist/superadmin) entra aunque
+            // pilot_gate esté activo; la PWA puede desbloquear sin código.
+            'pilot_unlocked' => pilot_unlocked(),
+        ]);
     }
 
     // ---------- POST /auth/logout ----------
@@ -274,12 +304,39 @@ try {
         json_response(['ok' => true]);
     }
 
+    // ---------- GET /auth/me (F19 · sesión limpia + rol + capacidades) ----------
+    if ($method === 'GET' && $path === '/auth/me') {
+        $meUser = current_user();
+        if ($meUser === null) {
+            json_response([
+                'ok' => true,
+                'authenticated' => false,
+                'user' => null,
+                'role' => null,
+                'capabilities' => role_capabilities(ROLE_USER),
+                'pilot_unlocked' => pilot_unlocked(),
+            ]);
+        }
+        $meRole = (string) $meUser['role'];
+        json_response([
+            'ok' => true,
+            'authenticated' => true,
+            'user' => public_user($meUser),
+            'role' => $meRole,
+            'capabilities' => role_capabilities($meRole),
+            'pilot_unlocked' => pilot_unlocked(),
+        ]);
+    }
+
     // ---------- GET /me ----------
     if ($method === 'GET' && $path === '/me') {
         $user = require_user();
         json_response([
             'ok' => true,
             'user' => public_user($user),
+            'role' => (string) $user['role'],
+            'capabilities' => role_capabilities((string) $user['role']),
+            'pilot_unlocked' => pilot_unlocked(),
             'settings' => user_settings_get((int) $user['id']),
             'counts' => user_counts((int) $user['id']),
         ]);
@@ -470,7 +527,12 @@ try {
         if ($visits === [] && $bucketlist === []) {
             json_error(400, 'empty_transfer', 'No hay progreso que transferir.');
         }
-        $result = transfer_code_create(['visits' => $visits, 'bucketlist' => $bucketlist], ip_hash());
+        $transferUser = current_user();
+        $result = transfer_code_create(
+            ['visits' => $visits, 'bucketlist' => $bucketlist],
+            ip_hash(),
+            $transferUser === null ? null : (int) $transferUser['id']
+        );
         json_response(['ok' => true] + $result, 201);
     }
 
@@ -518,7 +580,7 @@ try {
     }
 
     if ($method === 'POST' && $path === '/admin/push/test') {
-        $pushAdmin = require_role(['artist', 'admin']);
+        $pushAdmin = require_role(['artist', 'superadmin']);
         $result = push_send_test((int) $pushAdmin['id']);
         json_response(['ok' => true] + $result);
     }
@@ -532,6 +594,12 @@ try {
         json_response(['ok' => true, 'review' => $review], 201);
     }
 
+    // ---------- POST /telemetry (público, validado y con rate-limit; F19) ----------
+    if ($method === 'POST' && $path === '/telemetry') {
+        $pulse = telemetry_ingest(json_input());
+        json_response(['ok' => true] + $pulse);
+    }
+
     // ---------- POST /events (anónimo: lote ligero de eventos, sin PII) ----------
     if ($method === 'POST' && $path === '/events') {
         $result = analytics_ingest(json_input());
@@ -540,7 +608,7 @@ try {
     }
 
     if (count($segments) >= 2 && $segments[0] === 'admin' && $segments[1] === 'reviews') {
-        $reviewReviewer = require_role(['artist', 'admin']);
+        $reviewReviewer = require_role(['artist', 'superadmin']);
         $reviewId = isset($segments[2]) && $segments[2] !== '' ? (int) $segments[2] : 0;
         $reviewAction = (string) ($segments[3] ?? '');
 
@@ -562,7 +630,7 @@ try {
     // F2.5 · Colecciones (regiones) bajo Hiddenheads
     // =========================================================================
     if (count($segments) >= 2 && $segments[0] === 'admin' && $segments[1] === 'regions') {
-        $editor = require_role(['artist', 'admin']);
+        $editor = require_role(['artist', 'superadmin']);
         $regionId = isset($segments[2]) && $segments[2] !== '' ? (int) $segments[2] : 0;
 
         // GET /admin/regions
@@ -642,7 +710,7 @@ try {
     // F2.5 · Propuestas de helpers
     // =========================================================================
     if ($method === 'POST' && $path === '/helper/proposals') {
-        $proposer = require_role(['helper', 'artist', 'admin']);
+        $proposer = require_role(['helper', 'artist', 'superadmin']);
         $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
         $input = str_contains($contentType, 'multipart/form-data') ? $_POST : json_input();
         $proposal = proposal_create($proposer, $input, $_FILES);
@@ -650,7 +718,7 @@ try {
     }
 
     if (count($segments) >= 2 && $segments[0] === 'admin' && $segments[1] === 'proposals') {
-        $reviewer = require_role(['artist', 'admin']);
+        $reviewer = require_role(['artist', 'superadmin']);
         $proposalId = isset($segments[2]) && $segments[2] !== '' ? (int) $segments[2] : 0;
         $action = (string) ($segments[3] ?? '');
 
@@ -691,7 +759,7 @@ try {
     // F2.5 · Respaldo del archivo maestro
     // =========================================================================
     if ($method === 'GET' && $path === '/admin/export') {
-        require_role(['artist', 'admin']);
+        require_role(['artist', 'superadmin']);
         $format = strtolower(trim((string) ($_GET['format'] ?? 'csv')));
         if ($format === 'geojson') {
             export_geojson();
@@ -707,7 +775,7 @@ try {
     // =========================================================================
     // GET /admin/audit: últimos cambios (sólo artist/admin) para el panel.
     if ($method === 'GET' && $path === '/admin/audit') {
-        require_role(['artist', 'admin']);
+        require_role(['artist', 'superadmin']);
         $rows = db_all(
             'SELECT a.id, a.action, a.entity, a.entity_id, a.created_at, u.email AS actor_email
                FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id
@@ -716,21 +784,63 @@ try {
         json_response(['ok' => true, 'count' => count($rows), 'entries' => $rows]);
     }
 
-    // ---------- GET /admin/stats (resumen real; solo artist/admin) ----------
+    // ---------- GET /admin/stats (F19: solo superadmin; métricas reales) ----------
     if ($method === 'GET' && $path === '/admin/stats') {
-        require_role(['artist', 'admin']);
-        json_response(['ok' => true] + analytics_summary());
+        require_role(['superadmin']);
+        $legacy = analytics_summary();
+        $telemetry = telemetry_admin_stats();
+        json_response(['ok' => true] + $telemetry + $legacy);
     }
 
-    // ---------- GET /admin/settings (exclusivo admin) ----------
+    // =========================================================================
+    // F19 · Gestión completa de usuarios (solo superadmin)
+    // =========================================================================
+    if (count($segments) >= 2 && $segments[0] === 'admin' && $segments[1] === 'users') {
+        $superAdmin = require_role(['superadmin']);
+        $actorId = (int) $superAdmin['id'];
+        $targetUserId = isset($segments[2]) && $segments[2] !== '' ? (int) $segments[2] : 0;
+        $userAction = (string) ($segments[3] ?? '');
+
+        // GET /admin/users?query=&role=
+        if ($method === 'GET' && $targetUserId === 0) {
+            $data = admin_users_list(
+                (string) ($_GET['query'] ?? $_GET['q'] ?? ''),
+                (string) ($_GET['role'] ?? '')
+            );
+            json_response(['ok' => true] + $data);
+        }
+
+        // POST /admin/users (alta con rol de la jerarquía de 5)
+        if ($method === 'POST' && $targetUserId === 0) {
+            $created = admin_user_create(json_input(), $actorId);
+            json_response(['ok' => true, 'user' => $created], 201);
+        }
+
+        // PATCH|POST /admin/users/{id}/role (y PATCH /admin/users/{id} con {role})
+        if ($targetUserId > 0 && (($method === 'PATCH' && $userAction === '') || (($method === 'PATCH' || $method === 'POST') && $userAction === 'role'))) {
+            $input = json_input();
+            $updated = admin_user_set_role($targetUserId, $input['role'] ?? $input['new_role'] ?? null, $actorId);
+            json_response(['ok' => true, 'user' => $updated]);
+        }
+
+        // DELETE /admin/users/{id} | DELETE|POST /admin/users/{id}/delete
+        if ($targetUserId > 0 && (($method === 'DELETE' && ($userAction === '' || $userAction === 'delete'))
+            || ($method === 'POST' && $userAction === 'delete'))) {
+            json_response(admin_user_delete($targetUserId, $actorId));
+        }
+
+        json_error(404, 'not_found', 'Ruta de usuarios no encontrada.');
+    }
+
+    // ---------- GET /admin/settings (exclusivo superadmin) ----------
     if ($method === 'GET' && $path === '/admin/settings') {
-        require_role(['admin']);
+        require_role(['superadmin']);
         json_response(['ok' => true, 'settings' => settings_all()]);
     }
 
     // ---------- PUT /admin/settings (exclusivo admin) ----------
     if ($method === 'PUT' && $path === '/admin/settings') {
-        $settingsAdmin = require_role(['admin']);
+        $settingsAdmin = require_role(['superadmin']);
         $input = json_input();
         $errors = [];
         $gate = null;
@@ -781,7 +891,7 @@ try {
     }
 
     if (count($segments) >= 2 && $segments[0] === 'admin' && $segments[1] === 'heads') {
-        $editor = require_role(['artist', 'admin']);
+        $editor = require_role(['artist', 'superadmin']);
         $editorId = (int) $editor['id'];
         $headId = isset($segments[2]) && $segments[2] !== '' ? (int) $segments[2] : 0;
         $action = (string) ($segments[3] ?? '');
