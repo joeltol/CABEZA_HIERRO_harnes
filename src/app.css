@@ -2538,9 +2538,6 @@
     .save-heart.is-saved .icon { fill: currentColor; }
     .explore-more { width: 100%; margin: 14px 0 8px; justify-content: center; }
     .explore-more[hidden] { display: none; }
-    .explore-map-fab { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(88px + env(safe-area-inset-bottom, 0px)); z-index: 800; display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px; padding: 10px 18px; border: 0; border-radius: 999px; height: auto; width: auto; min-height: 44px; background: var(--forest); color: #fff; font: inherit; font-weight: 800; font-size: 13px; line-height: 1.1; white-space: nowrap; box-shadow: 0 10px 26px rgba(20, 33, 27, 0.32); cursor: pointer; }
-    .explore-map-fab .icon { width: 16px; height: 16px; flex: 0 0 16px; }
-    .explore-map-fab span { display: inline-block; white-space: nowrap; }
     #clear-search[hidden] { display: none !important; }
     .profile-head { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 4px 2px 14px; border-bottom: 1px solid var(--line-soft); }
     .profile-head .avatar-circle { width: 46px; height: 46px; font-size: 15px; flex: 0 0 46px; }

@@ -215,9 +215,9 @@ async function recordScreen(browser, name) {
       gpsTitle: document.getElementById('map-gps-btn')?.title || ''
     })`);
     results.mapEn = mapEn;
-    expect(mapEn.search === 'Search place or head' && mapEn.chips.join('|') === 'All|Iron Heads|Not found|Filters'
+    expect(mapEn.search === 'Search place or head' && mapEn.chips.join('|') === 'All|Nearest|Iron Heads|Not found|Filters'
       && /^Change map layer · /.test(mapEn.layer) && mapEn.gps === 'Turn on GPS' && mapEn.gpsTitle === 'Turn on GPS',
-      'Kart EN controls should be English, got ' + JSON.stringify(mapEn));
+      'Kart EN controls should be English (including Nearest chip), got ' + JSON.stringify(mapEn));
     await recordScreen(browser, 'kart');
     // Ficha EN desde Utforsk.
     await browser.evaluate(`document.querySelector('.tab-item[data-route="utforsk"]').click()`);

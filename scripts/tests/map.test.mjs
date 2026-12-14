@@ -145,7 +145,13 @@ try {
       photos: cards.filter(card => card.querySelector('.explore-photo img')).length,
       hearts: cards.filter(card => card.querySelector('[data-save-head]')).length,
       meta: cards.filter(card => card.querySelector('.explore-name') && card.querySelector('.explore-meta')).length,
-      fabBottom: Math.round(document.getElementById('explore-map-btn')?.getBoundingClientRect().bottom || 0),
+      fabAbsent: !document.querySelector('.explore-map-fab, #explore-map-btn'),
+      fixedInside: Array.from(document.querySelectorAll('.explore-screen *')).filter(el => {
+        const s = getComputedStyle(el);
+        if (s.position !== 'fixed' || s.display === 'none' || s.visibility === 'hidden') return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
+      }).length,
       tabTop: Math.round(document.getElementById('tab-bar')?.getBoundingClientRect().top || 0)
     };
   })()`);
@@ -155,8 +161,8 @@ try {
     'without GPS Utforsk should show the honest no-nearby-heads line, got ' + JSON.stringify(results.explore));
   expect(results.explore.photos === 8 && results.explore.hearts === 8 && results.explore.meta === 8,
     'every card should carry photo, name/zone and the ♡ save button, got ' + JSON.stringify(results.explore));
-  expect(results.explore.fabBottom <= results.explore.tabTop - 8,
-    'the floating Kart button must sit above the tab bar, got ' + JSON.stringify(results.explore));
+  expect(results.explore.fabAbsent === true && results.explore.fixedInside === 0,
+    'Utforsk must have no floating .explore-map-fab (or any fixed overlay over the cards), got ' + JSON.stringify(results.explore));
   await browser.evaluate(`document.getElementById('explore-more-btn').click(), true`);
   await sleep(450);
   results.more = await browser.evaluate(`({ cards: document.querySelectorAll('#head-grid [data-head]').length, more: document.getElementById('explore-more-btn')?.textContent || '', hidden: document.getElementById('explore-more-btn')?.hidden })`);
@@ -199,6 +205,8 @@ try {
       clearHidden: document.getElementById('map-search-clear')?.hidden,
       clearDisplay: getComputedStyle(document.getElementById('map-search-clear')).display,
       chips: Array.from(document.querySelectorAll('.map-chips-row .chip')).map(el => (el.innerText || '').trim()),
+      chipsScroll: (() => { const r = document.querySelector('.map-chips-row'); return r ? { scrollW: r.scrollWidth, clientW: r.clientWidth, canScroll: r.scrollWidth > r.clientWidth, overflowX: getComputedStyle(r).overflowX } : null; })(),
+      docOverflowX: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
       fabs: document.querySelectorAll('.map-fab-stack button').length
     };
   })()`);
@@ -210,8 +218,9 @@ try {
     && results.map.gps.aria === 'Slå på GPS' && results.map.gps.bottom <= results.map.tabTop - 8,
     'the map must have ONE 44×44 GPS button with margin above the tab bar and no second × button, got ' + JSON.stringify(results.map));
   expect(results.map.layer && results.map.layer.w === 44 && results.map.layer.h === 44 && results.map.layer.bottom <= results.map.tabTop - 8
-    && results.map.searchVisible && results.map.chips.join('|') === 'Alle|Jernhoder|Ikke funnet|Filtre',
-    'the map needs a 44×44 layers button, always-visible search and one clean chips row, got ' + JSON.stringify(results.map));
+    && results.map.searchVisible && results.map.chips.join('|') === 'Alle|Nærmest|Jernhoder|Ikke funnet|Filtre'
+    && results.map.docOverflowX === 0 && results.map.chipsScroll && results.map.chipsScroll.overflowX === 'auto',
+    'the map needs a 44×44 layers button, always-visible search and one horizontally scrollable chips row (Alle|Nærmest|Jernhoder|Ikke funnet|Filtre) with no page overflow, got ' + JSON.stringify(results.map));
   expect(results.map.fabs === 2, 'floating controls should be layers + GPS only, got ' + JSON.stringify(results.map.fabs));
   // F21-c · Cabecera de 2 filas compacta (≤108 px), sin lupa exterior, sin 2/107 y × oculto.
   expect(results.map.headerH <= 108 && results.map.headerH <= 112 && results.map.rows === 2
@@ -339,6 +348,55 @@ try {
   results.gpsOffAgain = await browser.evaluate(`({ state: document.getElementById('map-gps-controls')?.dataset.state, aria: document.getElementById('map-gps-btn')?.getAttribute('aria-label') })`);
   expect(results.gpsOffAgain.state === 'off' && results.gpsOffAgain.aria === 'Slå på GPS',
     'the second tap after recentering should turn GPS off, got ' + JSON.stringify(results.gpsOffAgain));
+
+  // F21-c · Nærmest: GPS apagado → lo enciende, encuadra las 5 cabezas más cercanas y marca el chip
+  // sin pastilla duplicada ni Filtre (1).
+  const nearestToFix = allPoints
+    .map(point => ({ id: String(point.id), meters: haversine(GPS_FIX.lat, GPS_FIX.lng, Number(point.latitude), Number(point.longitude)) }))
+    .sort((a, b) => a.meters - b.meters)
+    .slice(0, 5);
+  await browser.evaluate(`window.__fix = { latitude: ${GPS_FIX.lat}, longitude: ${GPS_FIX.lng}, accuracy: 5 }; true`);
+  await browser.evaluate(`document.getElementById('map-near-chip').click(), true`);
+  const nearChipOn = await browser.waitFor(`(() => { const chip = document.getElementById('map-near-chip'); const c = document.getElementById('map-gps-controls'); return chip?.classList.contains('active') && c?.dataset.state === 'active'; })()`, 12000);
+  await sleep(1500);
+  results.nearChip = await browser.evaluate(`(() => {
+    const bounds = window.__testMap ? window.__testMap.getBounds() : null;
+    const chip = document.getElementById('map-near-chip');
+    const focus = document.getElementById('map-focus-pill');
+    const search = document.getElementById('map-search-pill');
+    return {
+      active: chip?.classList.contains('active'), aria: chip?.getAttribute('aria-pressed'), text: (chip?.innerText || '').trim(),
+      gpsState: document.getElementById('map-gps-controls')?.dataset.state,
+      filterChip: (document.getElementById('map-filters-btn')?.innerText || '').trim(),
+      focusHidden: focus?.hidden, searchPillHidden: search?.hidden,
+      visiblePills: [search, focus].filter(el => el && !el.hidden).length,
+      dimmed: document.querySelectorAll('.search-zone-glyph.is-dimmed').length,
+      bounds: bounds ? { south: bounds.getSouth(), west: bounds.getWest(), north: bounds.getNorth(), east: bounds.getEast() } : null,
+      center: window.__testMap ? [window.__testMap.getCenter().lat, window.__testMap.getCenter().lng] : null
+    };
+  })()`);
+  const nearestInside = results.nearChip.bounds ? nearestToFix.every(entry => {
+    const point = allPoints.find(p => String(p.id) === entry.id);
+    const lat = Number(point.latitude), lng = Number(point.longitude);
+    return lat >= results.nearChip.bounds.south && lat <= results.nearChip.bounds.north && lng >= results.nearChip.bounds.west && lng <= results.nearChip.bounds.east;
+  }) : false;
+  expect(nearChipOn && results.nearChip.active === true && results.nearChip.aria === 'true' && results.nearChip.text === 'Nærmest'
+    && results.nearChip.gpsState === 'active' && results.nearChip.filterChip === 'Filtre'
+    && results.nearChip.focusHidden === true && results.nearChip.searchPillHidden === true && results.nearChip.visiblePills === 0
+    && results.nearChip.dimmed === 0 && nearestInside,
+    'Nærmest must turn GPS on, fit the 5 nearest heads, mark the chip and show no duplicate pill/Filtre (1), got ' + JSON.stringify({ nearChip: results.nearChip, nearestToFix }));
+  await browser.evaluate(`document.getElementById('map-near-chip').click(), true`);
+  await sleep(650);
+  results.nearChipOff = await browser.evaluate(`({ active: document.getElementById('map-near-chip')?.classList.contains('active'), aria: document.getElementById('map-near-chip')?.getAttribute('aria-pressed'), gpsState: document.getElementById('map-gps-controls')?.dataset.state })`);
+  expect(results.nearChipOff.active === false && results.nearChipOff.aria === 'false' && results.nearChipOff.gpsState === 'active',
+    'tapping Nærmest again should unmark the chip without killing GPS, got ' + JSON.stringify(results.nearChipOff));
+  // Deja GPS apagado para el resto de la búsqueda/ficha.
+  for (let i = 0; i < 4; i++) {
+    const st = await browser.evaluate(`document.getElementById('map-gps-controls')?.dataset.state`);
+    if (st === 'off') break;
+    await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
+    await sleep(900);
+  }
 
   // --- 5. Buscador siempre visible: local, extrajero (Stavanger) y volver ---
   await browser.evaluate(`(() => { const i = document.getElementById('map-search-input'); i.focus(); i.value = ${JSON.stringify(SEARCH_TERM)}; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); return true; })()`);

@@ -545,6 +545,7 @@
         'map.searchFailed': 'Søket fungerte ikke. Prøv igjen.',
         'map.showNearestHeads': 'Vis nærmeste hoder',
         'map.placeCollection': '{place} · {collection}',
+        'map.nearestFocus': 'Viser de nærmeste hodene.',
         'distance.meters': '{meters} m unna',
         'distance.kilometers': '{km} km unna',
         'nearTargetLocked': 'Låst · gå innenfor 5 m',
@@ -3278,6 +3279,7 @@ function computeConsensus(trail) {
     const MAP_GPS_ALERT = { near: 35, unlock: 10, nearReset: 45, unlockReset: 20 };
     let mapGpsWatch = null;
     let mapGpsActive = false;
+    let mapNearestPending = false;
     let mapGpsFirstFix = false;
     let mapGpsMarker = null;
     let mapGpsHalo = null;
@@ -3742,6 +3744,11 @@ function computeConsensus(trail) {
       } else {
         hideMapNearBanner();
       }
+      // F21-c: «Nærmest» pidió GPS; con el primer fix se encuadran las más cercanas.
+      if (mapNearestPending && state.nearMe) {
+        mapNearestPending = false;
+        applyNearestFocus({ lat, lng });
+      }
     }
 
     function onMapGpsError(error) {
@@ -3767,6 +3774,11 @@ function computeConsensus(trail) {
       mapGpsFirstFix = false;
       mapSilentStart = false;
       mapGpsLastFix = null;
+      if (state.nearMe || mapNearestPending) {
+        state.nearMe = false;
+        mapNearestPending = false;
+        applyChipStates();
+      }
       mapGpsNearArmed = true;
       mapGpsUnlockArmed = true;
       mapFoundArmed = true;
@@ -5281,7 +5293,6 @@ function computeConsensus(trail) {
               </div>
               <div class="explore-list" id="head-grid"></div>
               <button class="btn btn-secondary explore-more" id="explore-more-btn" type="button" hidden></button>
-              <button class="explore-map-fab" id="explore-map-btn" type="button" aria-label="${t('explore.mapCta')}" title="${t('explore.mapCta')}">${icons.pin}<span>${t('explore.mapCta')}</span></button>
               ${filterPanelHtml()}
             </div>`;
         }
@@ -5299,6 +5310,7 @@ function computeConsensus(trail) {
                 </div>
                 <div class="map-chips-row" role="group" aria-label="${t('explore.filters')}">
                   <button class="chip ${state.mapCollection === 'Alle' ? 'active' : ''}" type="button" data-map-collection="Alle" aria-pressed="${state.mapCollection === 'Alle'}">${t('filter.all')}</button>
+                  <button class="chip ${state.nearMe ? 'active' : ''}" id="map-near-chip" type="button" aria-pressed="${state.nearMe}">${t('explore.nearest')}</button>
                   <button class="chip ${state.mapCollection === 'jernhode' ? 'active' : ''}" type="button" data-map-collection="jernhode" aria-pressed="${state.mapCollection === 'jernhode'}">${t('collection.jernhode')}</button>
                   <button class="chip ${state.statusFilter === 'Ikke funnet' ? 'active' : ''}" type="button" data-status="Ikke funnet" aria-pressed="${state.statusFilter === 'Ikke funnet'}">${t('filter.notFound')}</button>
                   <button class="chip" id="map-filters-btn" type="button" aria-pressed="false">${icons.sliders}<span data-filter-label>${t('explore.filters')}</span></button>
@@ -6017,11 +6029,12 @@ let leafletMap = null;
     }
 
     function hasActiveFocus() {
+      // F21-c: «Nærmest» no es un filtro: no atenúa ni genera pastilla; se
+      // gestiona con el chip y un encuadre propio.
       return Boolean((state.mapZone && state.mapZone !== 'Alle')
         || (state.mapCollection && state.mapCollection !== 'Alle')
         || (state.statusFilter && state.statusFilter !== 'Alle')
         || (state.accessFilter && state.accessFilter !== 'Alle')
-        || state.nearMe
         || searchFocusQuery());
     }
 
@@ -6037,11 +6050,6 @@ let leafletMap = null;
       if (state.statusFilter === 'Funnet' && !isHeadFound(head)) return false;
       if (state.statusFilter === 'Ikke funnet' && isHeadFound(head)) return false;
       if (state.accessFilter && state.accessFilter !== 'Alle' && headAccess(head) !== state.accessFilter) return false;
-      if (state.nearMe) {
-        const ref = nearMeReference();
-        if (!ref) return false;
-        return haversineMeters(ref.lat, ref.lng, head.latitude, head.longitude) <= NEAR_ME_MAX_METERS;
-      }
       return true;
     }
 
@@ -6131,6 +6139,57 @@ let leafletMap = null;
       return true;
     }
 
+    // F21-c · «Nærmest» en Kart: encuadra las 5 cabezas más cercanas al fix y
+    // pide GPS si está apagado; nunca atenúa ni genera pastilla oscura.
+    function nearestHeadsToFix(fix) {
+      if (!fix) return [];
+      return verifiedHeads
+        .map(head => ({ head, meters: haversineMeters(fix.lat, fix.lng, head.latitude, head.longitude) }))
+        .filter(entry => isFiniteNumber(entry.meters))
+        .sort((a, b) => a.meters - b.meters || headSort(a.head, b.head))
+        .slice(0, Math.min(5, verifiedHeads.length))
+        .map(entry => entry.head);
+    }
+
+    function applyNearestFocus(fix) {
+      if (!leafletMap || state.screen !== 'kart') return false;
+      const nearest = nearestHeadsToFix(fix);
+      if (!nearest.length) return false;
+      mapUserMoved = false;
+      focusHeadsOnMap(nearest, { fromTab: false, exact: true });
+      return true;
+    }
+
+    function activateMapNearest() {
+      if (state.nearMe) {
+        state.nearMe = false;
+        mapNearestPending = false;
+        applyChipStates();
+        AppStorage.save();
+        return;
+      }
+      state.nearMe = true;
+      applyChipStates();
+      AppStorage.save();
+      showToast(t('map.nearestFocus'));
+      const fix = gpsFixNow();
+      if (fix) {
+        mapNearestPending = false;
+        applyNearestFocus(fix);
+        return;
+      }
+      mapNearestPending = true;
+      if (!mapGpsActive) {
+        startMapGps();
+        if (mapGpsActive && !state.gpsActive) startGpsWatch({ silent: true });
+      }
+      if (!mapGpsActive) {
+        mapNearestPending = false;
+        state.nearMe = false;
+        applyChipStates();
+      }
+    }
+
     // =========================================================================
     // F17 · Salto limpio desde Utforsk y buscador del mapa (local + Nominatim)
     // =========================================================================
@@ -6161,6 +6220,7 @@ let leafletMap = null;
       }
       if (!heads.every(head => headWithinMaxKm(head))) state.maxKm = null;
       if (state.nearMe) state.nearMe = false;
+      mapNearestPending = false;
       applyChipStates();
     }
 
@@ -6179,6 +6239,7 @@ let leafletMap = null;
       state.mapCollection = 'Alle';
       state.maxKm = null;
       state.nearMe = false;
+      mapNearestPending = false;
       syncCollectionChips();
       applyChipStates();
     }
@@ -6341,6 +6402,8 @@ let leafletMap = null;
       // Sin cabezas en el lugar: contexto madre HiddenHeads (nunca quedarse en
       // Jernhoder ni en Alle mostrando zonas de Flekkefjord donde no aplican).
       state.mapCollection = 'hidden_head';
+      state.nearMe = false;
+      mapNearestPending = false;
       syncCollectionChips();
       applyChipStates();
       hideMapSearchPill();
@@ -6387,6 +6450,8 @@ let leafletMap = null;
       hideMapSearchNotice();
       hideMapSearchPill();
       state.mapCollection = 'Alle';
+      state.nearMe = false;
+      mapNearestPending = false;
       syncCollectionChips();
       applyChipStates();
       clearUtforskSearch();
@@ -6441,6 +6506,11 @@ let leafletMap = null;
     }
 
     function refreshMapFocus(opts) {
+      if (state.nearMe || mapNearestPending) {
+        state.nearMe = false;
+        mapNearestPending = false;
+        applyChipStates();
+      }
       syncFocusPill();
       updateFilterCount();
       if (leafletMap && state.screen === 'kart') {
@@ -6456,6 +6526,7 @@ let leafletMap = null;
       state.statusFilter = 'Alle';
       state.accessFilter = 'Alle';
       state.nearMe = false;
+      mapNearestPending = false;
       applyChipStates();
       refreshMapFocus();
     }
@@ -6475,9 +6546,9 @@ let leafletMap = null;
         button.classList.toggle('active', active);
         button.setAttribute('aria-pressed', String(active));
       });
-      document.querySelectorAll('#toggle-near-me, #filter-near-me').forEach(button => {
-        button.classList.toggle('active', state.nearMe);
-        button.setAttribute('aria-pressed', String(state.nearMe));
+      document.querySelectorAll('#toggle-near-me, #filter-near-me, #map-near-chip').forEach(button => {
+        button.classList.toggle('active', !!state.nearMe);
+        button.setAttribute('aria-pressed', String(!!state.nearMe));
       });
       syncFilterChips();
     }
@@ -7599,6 +7670,15 @@ let leafletMap = null;
         syncMapGpsFromLastFix();
       }
       autoStartMapGps();
+      // F21-c: al entrar en Kart con búsqueda/filtros activos (p. ej. desde
+      // Utforsk) se aplican igual que hacía el antiguo botón flotante.
+      if (hasActiveFocus() && state.screen === 'kart') {
+        updateFilterCount();
+        syncFocusPill();
+        requestAnimationFrame(() => {
+          if (leafletMap && state.screen === 'kart' && hasActiveFocus()) focusHeadsOnMap(focusHeads(), { fromTab: true });
+        });
+      }
     }
 
     function rubberband(overshoot, dimension, constant = 0.55) {
@@ -8073,19 +8153,6 @@ let leafletMap = null;
         }
         return;
       }
-      if (e.target.closest('#explore-map-btn')) {
-        navigate('kart', 'push');
-        if (hasActiveFocus()) {
-          setTimeout(() => {
-            if (state.screen !== 'kart' || !leafletMap) return;
-            applyChipStates();
-            focusHeadsOnMap(focusHeads(), { fromTab: true });
-            syncFocusPill();
-          }, 260);
-        }
-        return;
-      }
-
 
       const trailCard = e.target.closest('[data-trail]');
       if (trailCard) {
@@ -8325,6 +8392,10 @@ let leafletMap = null;
         return;
       }
 
+      if (e.target.closest('#map-near-chip')) {
+        activateMapNearest();
+        return;
+      }
       const collectionButton = e.target.closest('[data-map-collection]');
       if (collectionButton) {
         const picked = collectionButton.dataset.mapCollection;
@@ -8603,6 +8674,7 @@ let leafletMap = null;
         state.statusFilter = 'Alle';
         state.accessFilter = 'Alle';
         state.nearMe = false;
+        mapNearestPending = false;
         applyChipStates();
         const input = document.getElementById('search-input');
         if (input) input.value = '';

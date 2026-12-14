@@ -355,6 +355,7 @@
   "map.searchFailed": "Search failed. Try again.",
   "map.showNearestHeads": "Show nearest heads",
   "map.placeCollection": "{place} · {collection}",
+  "map.nearestFocus": "Showing the nearest heads.",
   "distance.meters": "{meters} m away",
   "distance.kilometers": "{km} km away",
   "nearTargetLocked": "Locked · get within 5 m",

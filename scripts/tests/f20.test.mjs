@@ -148,21 +148,13 @@ try {
       hearts: cards.filter(card => card.querySelector('[data-save-head]')).length,
       names: cards.map(card => card.querySelector('.explore-name')?.textContent || ''),
       chips: Array.from(document.querySelectorAll('.explore-chips .chip')).map(el => el.innerText.trim()),
-      fabBottom: Math.round(document.getElementById('explore-map-btn')?.getBoundingClientRect().bottom || 0),
-      tabTop: Math.round(document.getElementById('tab-bar')?.getBoundingClientRect().top || 0),
-      fabW: document.getElementById('explore-map-btn')?.offsetWidth || 0,
-      fabH: document.getElementById('explore-map-btn')?.offsetHeight || 0,
-      fab: (() => {
-        const f = document.getElementById('explore-map-btn');
-        const r = f.getBoundingClientRect();
-        const sp = f.querySelector('span');
-        const sr = sp.getBoundingClientRect();
-        return {
-          w: Math.round(r.width), h: Math.round(r.height), display: getComputedStyle(f).display, dir: getComputedStyle(f).flexDirection,
-          text: sp?.textContent || '', scrollW: f.scrollWidth, clientW: f.clientWidth, radius: getComputedStyle(f).borderRadius,
-          inside: sr.left >= r.left - 0.5 && sr.right <= r.right + 0.5 && sr.top >= r.top - 0.5 && sr.bottom <= r.bottom + 0.5
-        };
-      })()
+      fabAbsent: !document.querySelector('.explore-map-fab, #explore-map-btn'),
+      fixedInside: Array.from(document.querySelectorAll('.explore-screen *')).filter(el => {
+        const s = getComputedStyle(el);
+        if (s.position !== 'fixed' || s.display === 'none' || s.visibility === 'hidden') return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
+      }).length
     };
   })()`);
   expect(results.explore.cards === 8 && results.explore.more === `Vis flere (8 av ${allPoints.length})`
@@ -170,11 +162,16 @@ try {
     'Utforsk should render 8 photo cards, 4 quick chips and «Vis flere (8 av N)», got ' + JSON.stringify(results.explore));
   expect(results.explore.hintHidden === false && /Ingen hoder i nærheten ennå · Utforsk Jernhoder i Flekkefjord/.test(results.explore.hint),
     'without GPS Utforsk should show the honest no-nearby-heads line, got ' + JSON.stringify(results.explore));
-  expect(results.explore.fabBottom <= results.explore.tabTop - 8 && results.explore.fab.w > results.explore.fab.h
-    && /flex/.test(results.explore.fab.display) && results.explore.fab.dir === 'row' && results.explore.fab.text === 'Kart'
-    && results.explore.fab.scrollW <= results.explore.fab.clientW + 1 && results.explore.fab.inside
-    && results.explore.fab.radius === '999px',
-    'the floating Kart FAB must be a clean horizontal pill (icon + «Kart», width > height, no clipping) above the tab bar, got ' + JSON.stringify(results.explore.fab));
+  expect(results.explore.fabAbsent === true && results.explore.fixedInside === 0,
+    'Utforsk must no longer render the floating .explore-map-fab button or any fixed overlay over the cards, got ' + JSON.stringify({ fabAbsent: results.explore.fabAbsent, fixedInside: results.explore.fixedInside }));
+  // F21-c · Con scroll, ninguna pieza flotante tapa las tarjetas.
+  await browser.evaluate(`(() => { let el = document.querySelector('.explore-screen'); let sc = null; while (el && el !== document.body) { const s = getComputedStyle(el); if (el.scrollHeight > el.clientHeight + 40 && /(auto|scroll)/.test(s.overflowY)) { sc = el; break; } el = el.parentElement; } sc = sc || document.scrollingElement || document.documentElement; sc.scrollTop = 320; window.__exploreScroller = sc; return sc.scrollTop; })()`);
+  await sleep(400);
+  results.exploreScroll = await browser.evaluate(`(() => ({ scrollTop: Math.round((window.__exploreScroller || document.scrollingElement || document.documentElement).scrollTop), fab: !!document.querySelector('.explore-map-fab, #explore-map-btn'), fixed: Array.from(document.querySelectorAll('.explore-screen *')).filter(el => { const s = getComputedStyle(el); if (s.position !== 'fixed' || s.display === 'none' || s.visibility === 'hidden') return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; }).map(el => el.id || el.className) }))()`);
+  await browser.evaluate(`((window.__exploreScroller || document.scrollingElement || document.documentElement).scrollTop = 0, true)`);
+  await sleep(350);
+  expect(results.exploreScroll.scrollTop >= 250 && results.exploreScroll.fab === false && results.exploreScroll.fixed.length === 0,
+    'after scrolling Utforsk there must be no floating button over the cards, got ' + JSON.stringify(results.exploreScroll));
   // ♡: un toque guarda sin salir; otro quita.
   await browser.evaluate(`document.querySelectorAll('#head-grid [data-save-head]')[0].click(), true`);
   await sleep(500);
@@ -273,10 +270,10 @@ try {
   expect(results.afterReset.cards === 8 && !/0\s*\/\s*0/.test(results.afterReset.count) && results.afterReset.chip === 'Filtre'
     && results.afterReset.emptyHidden === true && results.afterReset.input === '',
     '«Nullstill» must restore the full list and clear the Filtre counter, got ' + JSON.stringify(results.afterReset));
-  // Botón flotante Kart: conserva búsqueda/filtros actuales.
+  // F21-c: sin botón flotante Kart; se usa la pestaña fija inferior y la búsqueda/filtros activos se conservan al entrar.
   await browser.evaluate(`(() => { const i = document.getElementById('search-input'); i.value = 'Gyland'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
   await sleep(450);
-  await browser.evaluate(`document.getElementById('explore-map-btn').click(), true`);
+  await browser.evaluate(`document.querySelector('.tab-item[data-route="kart"]').click(), true`);
   await browser.waitFor(`!!document.querySelector('#app-leaflet-map .leaflet-pane')`, 12000);
   await sleep(1600);
 
@@ -301,6 +298,8 @@ try {
       layer: layer ? { w: Math.round(layer.width), h: Math.round(layer.height), bottom: Math.round(layer.bottom), left: Math.round(layer.left), top: Math.round(layer.top), right: Math.round(layer.right) } : null,
       searchVisible: !!document.getElementById('map-search-input') && document.getElementById('map-search-input').getBoundingClientRect().width > 300,
       chips: Array.from(document.querySelectorAll('.map-chips-row .chip')).map(el => el.innerText.trim()),
+      chipsScroll: (() => { const r = document.querySelector('.map-chips-row'); return r ? { scrollW: r.scrollWidth, clientW: r.clientWidth, overflowX: getComputedStyle(r).overflowX } : null; })(),
+      docOverflowX: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
       tabTop: Math.round(tab?.top || 0),
       focus: document.getElementById('map-focus-text')?.textContent || '',
       headerH: Math.round(header?.height || 0),
@@ -326,9 +325,10 @@ try {
     && results.map.gps.bottom <= results.map.tabTop - 8 && results.map.layer && results.map.layer.w === 44 && results.map.layer.h === 44
     && results.map.layer.bottom <= results.map.tabTop - 8,
     'Kart needs exactly one 44×44 GPS button (no ×) plus a 44×44 layers button, all above the tab bar, got ' + JSON.stringify(results.map));
-  expect(results.map.chips.join('|') === 'Alle|Jernhoder|Ikke funnet|Filtre' && results.map.searchVisible
-    && /gyland/i.test(results.map.focus) && results.map.glyphs === allPoints.length,
-    'the map should keep the search/filters from Utforsk, with always-visible search and clean chips, got ' + JSON.stringify(results.map));
+  expect(results.map.chips.join('|') === 'Alle|Nærmest|Jernhoder|Ikke funnet|Filtre' && results.map.searchVisible
+    && /gyland/i.test(results.map.focus) && results.map.glyphs === allPoints.length
+    && results.map.docOverflowX === 0 && results.map.chipsScroll && results.map.chipsScroll.overflowX === 'auto',
+    'the map should keep the search/filters from Utforsk, with the Nærmest chip, scrollable chips and no page overflow, got ' + JSON.stringify(results.map));
   // F21-c · Cabecera de 2 filas (≤108 px), sin lupa circular exterior, sin contador 2/107 y × oculto.
   expect(results.map.headerH <= 108 && results.map.headerH <= 112 && results.map.rows === 2
     && results.map.rowClasses.join('|') === 'map-search-row|map-chips-row' && !results.map.submit && !results.map.verified
@@ -392,10 +392,34 @@ try {
     'searching Sira must show exactly one pill «Sira · Jernhoder» with ≥10 px and 0 overlap under the header/chips, got ' + JSON.stringify(results.sira));
   await browser.evaluate(`document.getElementById('map-search-pill-close').click(), true`);
   await sleep(600);
+  await browser.evaluate(`document.querySelector('.map-chips-row [data-map-collection="Alle"]').click(), true`);
+  await sleep(700);
 
   // GPS: permiso + posición, ciclo encender → centrar → apagar.
   await browser.send('Browser.grantPermissions', { origin: BASE, permissions: ['geolocation'] }).catch(() => {});
   await browser.send('Emulation.setGeolocationOverride', { latitude: Number(GPS_HEAD.latitude), longitude: Number(GPS_HEAD.longitude), accuracy: 4 });
+  // F21-c · Nærmest con GPS apagado: lo enciende, centra y marca el chip sin pastilla duplicada ni Filtre (1).
+  await browser.evaluate(`document.getElementById('map-near-chip').click(), true`);
+  const nearOn = await browser.waitFor(`(() => { const chip = document.getElementById('map-near-chip'); const c = document.getElementById('map-gps-controls'); return chip?.classList.contains('active') && c?.dataset.state === 'active'; })()`, 12000);
+  await sleep(1500);
+  results.nearChip = await browser.evaluate(`(() => { const chip = document.getElementById('map-near-chip'); const focus = document.getElementById('map-focus-pill'); const search = document.getElementById('map-search-pill'); return { active: chip?.classList.contains('active'), aria: chip?.getAttribute('aria-pressed'), text: (chip?.innerText || '').trim(), gpsState: document.getElementById('map-gps-controls')?.dataset.state, filterChip: (document.getElementById('map-filters-btn')?.innerText || '').trim(), focusHidden: focus?.hidden, focusText: document.getElementById('map-focus-text')?.textContent || '', searchPillHidden: search?.hidden, visiblePills: [search, focus].filter(el => el && !el.hidden).length, dimmed: document.querySelectorAll('.search-zone-glyph.is-dimmed').length }; })()`);
+  expect(nearOn && results.nearChip.active === true && results.nearChip.aria === 'true' && results.nearChip.text === 'Nærmest'
+    && results.nearChip.gpsState === 'active' && results.nearChip.filterChip === 'Filtre'
+    && results.nearChip.focusHidden === true && results.nearChip.focusText === '' && results.nearChip.searchPillHidden === true
+    && results.nearChip.visiblePills === 0 && results.nearChip.dimmed === 0,
+    'Nærmest must enable GPS, mark the chip and show no duplicate pill or Filtre (1), got ' + JSON.stringify(results.nearChip));
+  await browser.evaluate(`document.getElementById('map-near-chip').click(), true`);
+  await sleep(650);
+  results.nearChipOff = await browser.evaluate(`({ active: document.getElementById('map-near-chip')?.classList.contains('active'), aria: document.getElementById('map-near-chip')?.getAttribute('aria-pressed'), gpsState: document.getElementById('map-gps-controls')?.dataset.state })`);
+  expect(results.nearChipOff.active === false && results.nearChipOff.aria === 'false' && results.nearChipOff.gpsState === 'active',
+    'tapping Nærmest again should unmark the chip without killing GPS, got ' + JSON.stringify(results.nearChipOff));
+  // Apaga el GPS para el ciclo encender → centrar → apagar que sigue.
+  for (let i = 0; i < 4; i++) {
+    const st = await browser.evaluate(`document.getElementById('map-gps-controls')?.dataset.state`);
+    if (st === 'off') break;
+    await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
+    await sleep(900);
+  }
   await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
   const gpsOn = await browser.waitFor(`(() => { const c = document.getElementById('map-gps-controls'); return c?.dataset.state === 'active' && c?.dataset.centered === 'true'; })()`, 12000);
   await sleep(500);
