@@ -1887,11 +1887,17 @@ try {
   expect(results.nearMe.total === allHeads, 'Near me must never delete markers, got ' + JSON.stringify(results.nearMe));
 
   // Limpiar todos los filtros y apagar el GPS de prueba para el resto de la suite.
-  await browser.evaluate(`(() => {
+  // F21: un solo botón; si el mapa se movió, el primer toque recentra y el segundo apaga.
+  await browser.evaluate(`(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
     const reset = document.getElementById('map-focus-clear') || document.getElementById('reset-filters');
     if (reset) reset.click();
-    const off = document.getElementById('map-gps-off');
-    if (off && !off.hidden) off.click();
+    for (let i = 0; i < 5; i++) {
+      const controls = document.getElementById('map-gps-controls');
+      if (!controls || controls.dataset.state === 'off') break;
+      document.getElementById('map-gps-btn').click();
+      await wait(900);
+    }
     return true;
   })()`);
   await browser.waitFor(`document.querySelectorAll('.search-zone-glyph.is-dimmed').length === 0`, 6000);

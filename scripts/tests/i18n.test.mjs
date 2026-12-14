@@ -110,7 +110,11 @@ const results = { app: APP };
       gdprConfirm: window.__HH_I18N_EN['gdpr.deleteConfirm'],
       gpsOff: window.__HH_I18N_EN['map.gpsAriaOff'],
       gpsActive: window.__HH_I18N_EN['map.gpsAriaActive'],
-      gpsTurnOff: window.__HH_I18N_EN['map.gpsAriaTurnOff']
+      gpsTurnOff: window.__HH_I18N_EN['map.gpsAriaTurnOff'],
+      wishUndo: window.__HH_I18N_EN['wish.undo'],
+      wishRemoved: window.__HH_I18N_EN['wish.removed'],
+      wishProgress: window.__HH_I18N_EN['wish.zoneProgress'],
+      wishPending: window.__HH_I18N_EN['wish.pending']
     })`).then(JSON.parse);
     results.f20En = f20En;
     expect(f20En.welcomeTitle === 'Hidden sculptures in real places' && f20En.step1 === 'Explore the map'
@@ -119,9 +123,11 @@ const results = { app: APP };
       && f20En.settings === 'Settings, account & GDPR'
       && /Download my data/.test(f20En.gdprExport) && /Close account and delete/.test(f20En.gdprDelete)
       && /cannot be undone/i.test(f20En.gdprBody) && /Close account and delete everything/.test(f20En.gdprConfirm)
-      && /Turn on GPS/.test(f20En.gpsOff) && /tap to recenter/.test(f20En.gpsActive) && /Turn off GPS/.test(f20En.gpsTurnOff)
-      && !/Skjulte skulpturer|Utforsk kartet|Følg ledetrådene|Samle og del|Start jakten|Last ned|Lukk kontoen|Slå på GPS|Min posisjon/.test(Object.values(f20En).join(' ')),
-      'the new F20 strings must be fully English, got ' + JSON.stringify(f20En));
+      && f20En.gpsOff === 'Turn on GPS' && /^My location/.test(f20En.gpsActive) && f20En.gpsTurnOff === 'Turn off GPS'
+      && f20En.wishUndo === 'Undo' && /Removed from watchlist/.test(f20En.wishRemoved)
+      && /\{found\} of \{total\} heads/.test(f20En.wishProgress) && /^Not found yet$/.test(f20En.wishPending)
+      && !/Skjulte skulpturer|Utforsk kartet|Følg ledetrådene|Samle og del|Start jakten|Last ned|Lukk kontoen|Slå på GPS|Min posisjon|Angre|Fjernet fra/.test(Object.values(f20En).join(' ')),
+      'the new F20/F21 strings must be fully English, got ' + JSON.stringify(f20En));
 
     // Cambiar a EN desde la bienvenida, sin recargar.
     await browser.evaluate(`document.querySelector('.welcome-top [data-set-lang="en"]').click()`);

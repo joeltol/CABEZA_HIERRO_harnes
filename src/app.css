@@ -637,7 +637,7 @@
     .map-gps-controls {
       position: absolute;
       right: 14px;
-      bottom: 18px;
+      bottom: 40px;
       z-index: 650;
       display: flex;
       flex-direction: column;
@@ -685,21 +685,6 @@
       0% { transform: scale(0.86); opacity: 0.85; }
       100% { transform: scale(1.22); opacity: 0; }
     }
-    .map-gps-off {
-      width: 32px;
-      height: 32px;
-      padding: 0;
-      display: grid;
-      place-items: center;
-      border: 0;
-      border-radius: 999px;
-      background: rgba(20, 33, 27, 0.72);
-      color: #fff;
-      box-shadow: 0 4px 12px rgba(20, 33, 27, 0.25);
-      cursor: pointer;
-    }
-    .map-gps-off .icon { width: 15px; height: 15px; }
-    .map-gps-off[hidden] { display: none; }
     .map-gps-state {
       position: absolute !important;
       width: 1px;
@@ -1283,7 +1268,9 @@
       -webkit-backdrop-filter: blur(22px) saturate(160%);
       border-top: 1px solid rgba(255, 255, 255, 0.75);
       border-radius: 24px 24px 0 0;
-      padding: 10px 20px 78px;
+      /* F21: 78 px de barra + 16 px de aire para que la última fila nunca toque
+         la navegación inferior; el cuerpo además hace scroll interno. */
+      padding: 10px 20px 94px;
       box-shadow: 0 -8px 30px rgba(24, 42, 34, 0.1);
       transition: transform var(--t-settle) var(--ease-settle);
       touch-action: none;
@@ -1330,14 +1317,26 @@
     /* Con el panel desplegado la flecha apunta abajo (plegar). */
     .sheet-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
     .sheet-body {
-      max-height: 320px;
+      /* F21: el cuerpo del cajón tiene scroll propio y reserva aire inferior;
+         en 390×844 el mapa conserva su altura mínima y el último chip (Nær meg)
+         queda por encima de la barra de pestañas. */
+      max-height: clamp(160px, calc(100dvh - 590px), 320px);
       opacity: 1;
-      overflow: hidden;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      padding: 2px 2px 14px;
+      scrollbar-width: thin;
       transition: max-height var(--t-settle) var(--ease-settle), opacity var(--t-ui) var(--ease-out);
     }
     .bottom-sheet.collapsed .sheet-body {
       max-height: 0;
       opacity: 0;
+      /* F21: el aire inferior del cuerpo sólo existe desplegado; plegado mide 0. */
+      padding-top: 0;
+      padding-bottom: 0;
     }
     /* v17b: abrir una ficha pliega la hoja de golpe, sin transición, para que
        el autoPan de Leaflet mida la altura final del mapa. */
@@ -2672,3 +2671,39 @@
       font-size: 16px; line-height: 1; cursor: pointer;
     }
     .gdpr-modal-card .account-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* ===== F21 · Ønskeliste inteligente (autocompletado + Undo) ===== */
+    .wish-search-wrap { position: relative; }
+    .wish-suggestions {
+      position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 60;
+      display: grid; gap: 2px; padding: 6px; max-height: 262px; overflow-y: auto;
+      background: var(--paper); border: 1px solid var(--line); border-radius: 14px;
+      box-shadow: 0 16px 36px rgba(20, 33, 27, 0.22);
+    }
+    .wish-suggestions[hidden] { display: none; }
+    .wish-suggestion {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer;
+      padding: 9px 10px; border-radius: 10px; font: inherit; color: var(--ink);
+    }
+    .wish-suggestion:active, .wish-suggestion:hover { background: rgba(36, 61, 49, 0.07); }
+    .wish-suggestion b { display: block; font-size: 12.5px; line-height: 1.3; }
+    .wish-suggestion span span { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
+    .wish-suggestion .icon { width: 14px; height: 14px; flex: 0 0 auto; color: var(--muted); }
+    .wish-main .wish-progress { margin-top: 6px; height: 4px; border-radius: 999px; background: rgba(36, 61, 49, 0.1); overflow: hidden; }
+    .wish-main .wish-progress i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+    .wish-main .wish-link {
+      border: 0; background: transparent; color: var(--forest); font: inherit;
+      font-size: 11px; font-weight: 700; padding: 3px 0 0; cursor: pointer; display: inline-block;
+    }
+    .wish-undo-bar {
+      position: fixed; left: 14px; right: 14px; bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+      z-index: 1500; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px 10px 16px; border-radius: 14px; background: var(--forest); color: #fff;
+      box-shadow: 0 14px 34px rgba(20, 33, 27, 0.38); font-size: 13px; font-weight: 600;
+    }
+    .wish-undo-bar[hidden] { display: none; }
+    .wish-undo-bar button {
+      border: 0; background: rgba(255, 255, 255, 0.18); color: #fff; font: inherit; font-weight: 800;
+      padding: 8px 14px; border-radius: 999px; cursor: pointer; min-height: 38px; min-width: 72px;
+    }

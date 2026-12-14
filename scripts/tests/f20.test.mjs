@@ -173,53 +173,168 @@ try {
     'returning to the Jernhoder area must restore its real zones, got ' + JSON.stringify(results.zonesBack));
   await browser.evaluate(`document.getElementById('map-search-pill-close')?.click(); true`);
 
-  // --- 3. Pictograma GPS compacto ---
-  await browser.evaluate(`(() => { const off = document.getElementById('map-gps-off'); if (off && !off.hidden) off.click(); return true; })()`);
-  await sleep(500);
+  // --- 3. Un solo botón GPS (44×44): encender → centrar → apagar ---
+  const stopMapGpsUi = async () => {
+    await browser.evaluate(`(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      for (let i = 0; i < 5; i++) {
+        const controls = document.getElementById('map-gps-controls');
+        if (!controls || controls.dataset.state === 'off') break;
+        document.getElementById('map-gps-btn').click();
+        await wait(900);
+      }
+      return true;
+    })()`);
+    await sleep(350);
+  };
+  await stopMapGpsUi();
   results.gpsOff = await browser.evaluate(`(() => {
+    const controls = document.getElementById('map-gps-controls');
     const btn = document.getElementById('map-gps-btn');
     const r = btn.getBoundingClientRect();
+    const sheetTop = document.getElementById('draggable-sheet').getBoundingClientRect().top;
     return {
-      state: document.querySelector('.map-gps-controls')?.dataset.state,
+      state: controls?.dataset.state, centered: controls?.dataset.centered,
+      buttons: controls?.querySelectorAll('button').length,
+      offExists: !!document.getElementById('map-gps-off'),
       w: btn.offsetWidth, h: btn.offsetHeight, rw: Math.round(r.width), rh: Math.round(r.height),
       aria: btn.getAttribute('aria-label'), title: btn.title, text: btn.innerText.trim(),
-      offHidden: document.getElementById('map-gps-off')?.hidden,
       status: document.getElementById('map-gps-status')?.textContent,
-      statusClipped: getComputedStyle(document.getElementById('map-gps-status')).clip !== 'auto'
+      statusClipped: getComputedStyle(document.getElementById('map-gps-status')).clip !== 'auto',
+      gapAboveSheet: Math.round(sheetTop - r.bottom)
     };
   })()`);
-  expect(results.gpsOff.w === 44 && results.gpsOff.h === 44 && results.gpsOff.rw === 44 && results.gpsOff.rh === 44,
-    'GPS pictogram must be a 44×44 circle, got ' + JSON.stringify(results.gpsOff));
-  expect(results.gpsOff.text === '' && /Slå på GPS/.test(results.gpsOff.aria)
-    && results.gpsOff.aria === results.gpsOff.title && results.gpsOff.offHidden && results.gpsOff.status === 'GPS av',
-    'GPS off state must be an icon with NO aria-label/title, not a long text button, got ' + JSON.stringify(results.gpsOff));
+  expect(results.gpsOff.buttons === 1 && !results.gpsOff.offExists,
+    'the map must have ONE GPS button (no second × circle), got ' + JSON.stringify(results.gpsOff));
+  expect(results.gpsOff.w === 44 && results.gpsOff.h === 44 && results.gpsOff.rw === 44 && results.gpsOff.rh === 44
+    && results.gpsOff.gapAboveSheet >= 8,
+    'GPS pictogram must be a 44×44 circle with comfortable margin above the sheet, got ' + JSON.stringify(results.gpsOff));
+  expect(results.gpsOff.state === 'off' && results.gpsOff.centered === 'false' && results.gpsOff.text === ''
+    && results.gpsOff.aria === 'Slå på GPS' && results.gpsOff.aria === results.gpsOff.title
+    && results.gpsOff.status === 'GPS av' && results.gpsOff.statusClipped,
+    'GPS off state must be a neutral icon labelled «Slå på GPS», got ' + JSON.stringify(results.gpsOff));
   // En headless hay que conceder geolocalización antes de encender el GPS.
   await browser.send('Browser.grantPermissions', { origin: BASE, permissions: ['geolocation'] }).catch(() => {});
   await browser.send('Emulation.setGeolocationOverride', {
     latitude: Number(targetHead.latitude), longitude: Number(targetHead.longitude), accuracy: 4
   });
   await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
-  const gpsActive = await browser.waitFor(`document.querySelector('.map-gps-controls')?.dataset.state === 'active'`, 12000);
+  const gpsActive = await browser.waitFor(`(() => { const c = document.getElementById('map-gps-controls'); return c?.dataset.state === 'active' && c?.dataset.centered === 'true'; })()`, 12000);
   await sleep(450);
   results.gpsActive = await browser.evaluate(`(() => {
+    const controls = document.getElementById('map-gps-controls');
     const btn = document.getElementById('map-gps-btn');
-    const off = document.getElementById('map-gps-off');
     return {
-      state: document.querySelector('.map-gps-controls')?.dataset.state,
+      state: controls?.dataset.state, centered: controls?.dataset.centered,
+      buttons: controls?.querySelectorAll('button').length,
+      offExists: !!document.getElementById('map-gps-off'),
+      w: btn.offsetWidth, h: btn.offsetHeight,
       aria: btn.getAttribute('aria-label'), title: btn.title,
-      offHidden: off.hidden, offW: off.offsetWidth, offH: off.offsetHeight,
       status: document.getElementById('map-gps-status')?.textContent,
       pressed: btn.getAttribute('aria-pressed')
     };
   })()`);
-  expect(gpsActive && results.gpsActive.state === 'active' && results.gpsActive.offHidden === false
-    && results.gpsActive.offW === 32 && results.gpsActive.offH === 32
-    && results.gpsActive.offW <= 44 && /Min posisjon/.test(results.gpsActive.aria) && results.gpsActive.status === 'GPS på'
-    && results.gpsActive.pressed === 'true',
-    'a tap on the pictogram should turn GPS on and reveal the 32×32 off button, got ' + JSON.stringify(results.gpsActive));
-  // 0 px de solape con la tarjeta de proximidad/Let her.
-  await browser.evaluate(`(() => { const off = document.getElementById('map-gps-off'); if (off && !off.hidden) off.click(); return true; })()`);
+  expect(gpsActive && results.gpsActive.state === 'active' && results.gpsActive.centered === 'true'
+    && results.gpsActive.buttons === 1 && !results.gpsActive.offExists
+    && results.gpsActive.w === 44 && results.gpsActive.h === 44
+    && results.gpsActive.aria === 'Slå av GPS' && results.gpsActive.aria === results.gpsActive.title
+    && results.gpsActive.status === 'GPS på' && results.gpsActive.pressed === 'true',
+    'one tap must turn GPS on and center it; the same button then reads «Slå av GPS», got ' + JSON.stringify(results.gpsActive));
+  // Segundo toque estando centrado: apaga limpiamente (sin botón ×).
+  await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
+  const offAfterCycle = await browser.waitFor(`document.getElementById('map-gps-controls')?.dataset.state === 'off'`, 8000);
+  await sleep(450);
+  results.gpsCycleOff = await browser.evaluate(`(() => {
+    const controls = document.getElementById('map-gps-controls');
+    const btn = document.getElementById('map-gps-btn');
+    return {
+      state: controls?.dataset.state, centered: controls?.dataset.centered,
+      buttons: controls?.querySelectorAll('button').length,
+      offExists: !!document.getElementById('map-gps-off'),
+      aria: btn.getAttribute('aria-label'), title: btn.title,
+      status: document.getElementById('map-gps-status')?.textContent, pressed: btn.getAttribute('aria-pressed')
+    };
+  })()`);
+  expect(offAfterCycle && results.gpsCycleOff.state === 'off' && results.gpsCycleOff.centered === 'false'
+    && results.gpsCycleOff.buttons === 1 && !results.gpsCycleOff.offExists
+    && results.gpsCycleOff.aria === 'Slå på GPS' && results.gpsCycleOff.status === 'GPS av'
+    && results.gpsCycleOff.pressed === 'false',
+    'tapping the centered button must turn GPS off cleanly, got ' + JSON.stringify(results.gpsCycleOff));
+  // Si el mapa se movió a mano: primer toque recentra, segundo apaga.
+  await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
+  await browser.waitFor(`(() => { const c = document.getElementById('map-gps-controls'); return c?.dataset.state === 'active' && c?.dataset.centered === 'true'; })()`, 12000);
+  await sleep(450);
+  const mapBox = JSON.parse(await browser.evaluate(`JSON.stringify(document.querySelector('.map-canvas').getBoundingClientRect().toJSON())`));
+  const dragX = mapBox.left + mapBox.width / 2;
+  const dragY = mapBox.top + mapBox.height / 2;
+  await browser.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: dragX, y: dragY, button: 'left', clickCount: 1 });
+  await browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: dragX + 90, y: dragY + 30, button: 'left', buttons: 1 });
+  await browser.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: dragX + 90, y: dragY + 30, button: 'left', clickCount: 1 });
+  await browser.waitFor(`document.getElementById('map-gps-controls')?.dataset.centered === 'false'`, 6000);
+  await sleep(350);
+  results.gpsMoved = await browser.evaluate(`(() => {
+    const controls = document.getElementById('map-gps-controls');
+    const btn = document.getElementById('map-gps-btn');
+    return { state: controls?.dataset.state, centered: controls?.dataset.centered, aria: btn.getAttribute('aria-label'), title: btn.title, buttons: controls?.querySelectorAll('button').length };
+  })()`);
+  expect(results.gpsMoved.state === 'active' && results.gpsMoved.centered === 'false'
+    && results.gpsMoved.aria === 'Min posisjon' && results.gpsMoved.aria === results.gpsMoved.title
+    && results.gpsMoved.buttons === 1,
+    'after moving the map manually the button should read «Min posisjon», got ' + JSON.stringify(results.gpsMoved));
+  await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
+  await browser.waitFor(`(() => { const c = document.getElementById('map-gps-controls'); return c?.dataset.state === 'active' && c?.dataset.centered === 'true'; })()`, 8000);
+  await sleep(500);
+  results.gpsRecentered = await browser.evaluate(`(() => {
+    const controls = document.getElementById('map-gps-controls');
+    const btn = document.getElementById('map-gps-btn');
+    return { state: controls?.dataset.state, centered: controls?.dataset.centered, aria: btn.getAttribute('aria-label'), title: btn.title };
+  })()`);
+  expect(results.gpsRecentered.centered === 'true' && results.gpsRecentered.aria === 'Slå av GPS',
+    'the first tap on a moved map must recenter (not turn off), got ' + JSON.stringify(results.gpsRecentered));
+  await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
+  const offAfterMoved = await browser.waitFor(`document.getElementById('map-gps-controls')?.dataset.state === 'off'`, 8000);
   await sleep(400);
+  results.gpsOffAgain = await browser.evaluate(`(() => {
+    const controls = document.getElementById('map-gps-controls');
+    const btn = document.getElementById('map-gps-btn');
+    return { state: controls?.dataset.state, centered: controls?.dataset.centered, buttons: controls?.querySelectorAll('button').length, offExists: !!document.getElementById('map-gps-off'), aria: btn.getAttribute('aria-label'), status: document.getElementById('map-gps-status')?.textContent };
+  })()`);
+  expect(offAfterMoved && results.gpsOffAgain.state === 'off' && results.gpsOffAgain.buttons === 1
+    && !results.gpsOffAgain.offExists && results.gpsOffAgain.aria === 'Slå på GPS' && results.gpsOffAgain.status === 'GPS av',
+    'the second tap after recentering must turn GPS off with the single button, got ' + JSON.stringify(results.gpsOffAgain));
+  // --- 3b. Cajón de filtros: scroll interno y último chip (Nær meg) sin recortes ---
+  await browser.evaluate(`(() => { const btn = document.getElementById('sheet-toggle'); if (btn && btn.getAttribute('aria-expanded') !== 'true') btn.click(); return true; })()`);
+  await sleep(900);
+  results.sheetDrawer = await browser.evaluate(`(() => {
+    const body = document.getElementById('sheet-body');
+    const tab = document.getElementById('tab-bar');
+    const near = document.getElementById('toggle-near-me');
+    const download = document.querySelector('[data-download-map]');
+    body.scrollTop = body.scrollHeight;
+    const rb = body.getBoundingClientRect();
+    const rn = near.getBoundingClientRect();
+    const rd = download ? download.getBoundingClientRect() : null;
+    const rt = tab.getBoundingClientRect();
+    return {
+      expanded: document.getElementById('sheet-toggle')?.getAttribute('aria-expanded') === 'true',
+      overflowY: getComputedStyle(body).overflowY,
+      client: body.clientHeight, scroll: body.scrollHeight, scrolledTo: Math.round(body.scrollTop),
+      padBottom: getComputedStyle(document.getElementById('draggable-sheet')).paddingBottom,
+      bodyBottom: Math.round(rb.bottom), tabTop: Math.round(rt.top),
+      nearBottom: Math.round(rn.bottom), nearTop: Math.round(rn.top),
+      nearAboveTab: rn.bottom <= rt.top - 4 && rn.top >= rb.top,
+      downloadBottom: rd ? Math.round(rd.bottom) : null,
+      downloadAboveTab: rd ? rd.bottom <= rt.top - 4 && rd.top >= rb.top : false
+    };
+  })()`);
+  expect(results.sheetDrawer.expanded && results.sheetDrawer.overflowY === 'auto'
+    && results.sheetDrawer.scroll > results.sheetDrawer.client && results.sheetDrawer.scrolledTo > 0,
+    'the sheet body must scroll internally when the filters do not fit, got ' + JSON.stringify(results.sheetDrawer));
+  expect(results.sheetDrawer.bodyBottom <= results.sheetDrawer.tabTop - 8
+    && results.sheetDrawer.nearAboveTab && results.sheetDrawer.downloadAboveTab,
+    'the last filter row (Nær meg and below) must stay fully above the bottom nav at 390×844, got ' + JSON.stringify(results.sheetDrawer));
+  await stopMapGpsUi();
+  // --- 3c. 0 px de solape con la tarjeta de proximidad/Let her ---
   await browser.send('Browser.grantPermissions', { origin: BASE, permissions: ['geolocation'] }).catch(() => {});
   await browser.send('Emulation.setGeolocationOverride', {
     latitude: Number(targetHead.latitude), longitude: Number(targetHead.longitude), accuracy: 4
@@ -255,25 +370,32 @@ try {
     results.gpsOverlap = { skipped: 'nearest row not available with synthetic GPS' };
   }
 
-  // --- 3b. aria/title en EN ---
+  // --- 3d. aria/title en EN ---
   await browser.evaluate(`document.querySelector('[data-jump="innstillinger"]')?.click(); true`);
   await sleep(500);
   await browser.evaluate(`document.querySelector('[data-set-lang="en"]')?.click(); true`);
   await sleep(450);
   await browser.evaluate(`document.querySelector('.tab-item[data-route="kart"]').click(), true`);
-  await sleep(700);
-  results.gpsEn = await browser.evaluate(`(() => {
-    const off = document.getElementById('map-gps-off'); if (off && !off.hidden) off.click();
+  await sleep(900);
+  await stopMapGpsUi();
+  results.gpsEnOff = await browser.evaluate(`(() => {
     const btn = document.getElementById('map-gps-btn');
-    return { aria: btn.getAttribute('aria-label'), title: btn.title };
+    return { state: document.getElementById('map-gps-controls')?.dataset.state, aria: btn.getAttribute('aria-label'), title: btn.title, status: document.getElementById('map-gps-status')?.textContent };
   })()`);
-  await sleep(350);
-  results.gpsEn = await browser.evaluate(`(() => {
+  await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
+  await browser.waitFor(`(() => { const c = document.getElementById('map-gps-controls'); return c?.dataset.state === 'active' && c?.dataset.centered === 'true'; })()`, 12000);
+  await sleep(500);
+  results.gpsEnActive = await browser.evaluate(`(() => {
     const btn = document.getElementById('map-gps-btn');
-    return { aria: btn.getAttribute('aria-label'), title: btn.title, off: document.getElementById('map-gps-off')?.getAttribute('title') || '' };
+    return { state: document.getElementById('map-gps-controls')?.dataset.state, centered: document.getElementById('map-gps-controls')?.dataset.centered, aria: btn.getAttribute('aria-label'), title: btn.title, status: document.getElementById('map-gps-status')?.textContent, buttons: document.querySelectorAll('#map-gps-controls button').length, offExists: !!document.getElementById('map-gps-off') };
   })()`);
-  expect(/Turn on GPS/.test(results.gpsEn.aria) && results.gpsEn.aria === results.gpsEn.title && /Turn off GPS/.test(results.gpsEn.off),
-    'GPS pictogram aria-label/title must be English in EN, got ' + JSON.stringify(results.gpsEn));
+  expect(results.gpsEnOff.state === 'off' && results.gpsEnOff.aria === 'Turn on GPS' && results.gpsEnOff.aria === results.gpsEnOff.title
+    && results.gpsEnOff.status === 'GPS off',
+    'GPS off aria-label/title must be «Turn on GPS» in EN, got ' + JSON.stringify(results.gpsEnOff));
+  expect(results.gpsEnActive.centered === 'true' && results.gpsEnActive.aria === 'Turn off GPS' && results.gpsEnActive.aria === results.gpsEnActive.title
+    && results.gpsEnActive.status === 'GPS on' && results.gpsEnActive.buttons === 1 && !results.gpsEnActive.offExists,
+    'GPS active+centered aria-label/title must be «Turn off GPS» in EN with a single button, got ' + JSON.stringify(results.gpsEnActive));
+  await stopMapGpsUi();
   await browser.evaluate(`document.querySelector('[data-jump="innstillinger"]')?.click(); true`);
   await sleep(450);
   await browser.evaluate(`document.querySelector('[data-set-lang="no"]')?.click(); true`);
@@ -332,6 +454,239 @@ try {
     '«Se introduksjonen» should reopen the onboarding, got ' + JSON.stringify(results.replay));
   await browser.evaluate(`document.getElementById('welcome-start')?.click(), true`);
   await sleep(500);
+
+  // --- 4b. F21 · Ønskeliste: Hidra real, progreso, abrir en mapa y Undo ---
+  const hidraCount = data.points.filter(point => point.zone === 'Hidra & Andabeløy').length;
+  const wishHead = data.points.find(point => point.zone === 'Hidra & Andabeløy' && /Hidra/i.test(point.name))
+    || data.points.find(point => point.zone === 'Hidra & Andabeløy');
+  await browser.evaluate(`document.querySelector('.tab-item[data-route="mer"]').click(), true`);
+  await sleep(500);
+  await browser.evaluate(`document.getElementById('mer-planning').click(), true`);
+  await sleep(700);
+  await browser.evaluate(`(() => { const input = document.getElementById('new-bucket-input'); input.focus(); input.value = 'Hidra'; input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await sleep(500);
+  results.wishSuggest = await browser.evaluate(`(() => {
+    const box = document.getElementById('wish-suggestions');
+    const zone = box?.querySelector('[data-wish-suggest="zone"]');
+    const heads = Array.from(box?.querySelectorAll('[data-wish-suggest="head"]') || []);
+    return {
+      hidden: box?.hidden,
+      count: box?.querySelectorAll('.wish-suggestion').length,
+      zoneText: (zone?.innerText || '').replace(/\\s+/g, ' ').trim(),
+      zoneValue: zone?.dataset.wishZone || '',
+      headTexts: heads.map(el => (el.innerText || '').replace(/\\s+/g, ' ').trim()),
+      hasSearch: !!box?.querySelector('[data-wish-suggest="search"]')
+    };
+  })()`);
+  expect(!results.wishSuggest.hidden && results.wishSuggest.zoneValue === 'Hidra & Andabeløy'
+    && new RegExp('^Hidra & Andabeløy\\s+' + hidraCount + ' hoder$').test(results.wishSuggest.zoneText)
+    && results.wishSuggest.hasSearch,
+    'typing «Hidra» must suggest the real zone with its head count, got ' + JSON.stringify(results.wishSuggest));
+  expect(results.wishSuggest.headTexts.length >= 1
+    && results.wishSuggest.headTexts.every(text => /Hidra|Ikke funnet ennå/.test(text))
+    && results.wishSuggest.headTexts.some(text => /Ikke funnet ennå/.test(text)),
+    'typing «Hidra» must also suggest real sculptures with pending state, got ' + JSON.stringify(results.wishSuggest.headTexts));
+  // Añadir la zona desde la sugerencia: progreso real 0 av 26.
+  await browser.evaluate(`document.querySelector('#wish-suggestions [data-wish-suggest="zone"]').click(), true`);
+  await sleep(650);
+  results.wishZoneAdded = await browser.evaluate(`(() => {
+    const first = document.querySelector('#bucket-list .bucket-item');
+    return {
+      kind: first?.dataset.wishKind,
+      text: (first?.innerText || '').replace(/\\s+/g, ' ').trim(),
+      progress: first?.querySelector('.wish-progress i')?.style.width || '',
+      pill: document.getElementById('bucket-pill')?.textContent || '',
+      input: document.getElementById('new-bucket-input')?.value,
+      suggestionsHidden: document.getElementById('wish-suggestions')?.hidden
+    };
+  })()`);
+  expect(results.wishZoneAdded.kind === 'zone'
+    && new RegExp('Hidra & Andabeløy\\s+0 av ' + hidraCount + ' hoder').test(results.wishZoneAdded.text)
+    && results.wishZoneAdded.progress === '0%' && results.wishZoneAdded.input === ''
+    && results.wishZoneAdded.suggestionsHidden === true,
+    'adding the Hidra zone from a suggestion must show real progress (0 av Y hoder), got ' + JSON.stringify(results.wishZoneAdded));
+
+  // Undo: borrar no pierde el elemento; «Angre» lo restaura en su posición y estado.
+  const wishOrderBefore = await browser.evaluate(`Array.from(document.querySelectorAll('#bucket-list .bucket-item')).map(el => el.dataset.wishKind + ':' + (el.querySelector('b')?.textContent || '').trim())`);
+  await browser.evaluate(`document.querySelector('#bucket-list .bucket-item [data-del-bucket]').click(), true`);
+  await sleep(450);
+  results.wishDeleted = await browser.evaluate(`(() => {
+    const bar = document.getElementById('wish-undo-bar');
+    return {
+      count: document.querySelectorAll('#bucket-list .bucket-item').length,
+      barHidden: bar?.hidden,
+      barText: (bar?.innerText || '').replace(/\\s+/g, ' ').trim(),
+      undoLabel: document.getElementById('wish-undo-btn')?.textContent || '',
+      timer: 6000
+    };
+  })()`);
+  expect(results.wishDeleted.count === wishOrderBefore.length - 1 && results.wishDeleted.barHidden === false
+    && /Fjernet fra ønskelisten/.test(results.wishDeleted.barText) && results.wishDeleted.undoLabel === 'Angre',
+    'removing a watchlist item must offer «Angre» for 6 seconds, got ' + JSON.stringify(results.wishDeleted));
+  await browser.evaluate(`document.getElementById('wish-undo-btn').click(), true`);
+  await sleep(550);
+  results.wishUndone = await browser.evaluate(`(() => {
+    const bar = document.getElementById('wish-undo-bar');
+    return {
+      order: Array.from(document.querySelectorAll('#bucket-list .bucket-item')).map(el => el.dataset.wishKind + ':' + (el.querySelector('b')?.textContent || '').trim()),
+      barHidden: bar?.hidden,
+      firstText: (document.querySelector('#bucket-list .bucket-item')?.innerText || '').replace(/\\s+/g, ' ').trim(),
+      toast: document.getElementById('toast-pill')?.textContent || ''
+    };
+  })()`);
+  expect(JSON.stringify(results.wishUndone.order) === JSON.stringify(wishOrderBefore) && results.wishUndone.barHidden === true
+    && /Gjenopprettet/.test(results.wishUndone.toast),
+    '«Angre» must restore the item in the same position and state, got ' + JSON.stringify(results.wishUndone));
+
+  // Escultura concreta: se añade enlazada y se marca sola al encontrarla.
+  await browser.evaluate(`(() => { const input = document.getElementById('new-bucket-input'); input.focus(); input.value = ${JSON.stringify(wishHead.name)}; input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await sleep(500);
+  results.wishHeadSuggest = await browser.evaluate(`(() => {
+    const options = Array.from(document.querySelectorAll('#wish-suggestions [data-wish-suggest="head"]'));
+    return options.map(el => ({ id: el.dataset.wishId, text: (el.innerText || '').replace(/\\s+/g, ' ').trim() }));
+  })()`);
+  expect(results.wishHeadSuggest.some(option => option.id === String(wishHead.id) && /Ikke funnet ennå/.test(option.text)),
+    'typing a real sculpture name must suggest that sculpture, got ' + JSON.stringify(results.wishHeadSuggest));
+  await browser.evaluate(`document.querySelector('#wish-suggestions [data-wish-suggest="head"][data-wish-id=${JSON.stringify(String(wishHead.id))}]').click(), true`);
+  await sleep(650);
+  results.wishHeadAdded = await browser.evaluate(`(() => {
+    const first = document.querySelector('#bucket-list .bucket-item');
+    return { kind: first?.dataset.wishKind, text: (first?.innerText || '').replace(/\\s+/g, ' ').trim(), done: first?.classList.contains('done') || false };
+  })()`);
+  expect(results.wishHeadAdded.kind === 'head' && results.wishHeadAdded.text.includes(wishHead.name)
+    && /Ikke funnet ennå/.test(results.wishHeadAdded.text) && results.wishHeadAdded.done === false,
+    'a sculpture suggestion must be linked to the real head, got ' + JSON.stringify(results.wishHeadAdded));
+  // Sembrar el hallazgo real y recargar: la escultura pasa a completada y la zona avanza.
+  await browser.evaluate(`(() => {
+    const raw = localStorage.getItem('jernhoder_app_v3');
+    const saved = JSON.parse(raw || '{}');
+    const headId = ${JSON.stringify(String(wishHead.id))};
+    const ids = Array.isArray(saved.foundHeadIds) ? saved.foundHeadIds.slice() : [];
+    if (ids.indexOf(headId) === -1) ids.push(headId);
+    saved.foundHeadIds = ids;
+    saved.foundCount = ids.length;
+    saved.foundHeadDates = Object.assign({}, saved.foundHeadDates || {}, { [headId]: new Date().toISOString() });
+    localStorage.setItem('jernhoder_app_v3', JSON.stringify(saved));
+    // La clave real de progreso por capítulo manda al cargar: se siembra también.
+    const progressKey = 'hiddenheads_progress_v1.flekkefjord';
+    const progress = JSON.parse(localStorage.getItem(progressKey) || '{}');
+    progress.chapter = 'flekkefjord';
+    progress.parentBrand = 'hiddenheads';
+    progress.total = saved.totalHeads || 107;
+    progress.foundCount = ids.length;
+    progress.foundHeadIds = ids;
+    progress.updatedAt = new Date().toISOString();
+    localStorage.setItem(progressKey, JSON.stringify(progress));
+    return true;
+  })()`);
+  await browser.reload();
+  await browser.waitFor(`!!document.querySelector('[data-jump="mer"]')`, 15000);
+  await sleep(650);
+  await browser.evaluate(`document.querySelector('.tab-item[data-route="mer"]').click(), true`);
+  await sleep(500);
+  await browser.evaluate(`document.getElementById('mer-planning').click(), true`);
+  await sleep(750);
+  results.wishAutoDone = await browser.evaluate(`(() => {
+    const items = Array.from(document.querySelectorAll('#bucket-list .bucket-item'));
+    const headItem = items.find(el => el.dataset.wishKind === 'head');
+    const zoneItem = items.find(el => el.dataset.wishKind === 'zone');
+    return {
+      headText: (headItem?.innerText || '').replace(/\\s+/g, ' ').trim(),
+      headDone: headItem?.classList.contains('done') || false,
+      headHasCheck: !!headItem?.querySelector('.bucket-check svg'),
+      zoneText: (zoneItem?.innerText || '').replace(/\\s+/g, ' ').trim(),
+      zoneWidth: zoneItem?.querySelector('.wish-progress i')?.style.width || '',
+      pill: document.getElementById('bucket-pill')?.textContent || ''
+    };
+  })()`);
+  expect(results.wishAutoDone.headDone && /Funnet/.test(results.wishAutoDone.headText) && results.wishAutoDone.headHasCheck,
+    'a linked sculpture must auto-complete when the head is found, got ' + JSON.stringify(results.wishAutoDone));
+  expect(new RegExp('Hidra & Andabeløy\\s+1 av ' + hidraCount + ' hoder').test(results.wishAutoDone.zoneText),
+    'the linked zone must show real progress after the find (1 av Y hoder), got ' + JSON.stringify(results.wishAutoDone));
+
+  // Abrir la zona en el mapa (chip real activo) y la escultura (popup real).
+  await browser.evaluate(`document.querySelector('#bucket-list [data-wish-zone]')?.click(), true`);
+  await browser.waitFor(`(document.getElementById('current-screen-label')?.textContent || '').startsWith('03')`, 9000);
+  await sleep(1400);
+  results.wishZoneMap = await browser.evaluate(`(() => {
+    const chip = document.querySelector('#map-zone-chips [data-map-zone="Hidra & Andabeløy"]');
+    return {
+      screen: document.getElementById('current-screen-label')?.textContent || '',
+      chipActive: chip?.classList.contains('active') || false,
+      zonesHidden: document.getElementById('map-zone-chips')?.hidden,
+      chips: Array.from(document.querySelectorAll('#map-zone-chips [data-map-zone]')).map(el => el.dataset.mapZone)
+    };
+  })()`);
+  expect(results.wishZoneMap.screen.startsWith('03') && results.wishZoneMap.chipActive
+    && !results.wishZoneMap.zonesHidden && results.wishZoneMap.chips.includes('Hidra & Andabeløy'),
+    'opening a watchlist zone must land on the map with that real zone active, got ' + JSON.stringify(results.wishZoneMap));
+
+  await browser.evaluate(`document.querySelector('.tab-item[data-route="mer"]').click(), true`);
+  await sleep(500);
+  await browser.evaluate(`document.getElementById('mer-planning').click(), true`);
+  await sleep(700);
+  await browser.evaluate(`document.querySelector('#bucket-list [data-wish-head]')?.click(), true`);
+  const wishPopup = await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-head-id]')`, 10000);
+  await sleep(500);
+  results.wishHeadMap = await browser.evaluate(`(() => ({
+    screen: document.getElementById('current-screen-label')?.textContent || '',
+    popupHeadId: document.querySelector('.leaflet-popup-content [data-head-id]')?.getAttribute('data-head-id') || '',
+    popupText: (document.querySelector('.leaflet-popup-content')?.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 80)
+  }))()`);
+  expect(wishPopup && results.wishHeadMap.screen.startsWith('03') && results.wishHeadMap.popupHeadId === String(wishHead.id),
+    'opening a watchlist sculpture must focus its real popup on the map, got ' + JSON.stringify(results.wishHeadMap));
+
+  // Lugar libre: nota personal + buscarlo en el mapa.
+  await browser.evaluate(`document.querySelector('.tab-item[data-route="mer"]').click(), true`);
+  await sleep(500);
+  await browser.evaluate(`document.getElementById('mer-planning').click(), true`);
+  await sleep(700);
+  await browser.evaluate(`(() => { const input = document.getElementById('new-bucket-input'); input.focus(); input.value = 'Kaffe på torget'; input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await sleep(450);
+  results.wishFreeSuggest = await browser.evaluate(`(() => ({
+    suggestions: Array.from(document.querySelectorAll('#wish-suggestions .wish-suggestion')).map(el => (el.innerText || '').replace(/\\s+/g, ' ').trim()),
+    hasSearch: !!document.querySelector('#wish-suggestions [data-wish-suggest="search"]')
+  }))()`);
+  await browser.evaluate(`document.getElementById('add-bucket-btn').click(), true`);
+  await sleep(600);
+  results.wishCustom = await browser.evaluate(`(() => {
+    const first = document.querySelector('#bucket-list .bucket-item');
+    return {
+      kind: first?.dataset.wishKind, text: (first?.innerText || '').replace(/\\s+/g, ' ').trim(),
+      searchLink: !!first?.querySelector('[data-wish-search]'),
+      toast: document.getElementById('toast-pill')?.textContent || ''
+    };
+  })()`);
+  expect(results.wishFreeSuggest.hasSearch && results.wishCustom.kind === 'custom' && /Kaffe på torget/.test(results.wishCustom.text)
+    && /Personlig notat/.test(results.wishCustom.text) && results.wishCustom.searchLink,
+    'free text must be added as a personal note with a «search on map» action, got ' + JSON.stringify({ suggest: results.wishFreeSuggest, custom: results.wishCustom }));
+  // Buscar la nota en el mapa (Nominatim mockeado a vacío para no depender de red).
+  await browser.evaluate(`(() => {
+    window.__wishSearchUrl = '';
+    const original = window.fetch;
+    window.fetch = function (url) {
+      const href = String(url && url.url ? url.url : url);
+      if (href.indexOf('nominatim.openstreetmap.org') !== -1) {
+        window.__wishSearchUrl = href;
+        return Promise.resolve(new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      }
+      return original.apply(this, arguments);
+    };
+    return true;
+  })()`);
+  await browser.evaluate(`document.querySelector('#bucket-list [data-wish-search]')?.click(), true`);
+  await browser.waitFor(`(document.getElementById('current-screen-label')?.textContent || '').startsWith('03')`, 9000);
+  const customSearchFired = await browser.waitFor(`(window.__wishSearchUrl || '').indexOf('Kaffe') !== -1`, 6000);
+  await sleep(450);
+  results.wishCustomMap = await browser.evaluate(`(() => ({
+    screen: document.getElementById('current-screen-label')?.textContent || '',
+    searchedUrl: window.__wishSearchUrl || '',
+    decoded: decodeURIComponent(window.__wishSearchUrl || ''),
+    toast: document.getElementById('toast-pill')?.textContent || ''
+  }))()`);
+  expect(customSearchFired && results.wishCustomMap.screen.startsWith('03')
+    && results.wishCustomMap.decoded.includes('Kaffe på torget'),
+    'the personal note action must run a real map search for that place, got ' + JSON.stringify(results.wishCustomMap));
 
   // --- 5. Export local sin sesión (fallback) ---
   await browser.evaluate(`document.querySelector('.tab-item[data-route="mer"]').click(), true`);

@@ -561,6 +561,17 @@
         'bucket.addedGoal': 'Mål lagt til i ønskelisten',
         'bucket.exportHeader': 'Min ønskeliste · Jernhoder Flekkefjord',
         'bucket.copied': 'Ønskeliste kopiert som tekst',
+        'wish.found': 'Funnet',
+        'wish.pending': 'Ikke funnet ennå',
+        'wish.zoneCount': '{count} hoder',
+        'wish.zoneProgress': '{found} av {total} hoder',
+        'wish.searchMap': 'Søk i kartet: «{query}»',
+        'wish.personalNote': 'Personlig notat',
+        'wish.removed': 'Fjernet fra ønskelisten',
+        'wish.undo': 'Angre',
+        'wish.restored': 'Gjenopprettet i ønskelisten',
+        'wish.openOnMap': 'Åpne i kartet',
+        'wish.suggestionsLabel': 'Forslag',
         'profile.autoHintsOn': 'Automatiske hint på',
         'profile.autoHintsOff': 'Automatiske hint av',
         'profile.contrastOn': 'Høy kontrast aktivert',
@@ -683,9 +694,9 @@
         'gdpr.deleteWrongPassword': 'Feil passord. Kontoen er ikke slettet.',
         'gdpr.deleteError': 'Kunne ikke lukke kontoen. Prøv igjen.',
         'gdpr.deleteLastSuperadmin': 'Den siste superadmin kan ikke slettes.',
-        'map.gpsAriaOff': 'Slå på GPS og finn posisjonen min',
+        'map.gpsAriaOff': 'Slå på GPS',
         'map.gpsAriaSearching': 'Søker etter GPS-posisjon',
-        'map.gpsAriaActive': 'Min posisjon – trykk for å sentrere',
+        'map.gpsAriaActive': 'Min posisjon',
         'map.gpsAriaTurnOff': 'Slå av GPS',
         'access.fieldMode': 'Feltmodus',
         'access.admin': 'Admin',
@@ -1225,7 +1236,11 @@
             trailId: typeof item.trailId === 'string' ? item.trailId : null,
             title: item.title,
             meta: typeof item.meta === 'string' ? item.meta : '',
-            done: Boolean(item.done)
+            done: Boolean(item.done),
+            kind: item.kind === 'head' || item.kind === 'zone' || item.kind === 'collection' ? item.kind : 'custom',
+            headId: typeof item.headId === 'string' ? item.headId : null,
+            zoneName: typeof item.zoneName === 'string' ? item.zoneName : null,
+            collectionKey: typeof item.collectionKey === 'string' ? item.collectionKey : null
           }));
       },
       offlineMaps(value) {
@@ -1482,6 +1497,7 @@
       const bucketlist = (Array.isArray(state.bucketlist) ? state.bucketlist : []).map(item => {
         const row = { trail_id: item.trailId || null, title: item.title, meta: item.meta || '', done: !!item.done };
         row[transfer ? 'id' : 'client_id'] = String(item.id);
+        if (!transfer && item.kind === 'head' && item.headId) row.head_slug = String(item.headId);
         return row;
       });
       return transfer ? { visits, bucketlist } : { visits, bucketlist, user_settings: { auto_hints: !!state.user.autoHints, high_contrast: !!state.user.highContrast, new_head_alerts: !!state.user.newHeadAlerts } };
@@ -1493,13 +1509,24 @@
       mergeVisits(data.visits);
       applySettings(data.user_settings);
       if (Array.isArray(data.bucketlist)) {
-        state.bucketlist = data.bucketlist.map((item, i) => ({
-          id: String(item.client_id || item.id || ('b_' + Date.now() + '_' + i)),
-          trailId: item.trail_id || null,
-          title: item.title || '',
-          meta: item.meta || '',
-          done: !!item.done
-        }));
+        // F21: al sincronizar se conserva el vínculo local (escultura/zona/
+        // colección) por client_id; el servidor sólo devuelve head_id numérico.
+        const previous = new Map((Array.isArray(state.bucketlist) ? state.bucketlist : []).map(item => [String(item.id), item]));
+        state.bucketlist = data.bucketlist.map((item, i) => {
+          const id = String(item.client_id || item.id || ('b_' + Date.now() + '_' + i));
+          const prev = previous.get(id) || null;
+          return {
+            id,
+            trailId: item.trail_id || (prev && prev.trailId) || null,
+            title: item.title || (prev && prev.title) || '',
+            meta: item.meta || (prev && prev.meta) || '',
+            done: !!item.done,
+            kind: prev && prev.kind ? prev.kind : 'custom',
+            headId: prev && prev.headId ? prev.headId : null,
+            zoneName: prev && prev.zoneName ? prev.zoneName : null,
+            collectionKey: prev && prev.collectionKey ? prev.collectionKey : null
+          };
+        });
       }
       if (Array.isArray(data.newly_unlocked) && data.newly_unlocked.length) {
         if (!state.achievements || typeof state.achievements !== 'object') {
@@ -3189,6 +3216,7 @@
     // Arranque del mapa: el centro en el usuario puede llegar después del primer
     // pintado, así que sólo se aplica si el usuario no ha movido el mapa aún.
     let mapUserMoved = false;
+    let mapProgrammaticMove = false;
     let mapPendingUserCenter = false;
     // Un arranque silencioso (permiso ya concedido) no debe saltar a zoom 16.
     let mapSilentStart = false;
@@ -3206,6 +3234,31 @@
     // Con una ficha abierta el aviso de baja jerarquía no debe reaparecer.
     let mapFichaOpen = false;
 
+    // F21: un solo botón GPS. «Apagado» enciende; «activo y centrado» apaga; si
+    // el mapa se movió a mano, el primer toque recentra y el siguiente apaga.
+    function mapGpsIsActiveCentered() {
+      if (!mapGpsActive || !mapGpsLastFix || !leafletMap) return false;
+      if (mapUserMoved) return false;
+      try {
+        const center = leafletMap.getCenter();
+        return haversineMeters(center.lat, center.lng, mapGpsLastFix.lat, mapGpsLastFix.lng) <= 40;
+      } catch { return false; }
+    }
+
+    function refreshMapGpsButtonAria() {
+      const controls = document.querySelector('.map-gps-controls');
+      const btn = document.getElementById('map-gps-btn');
+      if (!controls || !btn) return;
+      const stateKind = controls.dataset.state || 'off';
+      const centered = stateKind === 'active' && mapGpsIsActiveCentered();
+      let aria = t('map.gpsAriaOff');
+      if (stateKind === 'searching') aria = t('map.gpsAriaSearching');
+      else if (stateKind === 'active') aria = centered ? t('map.gpsAriaTurnOff') : t('map.gpsAriaActive');
+      btn.setAttribute('aria-label', aria);
+      btn.title = aria;
+      controls.dataset.centered = String(centered);
+    }
+
     function setMapGpsStatus(text, kind, detail) {
       const pill = document.getElementById('map-gps-status');
       if (!pill) return;
@@ -3221,18 +3274,8 @@
       const controls = document.querySelector('.map-gps-controls');
       if (controls) controls.setAttribute('data-state', stateKind);
       const btn = document.getElementById('map-gps-btn');
-      if (btn) {
-        btn.setAttribute('aria-pressed', String(mapGpsActive));
-        const aria = stateKind === 'searching'
-          ? t('map.gpsAriaSearching')
-          : stateKind === 'active'
-            ? t('map.gpsAriaActive')
-            : t('map.gpsAriaOff');
-        btn.setAttribute('aria-label', aria);
-        btn.title = aria;
-      }
-      const off = document.getElementById('map-gps-off');
-      if (off) off.hidden = stateKind === 'off';
+      if (btn) btn.setAttribute('aria-pressed', String(mapGpsActive));
+      refreshMapGpsButtonAria();
     }
 
     // GPS av no es un hueco: la píldora dice el estado con la misma calma.
@@ -3312,7 +3355,13 @@
       mapGpsMarker.setLatLng(latlng);
       mapGpsHalo.setLatLng(latlng);
       mapGpsHalo.setRadius(Math.max(3, accuracy || 0));
-      if (recenter) leafletMap.setView(latlng, 16, { animate: true });
+      if (recenter) {
+        // F21: el recentrado del GPS es programático; no debe marcar el mapa
+        // como «movido a mano» ni impedir el siguiente toque de apagado.
+        mapUserMoved = false;
+        mapProgrammaticMove = true;
+        leafletMap.setView(latlng, 16, { animate: true });
+      }
     }
 
     // v17: radio de hallazgo a 20 m. La barra aparece al entrar en los 20 m del
@@ -3703,13 +3752,15 @@
       }
     }
 
-    // «Min posisjon» betyr alltid «ta meg dit jeg er» (som UT.no / Google Maps):
-    // sentrerer kartet på siste kjente posisjon og slår ALDRI av GPS-en.
+    // «Min posisjon» significa «ta meg dit jeg er» (como UT.no / Google Maps):
+    // centra el mapa en la última posición conocida. En el mapa el mismo botón
+    // apaga el GPS cuando ya está centrado (ver handleMapGpsButtonClick).
     function centerMapOnUser() {
       // Pulsar «Min posisjon» manda sobre el re-centrado diferido del arranque.
       mapPendingUserCenter = false;
       const last = mapGpsLastFix;
       if (last) {
+        mapUserMoved = false;
         renderMapGpsFix(last.lat, last.lng, last.accuracy, true);
         syncMapGpsFromLastFix();
         showToast(t('map.centered'));
@@ -3725,6 +3776,22 @@
       startMapGps();
       if (!state.gpsActive) startGpsWatch({ silent: true });
       showToast(t('map.gpsTurningOn'));
+    }
+
+    // F21 · Un solo botón: apagado → enciende+centra; activo y centrado → apaga;
+    // activo con el mapa movido → recentra (el siguiente toque apaga).
+    function handleMapGpsButtonClick() {
+      if (mapGpsActive && mapGpsLastFix && mapGpsIsActiveCentered()) {
+        turnOffGpsFromMap();
+        hideMapGpsStatus();
+        return;
+      }
+      if (mapGpsActive && mapGpsLastFix) {
+        mapUserMoved = false;
+        centerMapOnUser();
+        return;
+      }
+      centerMapOnUser();
     }
 
     // Diskret manuell avslåing på kartet. Hovedveien er fortsatt bryteren i
@@ -4680,25 +4747,344 @@
       }
     }
 
+    // ---------- F21 · Ønskeliste inteligente: catálogo real + Undo ----------
+    let wishUndo = null;
+    let wishUndoTimer = null;
+
+    function wishHeadById(id) {
+      return (Array.isArray(verifiedHeads) ? verifiedHeads : []).find(head => String(head.id) === String(id)) || null;
+    }
+
+    function wishZonesList() {
+      const zones = [];
+      (Array.isArray(verifiedHeads) ? verifiedHeads : []).forEach(head => {
+        const zone = head && head.zone ? String(head.zone).trim() : '';
+        if (zone && zones.indexOf(zone) === -1) zones.push(zone);
+      });
+      return zones;
+    }
+
+    function wishCollectionsList() {
+      return mapCollectionKeys().map(key => ({
+        key,
+        label: collectionLabel(key),
+        count: verifiedHeads.filter(head => headCollection(head) === key).length
+      }));
+    }
+
+    // Vista derivada de un elemento: una escultura se marca sola al encontrarla;
+    // una zona/colección enseña su progreso real (X av Y hoder).
+    function wishItemView(item) {
+      if (!item) return { kind: 'custom', title: '', meta: '', done: false };
+      if (item.kind === 'head' && item.headId) {
+        const head = wishHeadById(item.headId);
+        if (head) {
+          const found = isHeadFound(head);
+          return {
+            kind: 'head',
+            title: head.name,
+            meta: `${head.zone || ''} · ${t(found ? 'wish.found' : 'wish.pending')}`,
+            done: found,
+            head
+          };
+        }
+      }
+      if (item.kind === 'zone' && item.zoneName) {
+        const heads = (Array.isArray(verifiedHeads) ? verifiedHeads : []).filter(head => head.zone === item.zoneName);
+        const found = heads.filter(isHeadFound).length;
+        return {
+          kind: 'zone',
+          title: item.zoneName,
+          meta: t('wish.zoneProgress', { found, total: heads.length }),
+          done: heads.length > 0 && found === heads.length,
+          found,
+          total: heads.length
+        };
+      }
+      if (item.kind === 'collection' && item.collectionKey) {
+        const heads = (Array.isArray(verifiedHeads) ? verifiedHeads : []).filter(head => headCollection(head) === item.collectionKey);
+        const found = heads.filter(isHeadFound).length;
+        return {
+          kind: 'collection',
+          title: collectionLabel(item.collectionKey),
+          meta: t('wish.zoneProgress', { found, total: heads.length }),
+          done: heads.length > 0 && found === heads.length,
+          found,
+          total: heads.length
+        };
+      }
+      return {
+        kind: 'custom',
+        title: item.titleKey ? t(item.titleKey) : (item.title || ''),
+        meta: item.metaKey ? t(item.metaKey) : (item.meta || ''),
+        done: !!item.done,
+        trailId: item.trailId || null
+      };
+    }
+
+    function wishListHtml() {
+      return (Array.isArray(state.bucketlist) ? state.bucketlist : []).map(item => {
+        const view = wishItemView(item);
+        const id = escapeHtml(String(item.id));
+        const pct = (view.kind === 'zone' || view.kind === 'collection') && view.total
+          ? Math.round((view.found / view.total) * 100)
+          : 0;
+        const groupAttr = view.kind === 'head'
+          ? `data-wish-head="${escapeHtml(String(item.headId))}"`
+          : view.kind === 'zone'
+            ? `data-wish-zone="${escapeHtml(item.zoneName)}"`
+            : view.kind === 'collection'
+              ? `data-wish-collection="${escapeHtml(item.collectionKey)}"`
+              : (view.trailId ? `data-trail="${escapeHtml(view.trailId)}"` : '');
+        const openLink = view.kind === 'head' || view.kind === 'zone' || view.kind === 'collection'
+          ? `<button class="wish-link" type="button" ${groupAttr}>${escapeHtml(t('wish.openOnMap'))} →</button>`
+          : `<button class="wish-link" type="button" data-wish-search="${escapeHtml(view.title)}">${escapeHtml(t('wish.searchMap', { query: view.title }))} →</button>`;
+        return `
+          <div class="bucket-item ${view.done ? 'done' : ''}" data-wish-item="${id}" data-wish-kind="${view.kind}">
+            <button class="bucket-check" data-toggle-bucket="${id}" aria-label="${escapeHtml(t('bucket.markDone'))}">
+              ${view.done ? icons.check : ''}
+            </button>
+            <div class="wish-main" style="flex:1;min-width:0;cursor:pointer" ${groupAttr}>
+              <b class="small" style="${view.done ? 'text-decoration:line-through' : ''}">${escapeHtml(view.title)}</b>
+              <p class="xs muted">${escapeHtml(view.meta)}</p>
+              ${view.kind === 'zone' || view.kind === 'collection' ? `<div class="wish-progress" aria-hidden="true"><i style="width:${pct}%"></i></div>` : ''}
+              ${openLink}
+            </div>
+            <button class="xs muted" data-del-bucket="${id}" style="border:0;background:none;cursor:pointer;padding:4px" aria-label="${escapeHtml(t('bucket.remove'))}">✕</button>
+          </div>`;
+      }).join('');
+    }
+
+    // Sugerencias reales: zonas, colecciones y esculturas del catálogo + búsqueda.
+    function wishSuggestions(query) {
+      const raw = String(query || '').trim();
+      if (!raw) return [];
+      const norm = normalizeHeadQuery(raw);
+      const out = [];
+      wishZonesList().forEach(zone => {
+        if (normalizeHeadQuery(zone).indexOf(norm) !== -1) {
+          out.push({ type: 'zone', title: zone, count: verifiedHeads.filter(head => head.zone === zone).length });
+        }
+      });
+      wishCollectionsList().forEach(collection => {
+        if (normalizeHeadQuery(collection.label).indexOf(norm) !== -1) {
+          out.push({ type: 'collection', title: collection.label, key: collection.key, count: collection.count });
+        }
+      });
+      const heads = Array.isArray(verifiedHeads) ? verifiedHeads : [];
+      const named = heads.filter(head => normalizeHeadQuery(head.name).indexOf(norm) !== -1);
+      const inZone = heads.filter(head => named.indexOf(head) === -1 && normalizeHeadQuery(head.zone || '').indexOf(norm) !== -1);
+      named.concat(inZone).slice(0, 6).forEach(head => {
+        out.push({ type: 'head', id: String(head.id), title: head.name, zone: head.zone || '', found: isHeadFound(head) });
+      });
+      out.push({ type: 'search', title: raw });
+      return out;
+    }
+
+    function wishCloseSuggestions() {
+      const box = document.getElementById('wish-suggestions');
+      if (box) { box.hidden = true; box.innerHTML = ''; }
+    }
+
+    function renderWishSuggestions() {
+      const box = document.getElementById('wish-suggestions');
+      const input = document.getElementById('new-bucket-input');
+      if (!box || !input) return;
+      const query = input.value.trim();
+      if (!query) { wishCloseSuggestions(); return; }
+      const list = wishSuggestions(query);
+      box.hidden = false;
+      box.innerHTML = list.map(suggestion => {
+        if (suggestion.type === 'head') {
+          return `<button class="wish-suggestion" type="button" role="option" data-wish-suggest="head" data-wish-id="${escapeHtml(suggestion.id)}"><span><b>${escapeHtml(suggestion.title)}</b><span>${escapeHtml(suggestion.zone)} · ${escapeHtml(t(suggestion.found ? 'wish.found' : 'wish.pending'))}</span></span>${icons.right}</button>`;
+        }
+        if (suggestion.type === 'zone') {
+          return `<button class="wish-suggestion" type="button" role="option" data-wish-suggest="zone" data-wish-zone="${escapeHtml(suggestion.title)}"><span><b>${escapeHtml(suggestion.title)}</b><span>${escapeHtml(t('wish.zoneCount', { count: suggestion.count }))}</span></span>${icons.right}</button>`;
+        }
+        if (suggestion.type === 'collection') {
+          return `<button class="wish-suggestion" type="button" role="option" data-wish-suggest="collection" data-wish-collection="${escapeHtml(suggestion.key)}"><span><b>${escapeHtml(suggestion.title)}</b><span>${escapeHtml(t('wish.zoneCount', { count: suggestion.count }))}</span></span>${icons.right}</button>`;
+        }
+        return `<button class="wish-suggestion" type="button" role="option" data-wish-suggest="search" data-wish-query="${escapeHtml(suggestion.title)}"><span><b>${escapeHtml(t('wish.searchMap', { query: suggestion.title }))}</b></span>${icons.search}</button>`;
+      }).join('');
+    }
+
+    function afterWishAdd(message) {
+      const input = document.getElementById('new-bucket-input');
+      if (input) input.value = '';
+      wishCloseSuggestions();
+      AppStorage.save();
+      syncBucketUI();
+      silentSync();
+      showToast(message);
+    }
+
+    function wishAddHead(id) {
+      const head = wishHeadById(id);
+      if (!head) return false;
+      if (state.bucketlist.some(item => item.kind === 'head' && String(item.headId) === String(head.id))) {
+        showToast(t('bucket.already'));
+        return false;
+      }
+      state.bucketlist.unshift({
+        id: 'b_' + Date.now(),
+        kind: 'head',
+        headId: String(head.id),
+        title: head.name,
+        meta: head.zone || '',
+        done: isHeadFound(head)
+      });
+      afterWishAdd(t('bucket.added'));
+      return true;
+    }
+
+    function wishAddZone(zone) {
+      if (!zone) return false;
+      if (state.bucketlist.some(item => item.kind === 'zone' && item.zoneName === zone)) {
+        showToast(t('bucket.already'));
+        return false;
+      }
+      state.bucketlist.unshift({ id: 'b_' + Date.now(), kind: 'zone', zoneName: zone, title: zone, meta: '', done: false });
+      afterWishAdd(t('bucket.added'));
+      return true;
+    }
+
+    function wishAddCollection(key) {
+      if (!key) return false;
+      if (state.bucketlist.some(item => item.kind === 'collection' && item.collectionKey === key)) {
+        showToast(t('bucket.already'));
+        return false;
+      }
+      state.bucketlist.unshift({ id: 'b_' + Date.now(), kind: 'collection', collectionKey: key, title: collectionLabel(key), meta: '', done: false });
+      afterWishAdd(t('bucket.added'));
+      return true;
+    }
+
+    function wishAddCustom(title) {
+      const value = String(title || '').trim();
+      if (!value) return false;
+      state.bucketlist.unshift({
+        id: 'b_' + Date.now(),
+        kind: 'custom',
+        trailId: null,
+        title: value,
+        meta: t('wish.personalNote'),
+        done: false
+      });
+      afterWishAdd(t('bucket.addedGoal'));
+      return true;
+    }
+
+    // Pulsar «+»: enlaza a escultura/zona/colección si coincide; si no, nota.
+    function wishAddFromInput() {
+      const input = document.getElementById('new-bucket-input');
+      const value = input ? input.value.trim() : '';
+      if (!value) return false;
+      const norm = normalizeHeadQuery(value);
+      const exactHead = (Array.isArray(verifiedHeads) ? verifiedHeads : []).find(head => normalizeHeadQuery(head.name) === norm);
+      if (exactHead) return wishAddHead(exactHead.id);
+      const exactZone = wishZonesList().find(zone => normalizeHeadQuery(zone) === norm);
+      if (exactZone) return wishAddZone(exactZone);
+      const exactCollection = wishCollectionsList().find(collection => normalizeHeadQuery(collection.label) === norm);
+      if (exactCollection) return wishAddCollection(exactCollection.key);
+      // Coincidencia parcial: la primera zona/colección o escultura sugerida.
+      const suggestions = wishSuggestions(value).filter(item => item.type !== 'search');
+      if (suggestions.length) {
+        const best = suggestions.find(item => item.type === 'zone' || item.type === 'collection') || suggestions[0];
+        if (best.type === 'zone') return wishAddZone(best.title);
+        if (best.type === 'collection') return wishAddCollection(best.key);
+        if (best.type === 'head') return wishAddHead(best.id);
+      }
+      return wishAddCustom(value);
+    }
+
+    function hideWishUndo() {
+      if (wishUndoTimer) { clearTimeout(wishUndoTimer); wishUndoTimer = null; }
+      wishUndo = null;
+      const bar = document.getElementById('wish-undo-bar');
+      if (bar) bar.hidden = true;
+    }
+
+    function showWishUndo(item, index) {
+      if (!item) return;
+      wishUndo = { item: JSON.parse(JSON.stringify(item)), index: Math.max(0, Number(index) || 0) };
+      let bar = document.getElementById('wish-undo-bar');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'wish-undo-bar';
+        bar.className = 'wish-undo-bar';
+        bar.setAttribute('role', 'status');
+        bar.innerHTML = '<span id="wish-undo-text"></span><button type="button" id="wish-undo-btn"></button>';
+        document.body.appendChild(bar);
+      }
+      const text = bar.querySelector('#wish-undo-text');
+      const button = bar.querySelector('#wish-undo-btn');
+      if (text) text.textContent = t('wish.removed');
+      if (button) { button.textContent = t('wish.undo'); button.setAttribute('aria-label', t('wish.undo')); }
+      bar.hidden = false;
+      if (wishUndoTimer) clearTimeout(wishUndoTimer);
+      wishUndoTimer = setTimeout(() => { wishUndoTimer = null; hideWishUndo(); }, 6000);
+    }
+
+    function undoWishDelete() {
+      if (!wishUndo) return false;
+      const item = wishUndo.item;
+      const index = wishUndo.index;
+      if (!state.bucketlist.some(existing => existing.id === item.id)) {
+        const at = Math.max(0, Math.min(state.bucketlist.length, index));
+        state.bucketlist.splice(at, 0, item);
+      }
+      hideWishUndo();
+      AppStorage.save();
+      syncBucketUI();
+      silentSync();
+      showToast(t('wish.restored'));
+      return true;
+    }
+
+    function openWishGroupOnMap(kind, key) {
+      if (!key) return;
+      const heads = kind === 'zone'
+        ? verifiedHeads.filter(head => head.zone === key)
+        : verifiedHeads.filter(head => headCollection(head) === key);
+      state.mapCollection = kind === 'zone' ? 'Alle' : key;
+      state.mapZone = kind === 'zone' ? key : 'Alle';
+      state.statusFilter = 'Alle';
+      state.accessFilter = 'Alle';
+      state.maxKm = null;
+      state.nearMe = false;
+      wishCloseSuggestions();
+      navigate('kart', 'push');
+      setTimeout(() => {
+        if (state.screen !== 'kart') return;
+        applyChipStates();
+        if (heads.length) {
+          focusHeadsOnMap(heads, { fromTab: true, exact: true });
+          showMapSearchPill(kind === 'zone' ? key : collectionLabel(key), collectionsLabelFor(heads));
+        }
+      }, 240);
+    }
+
+    function wishSearchOnMap(query) {
+      const value = String(query || '').trim();
+      if (!value) return;
+      wishCloseSuggestions();
+      navigate('kart', 'push');
+      setTimeout(() => {
+        if (state.screen !== 'kart') return;
+        openMapSearchBar();
+        const input = document.getElementById('map-search-input');
+        if (input) input.value = value;
+        void submitMapSearch(value);
+      }, 240);
+    }
+
     function syncBucketUI() {
       const list = document.getElementById('bucket-list');
-      if (list) {
-        list.innerHTML = state.bucketlist.map(item => `
-          <div class="bucket-item ${item.done ? 'done' : ''}">
-            <button class="bucket-check" data-toggle-bucket="${item.id}" aria-label="${t('bucket.markDone')}">
-              ${item.done ? icons.check : ''}
-            </button>
-            <div style="flex:1;min-width:0;cursor:pointer" ${item.trailId ? `data-trail="${item.trailId}"` : ''}>
-              <b class="small" style="${item.done ? 'text-decoration:line-through' : ''}">${item.titleKey ? t(item.titleKey) : item.title}</b>
-              <p class="xs muted">${item.metaKey ? t(item.metaKey) : item.meta}</p>
-            </div>
-            <button class="xs muted" data-del-bucket="${item.id}" style="border:0;background:none;cursor:pointer;padding:4px" aria-label="${t('bucket.remove')}">✕</button>
-          </div>`).join('');
-      }
-      const done = state.bucketlist.filter(b => b.done).length;
+      if (list) list.innerHTML = wishListHtml();
+      const done = state.bucketlist.filter(item => wishItemView(item).done).length;
       const total = state.bucketlist.length;
       const pill = document.getElementById('bucket-pill');
-      if (pill) pill.textContent = `${done} av ${total}`;
+      if (pill) pill.textContent = t('bucket.count', { done, total });
       const fill = document.getElementById('bucket-fill');
       if (fill) fill.style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
     }
@@ -4862,10 +5248,9 @@
                   <button class="map-near-open" type="button" id="map-near-open">${t('foundCta')}</button>
                   <button class="map-near-close" type="button" id="map-near-close" aria-label="${t('nearBarClose')}" title="${t('nearBarClose')}">×</button>
                 </div>
-                <div class="map-gps-controls" id="map-gps-controls" data-state="off">
+                <div class="map-gps-controls" id="map-gps-controls" data-state="off" data-centered="false">
                   <span class="map-gps-state" id="map-gps-status" role="status" aria-live="polite" data-state="off" title="${t('map.gpsOff')}" aria-label="${t('map.gpsOff')}">${t('map.gpsOff')}</span>
                   <button class="map-gps-btn" type="button" id="map-gps-btn" aria-pressed="false" aria-label="${t('map.gpsAriaOff')}" title="${t('map.gpsAriaOff')}">${icons.locateOutline}${icons.locateFilled}</button>
-                  <button class="map-gps-off" type="button" id="map-gps-off" hidden aria-label="${t('map.gpsAriaTurnOff')}" title="${t('map.gpsAriaTurnOff')}">${icons.close}</button>
                 </div>
               </div>
               <div class="bottom-sheet ${sheetModeClass(state.sheetMode)}" id="draggable-sheet" data-sheet-mode="${state.sheetMode}">
@@ -5368,7 +5753,7 @@
         }
 
         case 'planlegging': {
-          const doneCount = state.bucketlist.filter(b => b.done).length;
+          const doneCount = state.bucketlist.filter(item => wishItemView(item).done).length;
           const sharedPct = Math.round((state.sharedChallenge / 5) * 100);
           return `
             <div class="nav-top">
@@ -5390,23 +5775,15 @@
                   <div class="progress-fill" id="bucket-fill" style="width:${state.bucketlist.length ? Math.round((doneCount / state.bucketlist.length) * 100) : 0}%"></div>
                 </div>
               </div>
-              <div class="search-box mt-3">
-                <input type="text" id="new-bucket-input" placeholder="${t('bucket.placeholder')}" aria-label="${t('bucket.addLabel')}">
-                <button class="icon-btn" id="add-bucket-btn" aria-label="${t('bucket.add')}" style="width:30px;height:30px;background:var(--forest);color:#fff">${icons.plus}</button>
+              <div class="wish-search-wrap mt-3">
+                <div class="search-box">
+                  <input type="text" id="new-bucket-input" placeholder="${t('bucket.placeholder')}" aria-label="${t('bucket.addLabel')}" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="wish-suggestions" aria-expanded="false">
+                  <button class="icon-btn" id="add-bucket-btn" aria-label="${t('bucket.add')}" style="width:30px;height:30px;background:var(--forest);color:#fff">${icons.plus}</button>
+                </div>
+                <div class="wish-suggestions" id="wish-suggestions" role="listbox" aria-label="${t('wish.suggestionsLabel')}" hidden></div>
               </div>
               <div class="mt-3" id="bucket-list" style="display:grid;gap:8px">
-                ${state.bucketlist.map(item => `
-                  <div class="bucket-item ${item.done ? 'done' : ''}">
-                    <button class="bucket-check" data-toggle-bucket="${item.id}" aria-label="${t('bucket.markDone')}">
-                      ${item.done ? icons.check : ''}
-                    </button>
-                    <div style="flex:1;min-width:0;cursor:pointer" ${item.trailId ? `data-trail="${item.trailId}"` : ''}>
-                      <b class="small" style="${item.done ? 'text-decoration:line-through' : ''}">${item.titleKey ? t(item.titleKey) : item.title}</b>
-                      <p class="xs muted">${item.metaKey ? t(item.metaKey) : item.meta}</p>
-                    </div>
-                    <button class="xs muted" data-del-bucket="${item.id}" style="border:0;background:none;cursor:pointer;padding:4px" aria-label="${t('bucket.remove')}">✕</button>
-                  </div>
-                `).join('')}
+                ${wishListHtml()}
               </div>
 
               <h2 class="section-label" style="margin-top:22px">${t('sammen.title')}</h2>
@@ -7497,7 +7874,9 @@
       centerInitialMapView();
       // Sólo el movimiento del usuario cancela el re-centrado diferido; los
       // setView del propio arranque ocurren antes de este punto.
-      leafletMap.on('dragstart zoomstart', () => { mapUserMoved = true; });
+      leafletMap.on('dragstart', () => { mapUserMoved = true; refreshMapGpsButtonAria(); });
+      leafletMap.on('zoomstart', () => { if (!mapProgrammaticMove) mapUserMoved = true; refreshMapGpsButtonAria(); });
+      leafletMap.on('moveend', () => { mapProgrammaticMove = false; refreshMapGpsButtonAria(); });
       syncVerifiedCount();
       // GPS-økten er global: kommer man til kartet med GPS på fra Underveis,
       // startes kartets sporing med en gang, uten ny tillatelsesprompt.
@@ -7889,7 +8268,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v40';
+    const APP_VERSION_FALLBACK = 'jernhoder-v41';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -8395,8 +8774,7 @@
       }
 
       if (e.target.closest('#gps-toggle')) return toggleGps();
-      if (e.target.closest('#map-gps-btn')) return centerMapOnUser();
-      if (e.target.closest('#map-gps-off')) return turnOffGpsFromMap();
+      if (e.target.closest('#map-gps-btn')) return handleMapGpsButtonClick();
       const nearOpen = e.target.closest('#map-near-open');
       if (nearOpen) {
         return nearOpen.dataset.action === 'collection' ? showNearestHeadInCollection() : openNearestHeadFromMap();
@@ -8675,12 +9053,45 @@
         }
       }
 
+      if (e.target.closest('#wish-undo-btn')) {
+        undoWishDelete();
+        return;
+      }
+
+      // F21 · Ønskeliste: sugerencias reales, abrir en el mapa y Undo al borrar.
+      const wishSuggestion = e.target.closest('[data-wish-suggest]');
+      if (wishSuggestion) {
+        const type = wishSuggestion.dataset.wishSuggest;
+        if (type === 'head') wishAddHead(wishSuggestion.dataset.wishId);
+        else if (type === 'zone') wishAddZone(wishSuggestion.dataset.wishZone);
+        else if (type === 'collection') wishAddCollection(wishSuggestion.dataset.wishCollection);
+        else if (type === 'search') {
+          const query = wishSuggestion.dataset.wishQuery || '';
+          wishCloseSuggestions();
+          wishSearchOnMap(query);
+        }
+        return;
+      }
+      const wishHeadEl = e.target.closest('[data-wish-head]');
+      if (wishHeadEl) {
+        const head = wishHeadById(wishHeadEl.dataset.wishHead);
+        if (head) { wishCloseSuggestions(); openHeadFromCatalog(head); }
+        return;
+      }
+      const wishZoneEl = e.target.closest('[data-wish-zone]');
+      if (wishZoneEl) { openWishGroupOnMap('zone', wishZoneEl.dataset.wishZone); return; }
+      const wishCollectionEl = e.target.closest('[data-wish-collection]');
+      if (wishCollectionEl) { openWishGroupOnMap('collection', wishCollectionEl.dataset.wishCollection); return; }
+      const wishSearchEl = e.target.closest('[data-wish-search]');
+      if (wishSearchEl) { wishSearchOnMap(wishSearchEl.dataset.wishSearch); return; }
+
       if (e.target.closest('#toggle-bucket-trail')) {
         const t = getSelectedTrail();
         const exists = state.bucketlist.some(b => b.trailId === t.id);
         if (!exists) {
           state.bucketlist.unshift({
             id: 'b_' + Date.now(),
+            kind: 'custom',
             trailId: t.id,
             title: t.title,
             meta: `${t.km.toFixed(1)} km · ${t.area}`,
@@ -8697,39 +9108,40 @@
       if (toggleBucket) {
         const item = state.bucketlist.find(b => b.id === toggleBucket.dataset.toggleBucket);
         if (item) {
-          item.done = !item.done;
-          AppStorage.save();
-          syncBucketUI();
+          const view = wishItemView(item);
+          // Las esculturas/zonas/colecciones se marcan solas con el progreso real;
+          // sólo las notas y rutas admiten marcado manual.
+          if (view.kind === 'custom') {
+            item.done = !item.done;
+            AppStorage.save();
+            syncBucketUI();
+          }
         }
+        return;
       }
 
       const delBucket = e.target.closest('[data-del-bucket]');
       if (delBucket) {
-        state.bucketlist = state.bucketlist.filter(b => b.id !== delBucket.dataset.delBucket);
-        AppStorage.save();
-        syncBucketUI();
+        const index = state.bucketlist.findIndex(b => b.id === delBucket.dataset.delBucket);
+        if (index >= 0) {
+          const removed = state.bucketlist.splice(index, 1)[0];
+          AppStorage.save();
+          syncBucketUI();
+          showWishUndo(removed, index);
+        }
+        return;
       }
 
       if (e.target.closest('#add-bucket-btn')) {
-        const inp = document.getElementById('new-bucket-input');
-        const val = inp ? inp.value.trim() : '';
-        if (val) {
-          state.bucketlist.unshift({
-            id: 'b_' + Date.now(),
-            trailId: null,
-            title: val,
-            meta: t('bucket.customGoalMeta'),
-            done: false
-          });
-          AppStorage.save();
-          if (inp) inp.value = '';
-          syncBucketUI();
-          showToast(t('bucket.addedGoal'));
-        }
+        wishAddFromInput();
+        return;
       }
 
       if (e.target.closest('#export-bucket-btn')) {
-        const lines = state.bucketlist.map(b => `${b.done ? '[x]' : '[ ]'} ${b.title} (${b.meta})`).join('\n');
+        const lines = state.bucketlist.map(b => {
+          const view = wishItemView(b);
+          return `${view.done ? '[x]' : '[ ]'} ${view.title} (${view.meta})`;
+        }).join('\n');
         const temp = document.createElement('textarea');
         temp.value = `${t('bucket.exportHeader')}\n\n${lines}`;
         document.body.appendChild(temp);
@@ -8737,6 +9149,14 @@
         try { document.execCommand('copy'); } catch {}
         document.body.removeChild(temp);
         showToast(t('bucket.copied'));
+      }
+    });
+
+    // F21 · Enter en Ønskeliste añade la sugerencia enlazada o la nota.
+    document.addEventListener('keydown', e => {
+      if (e.target && e.target.id === 'new-bucket-input' && e.key === 'Enter') {
+        e.preventDefault();
+        wishAddFromInput();
       }
     });
 
@@ -8764,6 +9184,10 @@
     });
 
     document.addEventListener('input', e => {
+      if (e.target.id === 'new-bucket-input') {
+        renderWishSuggestions();
+        return;
+      }
       if (e.target.id === 'distance-sim-slider') {
         if (state.gpsActive) return; // GPS overtar; simulatoren er skjult
         updateProximity(Number(e.target.value));
