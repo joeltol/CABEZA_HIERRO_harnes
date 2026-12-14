@@ -20,7 +20,7 @@ const results = { app: APP };
 
 const browser = await openBrowser({ url: APP, port: PORT, stub: STUB });
 
-await browser.evaluate(`document.querySelector('[data-jump="profil"]').click()`);
+await browser.evaluate(`document.querySelector('[data-jump="innstillinger"]').click()`);
 await sleep(300);
 
 // 1. Export produces a portable, versioned document.
@@ -44,6 +44,9 @@ if (restored) {
   await browser.evaluate(`window.prompt = function () { return ${JSON.stringify(JSON.stringify(restored))}; }`);
   await browser.evaluate(`document.getElementById('backup-import').click()`);
   await sleep(400);
+  // El contador vive en Min profil (Mer → Min profil); se consulta ahí.
+  await browser.evaluate(`document.querySelector('[data-jump="profil"]').click()`);
+  await sleep(400);
 }
 results.restored = await browser.evaluate(`JSON.stringify({
   header: (document.body.textContent.match(/(\\d+)\\s*(?:av|\\/)\\s*107/g) || []).slice(0, 4),
@@ -55,8 +58,12 @@ expect(/gjenopprettet/.test(results.restored.toast), 'restore should confirm, go
 
 // 3. A bad document is rejected and nothing changes.
 await browser.evaluate(`window.prompt = function () { return 'no es json'; }`);
+await browser.evaluate(`document.querySelector('[data-jump="innstillinger"]').click()`);
+await sleep(350);
 await browser.evaluate(`document.getElementById('backup-import').click()`);
 await sleep(300);
+await browser.evaluate(`document.querySelector('[data-jump="profil"]').click()`);
+await sleep(350);
 results.invalid = await browser.evaluate(`JSON.stringify({
   count: ((document.body.textContent.match(/(\\d+)\\s*(?:av|\\/)\\s*107/g) || [])[0] || '').replace(/\\s+/g, ' ').trim(),
   toast: document.getElementById('toast-pill')?.textContent || ''

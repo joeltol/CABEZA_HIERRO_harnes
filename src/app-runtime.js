@@ -1,4 +1,4 @@
-﻿
+
     const icons = {
       search: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
       download: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
@@ -19,7 +19,12 @@
       plus: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
       // Glifos de colección: rombo macizo (Jernhoder) y lente abierta (Hidden heads).
       jernhoder: '<svg class="collection-glyph glyph-jernhoder" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.2 10.8 6 6 10.8 1.2 6Z" fill="currentColor"/></svg>',
-      hiddenHead: '<svg class="collection-glyph glyph-hidden" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="5.1" cy="5.1" r="3.3"/><path d="M7.6 7.6 10.4 10.4"/></svg>'
+      hiddenHead: '<svg class="collection-glyph glyph-hidden" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="5.1" cy="5.1" r="3.3"/><path d="M7.6 7.6 10.4 10.4"/></svg>',
+      // F20: pestaña Mer + pictogramas GPS compactos (estilo UT/Google).
+      menu: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>',
+      locateOutline: '<svg class="icon gps-icon-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg>',
+      locateFilled: '<svg class="icon gps-icon-fill" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><circle cx="12" cy="12" r="7" fill="currentColor"/><circle cx="12" cy="12" r="3" fill="#fff" stroke="none"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>',
+      close: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>'
     };
 
     // Real Flekkefjord Jernhoder photography from ./assets/
@@ -264,8 +269,8 @@
         'focus.clear': 'Fjern filter',
         'focus.gpsNeeded': 'Slå på posisjon for å bruke Nær meg.',
         'focus.cleared': 'Filtre nullstilt',
-        'welcome.title': 'Ut på hodejakt, oppdag kunsten.',
-        'welcome.sub': '107 jernhoder av Christian Sunde er gjemt i stein, skog og byrom rundt Flekkefjord — hvert hode med sitt eget uttrykk.',
+        'welcome.title': 'Skjulte skulpturer i virkelige omgivelser',
+        'welcome.sub': 'Jernhoder i Flekkefjord er kapittel 1 i det globale nettverket HiddenHeads. Finn skulpturene der de står – i byrom, kyst og natur.',
         'welcome.accountCta': 'Opprett konto / Logg inn',
         'welcome.accountBenefit': 'Ta vare på funnene dine på tvers av enheter.',
         'install.title': 'Legg til på hjemskjermen',
@@ -619,7 +624,7 @@
         'account.logout': 'Logg ut',
         'account.export': 'Eksporter data',
         'account.delete': 'Slett konto',
-        'welcome.start': 'Begynn å utforske →',
+        'welcome.start': 'Start jakten',
         'welcome.guest': 'Utforsk uten innlogging',
         'pilot.title': 'Lukket pilot',
         'pilot.text': 'Skriv inn tilgangskoden for å åpne Jernhoder.',
@@ -632,6 +637,56 @@
         'pilot.accountPassword': 'Passord',
         'pilot.accountSubmit': 'Logg inn med konto',
         'pilot.accountError': 'Kontoen kunne ikke åpne piloten. Sjekk e-posten og passordet.',
+        'nav.mer': 'Mer',
+        'nav.planlegging': 'Planlegging & fellesskap',
+        'nav.om': 'Om prosjektet & regionen',
+        'nav.innstillinger': 'Innstillinger, konto & GDPR',
+        'tab.mer': 'Mer',
+        'welcome.kicker': 'Jernhoder · HiddenHeads',
+        'welcome.step1Title': 'Utforsk kartet',
+        'welcome.step1Text': 'Finn skjulte hoder i byrom, kyst og natur.',
+        'welcome.step2Title': 'Følg ledetrådene',
+        'welcome.step2Text': 'Gå helt inntil og oppdag dem med egne øyne.',
+        'welcome.step3Title': 'Samle og del',
+        'welcome.step3Text': 'Registrer funnene dine med GPS (≤ 5 m) og bygg din samling.',
+        'mer.title': 'Mer',
+        'mer.sub': 'Profil, planlegging, prosjektet og innstillinger.',
+        'mer.profileTitle': 'Min profil',
+        'mer.profileSub': 'Dine funn, fremgang og milepæler.',
+        'mer.planTitle': 'Planlegging & fellesskap',
+        'mer.planSub': 'Ønskeliste og fellesskap på jakten.',
+        'mer.aboutTitle': 'Om prosjektet & regionen',
+        'mer.aboutSub': 'Historien, regionen, støttespillerne og introduksjonen.',
+        'mer.settingsTitle': 'Innstillinger, konto & GDPR',
+        'mer.settingsSub': 'Språk, pister, konto, installasjon og personvern.',
+        'plan.title': 'Planlegging & fellesskap',
+        'plan.sub': 'Planlegg neste hodejakt og oppdag sammen med andre.',
+        'plan.watchTitle': 'Ønskeliste',
+        'about.title': 'Om prosjektet & regionen',
+        'about.jernhoderTitle': 'Jernhoder · Christian Sunde',
+        'about.jernhoderText': 'Jernhoder er Christian Sundes skulpturprosjekt i Flekkefjord: 107 unike jernhoder i landskapet, støpt og plassert med omhu.',
+        'about.hiddenTitle': 'HiddenHeads',
+        'about.hiddenText': 'HiddenHeads er nettverket av skjulte skulpturer i virkelige omgivelser. Jernhoder i Flekkefjord er kapittel 1; nye byer og regioner kommer til.',
+        'about.replay': 'Se introduksjonen',
+        'settings.title': 'Innstillinger, konto & GDPR',
+        'gdpr.export': 'Last ned mine data',
+        'gdpr.exportLocal': 'Last ned lokale data',
+        'gdpr.delete': 'Lukk kontoen og slett mine data',
+        'gdpr.exported': 'Data lastet ned',
+        'gdpr.localExported': 'Lokale data lastet ned',
+        'gdpr.exportError': 'Kunne ikke laste ned dataene',
+        'gdpr.deleteTitle': 'Lukk kontoen permanent?',
+        'gdpr.deleteBody': 'Dette kan ikke angres. Kontoen, funn, vurderinger, ønskeliste, koder FH-XXXX og koblede enheter slettes. Telemetri beholdes bare anonymt.',
+        'gdpr.deletePassword': 'Bekreft med passordet ditt',
+        'gdpr.deleteConfirm': 'Lukk kontoen og slett alt',
+        'gdpr.deleteCancel': 'Avbryt',
+        'gdpr.deleteWrongPassword': 'Feil passord. Kontoen er ikke slettet.',
+        'gdpr.deleteError': 'Kunne ikke lukke kontoen. Prøv igjen.',
+        'gdpr.deleteLastSuperadmin': 'Den siste superadmin kan ikke slettes.',
+        'map.gpsAriaOff': 'Slå på GPS og finn posisjonen min',
+        'map.gpsAriaSearching': 'Søker etter GPS-posisjon',
+        'map.gpsAriaActive': 'Min posisjon – trykk for å sentrere',
+        'map.gpsAriaTurnOff': 'Slå av GPS',
         'access.fieldMode': 'Feltmodus',
         'access.admin': 'Admin',
         'access.tools': 'Verktøy',
@@ -1837,6 +1892,13 @@
       return name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'JF';
     }
 
+    // F20: el rol de invitado se muestra en el idioma activo (no congela el NO
+    // del arranque); con sesión se muestra el rol real de la cuenta.
+    function profileRoleLabel() {
+      if (state.account && state.account.loggedIn && state.account.role) return state.account.role;
+      return t('profile.defaultRole');
+    }
+
     // F19: accesos de rol en la PWA. Modo Campo para superadmin/artist/helper;
     // Admin completo solo para superadmin. El resto no ve ningún acceso.
     function accountRoleAccessHtml() {
@@ -1881,19 +1943,9 @@
               <div class="avatar-circle">${accountInitials()}</div>
               <div style="flex:1;min-width:0"><b class="small">${escapeHtml(state.account.displayName || t('account.defaultName'))}</b><p class="xs muted">${escapeHtml(state.account.email)}</p></div>
             </div>
-            <p class="xs muted mt-2" id="account-role" data-role="${escapeHtml(state.account.role || '')}">${t('account.role')}: <b>${escapeHtml(state.account.role || 'user')}</b></p>
-            ${accountRoleAccessHtml()}
             <div class="account-actions">
               <button class="btn btn-secondary" id="account-sync-now">${t('account.syncNow')}</button>
               <button class="btn btn-secondary" id="account-logout">${t('account.logout')}</button>
-            </div>
-            <div class="account-divider">
-              <b class="xs">${t('account.dataTitle')}</b>
-              <p class="xs muted mt-2">${t('account.dataText')}</p>
-              <div class="account-actions" style="margin-top:8px">
-                <button class="btn btn-secondary" id="account-export">${t('account.export')}</button>
-                <button class="btn btn-secondary" style="color:var(--accent)" id="account-delete">${t('account.delete')}</button>
-              </div>
             </div>
           </div>`;
       }
@@ -1975,6 +2027,145 @@
           showError(error.message || t('account.genericError'));
         }
       })();
+    }
+
+    // ---------- F19-b · Autoservicio GDPR (exportar / cerrar cuenta) ----------
+    function downloadBlobFile(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 1200);
+    }
+
+    function localExportPayload() {
+      return {
+        exported_at: new Date().toISOString(),
+        format: 'jernhoder-local-v1',
+        user: {
+          name: state.user.name,
+          role: state.user.role,
+          logged_in: Boolean(state.account.loggedIn),
+          email: state.account.loggedIn ? state.account.email : null
+        },
+        found_head_ids: Array.isArray(state.foundHeadIds) ? state.foundHeadIds : [],
+        found_head_dates: state.foundHeadDates || {},
+        bucketlist: Array.isArray(state.bucketlist) ? state.bucketlist : [],
+        settings: {
+          auto_hints: state.user.autoHints,
+          high_contrast: state.user.highContrast,
+          new_head_alerts: state.user.newHeadAlerts
+        }
+      };
+    }
+
+    async function exportMyData() {
+      const date = new Date().toISOString().slice(0, 10);
+      if (state.account.loggedIn && isOnline()) {
+        try {
+          const response = await fetch(apiBase() + '/account/export', { credentials: 'same-origin', cache: 'no-store' });
+          if (!response.ok) throw new Error('export_failed');
+          const blob = await response.blob();
+          const disposition = response.headers.get('content-disposition') || '';
+          const match = /filename="([^"]+)"/.exec(disposition);
+          downloadBlobFile(blob, match ? match[1] : `jernhoder-data-${date}.json`);
+          showToast(t('gdpr.exported'));
+          return;
+        } catch (error) { /* sin red o error: se ofrece la copia local */ }
+      }
+      try {
+        downloadBlobFile(
+          new Blob([JSON.stringify(localExportPayload(), null, 2)], { type: 'application/json' }),
+          `jernhoder-local-data-${date}.json`
+        );
+        showToast(t('gdpr.localExported'));
+      } catch (error) {
+        showToast(t('gdpr.exportError'));
+      }
+    }
+
+    function openAccountDeleteModal() {
+      if (!state.account.loggedIn) return;
+      let modal = document.getElementById('gdpr-delete-modal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'gdpr-delete-modal';
+        modal.className = 'gdpr-modal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-labelledby', 'gdpr-delete-title');
+        modal.innerHTML = `<div class="gdpr-modal-card">
+          <button class="gdpr-modal-close" type="button" id="gdpr-delete-close" aria-label="${escapeHtml(t('gdpr.deleteCancel'))}">✕</button>
+          <h2 id="gdpr-delete-title"></h2>
+          <p id="gdpr-delete-body"></p>
+          <label class="field-label" for="gdpr-delete-password" id="gdpr-delete-password-label"></label>
+          <input class="text-input" id="gdpr-delete-password" type="password" autocomplete="current-password">
+          <p class="xs" id="gdpr-delete-error" role="alert" style="color:var(--accent)" hidden></p>
+          <div class="account-actions" style="margin-top:14px">
+            <button class="btn btn-secondary" type="button" id="gdpr-delete-cancel"></button>
+            <button class="btn btn-primary" type="button" id="gdpr-delete-confirm" style="background:var(--accent);border-color:var(--accent)"></button>
+          </div>
+        </div>`;
+        document.body.appendChild(modal);
+      }
+      modal.querySelector('#gdpr-delete-title').textContent = t('gdpr.deleteTitle');
+      modal.querySelector('#gdpr-delete-body').textContent = t('gdpr.deleteBody');
+      modal.querySelector('#gdpr-delete-password-label').textContent = t('gdpr.deletePassword');
+      modal.querySelector('#gdpr-delete-cancel').textContent = t('gdpr.deleteCancel');
+      modal.querySelector('#gdpr-delete-confirm').textContent = t('gdpr.deleteConfirm');
+      modal.querySelector('#gdpr-delete-close').setAttribute('aria-label', t('gdpr.deleteCancel'));
+      const err = modal.querySelector('#gdpr-delete-error');
+      err.hidden = true;
+      const input = modal.querySelector('#gdpr-delete-password');
+      input.value = '';
+      modal.hidden = false;
+      setTimeout(() => { try { input.focus(); } catch {} }, 40);
+    }
+
+    function closeAccountDeleteModal() {
+      const modal = document.getElementById('gdpr-delete-modal');
+      if (!modal) return;
+      modal.hidden = true;
+      const err = modal.querySelector('#gdpr-delete-error');
+      if (err) err.hidden = true;
+    }
+
+    async function confirmAccountDelete() {
+      const modal = document.getElementById('gdpr-delete-modal');
+      if (!modal) return;
+      const input = modal.querySelector('#gdpr-delete-password');
+      const err = modal.querySelector('#gdpr-delete-error');
+      const btn = modal.querySelector('#gdpr-delete-confirm');
+      const password = input ? input.value : '';
+      err.hidden = true;
+      if (!password) {
+        err.textContent = t('gdpr.deleteWrongPassword');
+        err.hidden = false;
+        if (input) input.focus();
+        return;
+      }
+      if (btn) btn.disabled = true;
+      try {
+        const data = await apiRequest('POST', '/account/delete', { password });
+        if (data && data.deleted) {
+          closeAccountDeleteModal();
+          try { localStorage.clear(); } catch {}
+          location.reload();
+          return;
+        }
+        err.textContent = t('gdpr.deleteError');
+        err.hidden = false;
+      } catch (error) {
+        if (error.code === 'last_superadmin') err.textContent = t('gdpr.deleteLastSuperadmin');
+        else if (error.code === 'invalid_confirmation') err.textContent = t('gdpr.deleteWrongPassword');
+        else err.textContent = t('gdpr.deleteError');
+        err.hidden = false;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     function readChapterProgress(chapterId) {
@@ -2281,11 +2472,12 @@
       { id: 'underveis', num: '07', name: 'nav.underveis', tab: 'kart', hideBar: true },
       { id: 'funnet', num: '08', name: 'nav.funnet', tab: 'samling', hideBar: true },
       { id: 'samling', num: '09', name: 'nav.samling', tab: 'samling' },
-      { id: 'sammen', num: '10', name: 'nav.sammen', tab: 'profil' },
-      { id: 'region', num: '11', name: 'nav.region', tab: 'profil' },
-      { id: 'sponsor', num: '12', name: 'nav.sponsor', tab: 'profil' },
-      { id: 'profil', num: '13', name: 'nav.profil', tab: 'profil' },
-      { id: 'bucketlist', num: '14', name: 'nav.bucketlist', tab: 'profil' }
+      // F20: el cuarto tab es «Mer»; las 4 secciones viven como subvistas con volver.
+      { id: 'mer', num: '10', name: 'nav.mer', tab: 'mer' },
+      { id: 'profil', num: '11', name: 'nav.profil', tab: 'mer', hideBar: true },
+      { id: 'planlegging', num: '12', name: 'nav.planlegging', tab: 'mer', hideBar: true },
+      { id: 'om', num: '13', name: 'nav.om', tab: 'mer', hideBar: true },
+      { id: 'innstillinger', num: '14', name: 'nav.innstillinger', tab: 'mer', hideBar: true }
     ];
 
     function computeConsensus(trail) {
@@ -3019,16 +3211,28 @@
       if (!pill) return;
       pill.hidden = false;
       pill.textContent = text;
-      pill.setAttribute('data-state', kind || 'active');
-      // La precisión ± vive en title/aria-label: la píldora sólo enseña lo que
-      // cambia la decisión del usuario (GPS encendido y distancia más cercana).
+      const stateKind = kind || 'active';
+      pill.setAttribute('data-state', stateKind);
+      // La precisión ± vive en title/aria-label: el estado sólo dice lo que
+      // cambia la decisión del usuario (GPS encendido/apagado y precisión).
       const label = detail ? `${text} · ${detail}` : text;
       pill.title = label;
       pill.setAttribute('aria-label', label);
+      const controls = document.querySelector('.map-gps-controls');
+      if (controls) controls.setAttribute('data-state', stateKind);
       const btn = document.getElementById('map-gps-btn');
-      if (btn) btn.setAttribute('aria-pressed', String(mapGpsActive));
+      if (btn) {
+        btn.setAttribute('aria-pressed', String(mapGpsActive));
+        const aria = stateKind === 'searching'
+          ? t('map.gpsAriaSearching')
+          : stateKind === 'active'
+            ? t('map.gpsAriaActive')
+            : t('map.gpsAriaOff');
+        btn.setAttribute('aria-label', aria);
+        btn.title = aria;
+      }
       const off = document.getElementById('map-gps-off');
-      if (off) off.hidden = kind === 'off';
+      if (off) off.hidden = stateKind === 'off';
     }
 
     // GPS av no es un hueco: la píldora dice el estado con la misma calma.
@@ -3447,6 +3651,7 @@
       mapGpsActive = false;
       mapGpsFirstFix = false;
       mapSilentStart = false;
+      mapGpsLastFix = null;
       mapGpsNearArmed = true;
       mapGpsUnlockArmed = true;
       mapFoundArmed = true;
@@ -4509,16 +4714,22 @@
             <div class="welcome-screen">
               <div class="welcome-art">${sculptureArtwork(5, 560)}</div>
               <div class="welcome-top">
-                <div class="welcome-wordmark">Jernhoder</div>
+                <div class="welcome-wordmark">Jernhoder <span class="welcome-x">· HiddenHeads</span></div>
                 ${featureEnabled('i18n') ? `<div class="lang-switch welcome-lang" role="group" aria-label="${t('profile.language')}">
                   <button type="button" class="lang-btn${ACTIVE_LANG === 'no' ? ' active' : ''}" data-set-lang="no">NO</button>
                   <button type="button" class="lang-btn${ACTIVE_LANG === 'en' ? ' active' : ''}" data-set-lang="en">EN</button>
                 </div>` : ''}
               </div>
               <div class="welcome-bottom">
+                <p class="welcome-kicker">${t('welcome.kicker')}</p>
                 <h1 class="welcome-title">${t('welcome.title')}</h1>
                 <p class="welcome-sub">${t('welcome.sub')}</p>
-                <button class="btn welcome-btn" data-nav="utforsk">${t('welcome.start')}</button>
+                <ol class="welcome-steps">
+                  <li class="welcome-step"><span class="welcome-step-num">1</span><div><b>${t('welcome.step1Title')}</b><span>${t('welcome.step1Text')}</span></div></li>
+                  <li class="welcome-step"><span class="welcome-step-num">2</span><div><b>${t('welcome.step2Title')}</b><span>${t('welcome.step2Text')}</span></div></li>
+                  <li class="welcome-step"><span class="welcome-step-num">3</span><div><b>${t('welcome.step3Title')}</b><span>${t('welcome.step3Text')}</span></div></li>
+                </ol>
+                <button class="btn welcome-btn" id="welcome-start" data-nav="utforsk">${t('welcome.start')}</button>
                 <button class="guest-link" data-nav="utforsk">${t('welcome.guest')}</button>
                 ${!state.account.loggedIn ? `<button class="welcome-account" id="welcome-account" type="button">
                   <b>${t('welcome.accountCta')}</b>
@@ -4595,7 +4806,7 @@
                 ${catalog.map(head => headCardHtml(head, !matchedIds.has(String(head.id)))).join('')}
               </div>
 
-              <div class="card card-interactive mt-4" data-nav="region">
+              <div class="card card-interactive mt-4" data-nav="om">
                 <div class="row between">
                   <div>
                     <b style="font-size:14px;display:inline-flex;align-items:center;gap:6px">${icons.hiddenHead}Hodejakt i regionen</b>
@@ -4651,10 +4862,10 @@
                   <button class="map-near-open" type="button" id="map-near-open">${t('foundCta')}</button>
                   <button class="map-near-close" type="button" id="map-near-close" aria-label="${t('nearBarClose')}" title="${t('nearBarClose')}">×</button>
                 </div>
-                <div class="map-gps-controls">
+                <div class="map-gps-controls" id="map-gps-controls" data-state="off">
                   <span class="map-gps-state" id="map-gps-status" role="status" aria-live="polite" data-state="off" title="${t('map.gpsOff')}" aria-label="${t('map.gpsOff')}">${t('map.gpsOff')}</span>
-                  <button class="map-pill map-gps-btn" type="button" id="map-gps-btn" aria-pressed="false">${icons.pin} ${t('map.myPosition')}</button>
-                  <button class="map-pill map-gps-off" type="button" id="map-gps-off" hidden>${t('map.turnOff')}</button>
+                  <button class="map-gps-btn" type="button" id="map-gps-btn" aria-pressed="false" aria-label="${t('map.gpsAriaOff')}" title="${t('map.gpsAriaOff')}">${icons.locateOutline}${icons.locateFilled}</button>
+                  <button class="map-gps-off" type="button" id="map-gps-off" hidden aria-label="${t('map.gpsAriaTurnOff')}" title="${t('map.gpsAriaTurnOff')}">${icons.close}</button>
                 </div>
               </div>
               <div class="bottom-sheet ${sheetModeClass(state.sheetMode)}" id="draggable-sheet" data-sheet-mode="${state.sheetMode}">
@@ -4671,10 +4882,8 @@
                 ${sheetLegendHtml()}
                 <div class="sheet-body" id="sheet-body">
                   <p class="weather-alert" id="weather-alert-kart" hidden></p>
-                  <div class="zone-chips" role="group" aria-label="${t('filter.area')}">
-                    ${['Alle', ...HEAD_ZONES].map(zone =>
-                      `<button class="chip ${state.mapZone === zone ? 'active' : ''}" data-map-zone="${escapeHtml(zone)}">${escapeHtml(zone === 'Alle' ? t('filter.all') : zone)}</button>`
-                    ).join('')}
+                  <div class="zone-chips" id="map-zone-chips" role="group" aria-label="${t('filter.area')}" ${activeZoneList().length >= 2 ? '' : 'hidden'}>
+                    ${mapZoneChipsHtml()}
                   </div>
                   <div class="zone-chips" role="group" aria-label="${t('filter.status')}">
                     ${[['Alle', 'filter.all'], ['Ikke funnet', 'filter.notFound'], ['Funnet', 'filter.found']].map(([value, key]) =>
@@ -4702,6 +4911,7 @@
 
         case 'filtre': {
           const matchCount = focusHeads().length;
+          const zones = activeZoneList();
           return `
             <div class="nav-top">
               <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
@@ -4709,12 +4919,10 @@
               <button class="xs" id="reset-filters" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">${t('filter.all')}</button>
             </div>
             <div class="pad">
-              <h2 class="section-label" style="margin-top:4px">${t('filter.area')}</h2>
-              <div class="row wrap">
-                ${['Alle', ...HEAD_ZONES].map(zone =>
-                  `<button class="chip ${state.mapZone === zone ? 'active' : ''}" data-map-zone="${escapeHtml(zone)}">${escapeHtml(zone === 'Alle' ? t('filter.all') : zone)}</button>`
-                ).join('')}
-              </div>
+              ${zones.length >= 2 ? `<h2 class="section-label" style="margin-top:4px">${t('filter.area')}</h2>
+              <div class="row wrap" id="filter-zone-chips">
+                ${mapZoneChipsHtml()}
+              </div>` : ''}
 
               <h2 class="section-label">${t('filter.status')}</h2>
               <div class="row wrap">
@@ -5071,86 +5279,50 @@
             </div>`;
         }
 
-        case 'sammen': {
-          const sharedPct = Math.round((state.sharedChallenge / 5) * 100);
+        case 'mer': {
           return `
-            <div class="nav-top">
-              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
-              <span>${t('sammen.title')}</span>
-              <span style="width:36px"></span>
-            </div>
-            <div class="pad">
-              <h1 class="screen-title">${t('sammen.screenTitle')}</h1>
-              <p class="small muted mt-2">${t('sammen.sub')}</p>
+            <div class="pad mer-screen">
+              <h1 class="screen-title">${t('mer.title')}</h1>
+              <p class="small muted mt-2">${t('mer.sub')}</p>
 
-              <div class="card mt-4">
-                <div style="border-radius:12px;overflow:hidden">${sculptureArtwork(1, 130)}</div>
-                <div class="row between mt-3">
-                  <b style="font-size:15px">${t('sammen.familyTitle')}</b>
-                  <span class="pill-badge tabular" id="team-pill">${t('sammen.count', { count: state.sharedChallenge })}</span>
+              <div class="card card-interactive mt-4" data-nav="profil" id="mer-profile">
+                <div class="row between">
+                  <div class="row" style="gap:10px">${icons.pin}<div><b class="small">${t('mer.profileTitle')}</b><p class="xs muted">${t('mer.profileSub')}</p></div></div>
+                  ${icons.right}
                 </div>
-                <div class="progress-track"><div class="progress-fill" id="team-fill" style="width:${sharedPct}%"></div></div>
-                <button class="btn btn-secondary mt-3" id="add-team-find">
-                  ${state.sharedChallenge < 5 ? t('sammen.register') : t('sammen.met')}
-                </button>
               </div>
-
-              <h2 class="section-label">${t('sammen.memories')}</h2>
-              <div class="trail-grid" style="grid-template-columns:repeat(3,1fr)">
-                <div class="card" style="text-align:center;padding:12px 6px">${icons.compass}<div class="xs mt-2"><b>${t('sammen.firstFind')}</b></div></div>
-                <div class="card" style="text-align:center;padding:12px 6px">${icons.mountain}<div class="xs mt-2"><b>${t('sammen.outHunting')}</b></div></div>
-                <div class="card" style="text-align:center;padding:12px 6px">${icons.users}<div class="xs mt-2"><b>${t('sammen.together')}</b></div></div>
+              <div class="card card-interactive mt-2" data-nav="planlegging" id="mer-planning">
+                <div class="row between">
+                  <div class="row" style="gap:10px">${icons.bookmark}<div><b class="small">${t('mer.planTitle')}</b><p class="xs muted">${t('mer.planSub')}</p></div></div>
+                  ${icons.right}
+                </div>
+              </div>
+              <div class="card card-interactive mt-2" data-nav="om" id="mer-about">
+                <div class="row between">
+                  <div class="row" style="gap:10px">${icons.info}<div><b class="small">${t('mer.aboutTitle')}</b><p class="xs muted">${t('mer.aboutSub')}</p></div></div>
+                  ${icons.right}
+                </div>
+              </div>
+              <div class="card card-interactive mt-2" data-nav="innstillinger" id="mer-settings">
+                <div class="row between">
+                  <div class="row" style="gap:10px">${icons.sliders}<div><b class="small">${t('mer.settingsTitle')}</b><p class="xs muted">${t('mer.settingsSub')}</p></div></div>
+                  ${icons.right}
+                </div>
               </div>
             </div>`;
         }
 
-        case 'region':
-          return `
-            <div class="nav-top">
-              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
-              <span>${t('region.topTitle')}</span>
-              <span style="width:36px"></span>
-            </div>
-            ${sculptureArtwork(2, 185)}
-            <div class="pad">
-              <h1 class="screen-title">${t('region.title')}</h1>
-              <p class="small muted mt-2">${t('region.sub')}</p>
-
-              ${hiddenHeadsPassportHtml()}
-            </div>`;
-
-        case 'sponsor':
-          return `
-            <div class="nav-top">
-              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
-              <span>${t('sponsor.topTitle')}</span>
-              <span style="width:36px"></span>
-            </div>
-            <div class="pad">
-              <h1 class="screen-title">${t('sponsor.title')}</h1>
-              <p class="small muted mt-2">${t('sponsor.sub')}</p>
-
-              <div class="card mt-4" style="padding:20px">
-                <img src="./assets/flekkefjord-sparebank.svg" alt="Flekkefjord Sparebank" style="height:34px;display:block" onerror="this.style.display='none'">
-                <p class="small muted mt-4">${t('sponsor.text')}</p>
-              </div>
-            </div>`;
-
         case 'profil': {
           const totalKm = (state.trails.filter(t => t.found).reduce((acc, t) => acc + t.km, 0) + state.user.extraKmWalked).toFixed(1);
           const totalAscent = state.trails.filter(t => t.found).reduce((acc, t) => acc + t.ascent, 0) + state.user.extraAscent;
-          const userReviews = [];
-          state.trails.forEach(t => {
-            t.reviews.forEach(r => {
-              if (r.author === state.user.name || r.isCurrentUser) {
-                userReviews.push({ trailTitle: t.title, trailId: t.id, ...r });
-              }
-            });
-          });
           const initials = state.user.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'JF';
-
           return `
-            <div class="pad">
+            <div class="nav-top">
+              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
+              <span>${t('mer.profileTitle')}</span>
+              <span style="width:36px"></span>
+            </div>
+            <div class="pad" id="mer-profile-view">
               <div class="row between">
                 <h1 class="screen-title">${t('profile.title')}</h1>
                 <span class="pill-badge pill-forest">${t('profile.private')}</span>
@@ -5161,7 +5333,7 @@
                   <div class="avatar-circle">${initials}</div>
                   <div style="flex:1;min-width:0">
                     <input type="text" class="profile-name-input" id="profile-name-field" value="${escapeHtml(state.user.name)}" aria-label="${t('profile.nameLabel')}">
-                    <p class="xs muted mt-2">${state.user.role}</p>
+                    <p class="xs muted mt-2">${escapeHtml(profileRoleLabel())}</p>
                   </div>
                 </div>
 
@@ -5181,7 +5353,127 @@
                 </div>
               </div>
 
-              ${installCtaHtml('profil')}
+              ${state.account.loggedIn ? `<div class="card mt-3" id="profile-role-card">
+                <div class="row between">
+                  <b class="small">${t('account.role')}</b>
+                  <span class="pill-badge pill-forest" id="account-role" data-role="${escapeHtml(state.account.role || '')}">${escapeHtml(state.account.role || 'user')}</span>
+                </div>
+                ${accountRoleAccessHtml()}
+              </div>` : ''}
+
+              ${achievementsCardHtml()}
+
+              <p class="xs muted mt-4 tabular" style="text-align:center;opacity:.6" id="app-version">${t('profile.version', { version: '…' })}</p>
+            </div>`;
+        }
+
+        case 'planlegging': {
+          const doneCount = state.bucketlist.filter(b => b.done).length;
+          const sharedPct = Math.round((state.sharedChallenge / 5) * 100);
+          return `
+            <div class="nav-top">
+              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
+              <span>${t('plan.title')}</span>
+              <span style="width:36px"></span>
+            </div>
+            <div class="pad" id="mer-planning-view">
+              <h1 class="screen-title">${t('plan.title')}</h1>
+              <p class="small muted mt-2">${t('plan.sub')}</p>
+
+              <h2 class="section-label" style="margin-top:18px">${t('plan.watchTitle')}</h2>
+              <div class="card mt-2">
+                <div class="row between">
+                  <b class="small">${t('bucket.doneTitle')}</b>
+                  <span class="pill-badge tabular" id="bucket-pill">${t('bucket.count', { done: doneCount, total: state.bucketlist.length })}</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" id="bucket-fill" style="width:${state.bucketlist.length ? Math.round((doneCount / state.bucketlist.length) * 100) : 0}%"></div>
+                </div>
+              </div>
+              <div class="search-box mt-3">
+                <input type="text" id="new-bucket-input" placeholder="${t('bucket.placeholder')}" aria-label="${t('bucket.addLabel')}">
+                <button class="icon-btn" id="add-bucket-btn" aria-label="${t('bucket.add')}" style="width:30px;height:30px;background:var(--forest);color:#fff">${icons.plus}</button>
+              </div>
+              <div class="mt-3" id="bucket-list" style="display:grid;gap:8px">
+                ${state.bucketlist.map(item => `
+                  <div class="bucket-item ${item.done ? 'done' : ''}">
+                    <button class="bucket-check" data-toggle-bucket="${item.id}" aria-label="${t('bucket.markDone')}">
+                      ${item.done ? icons.check : ''}
+                    </button>
+                    <div style="flex:1;min-width:0;cursor:pointer" ${item.trailId ? `data-trail="${item.trailId}"` : ''}>
+                      <b class="small" style="${item.done ? 'text-decoration:line-through' : ''}">${item.titleKey ? t(item.titleKey) : item.title}</b>
+                      <p class="xs muted">${item.metaKey ? t(item.metaKey) : item.meta}</p>
+                    </div>
+                    <button class="xs muted" data-del-bucket="${item.id}" style="border:0;background:none;cursor:pointer;padding:4px" aria-label="${t('bucket.remove')}">✕</button>
+                  </div>
+                `).join('')}
+              </div>
+
+              <h2 class="section-label" style="margin-top:22px">${t('sammen.title')}</h2>
+              <div class="card mt-2">
+                <div style="border-radius:12px;overflow:hidden">${sculptureArtwork(1, 130)}</div>
+                <div class="row between mt-3">
+                  <b style="font-size:15px">${t('sammen.familyTitle')}</b>
+                  <span class="pill-badge tabular" id="team-pill">${t('sammen.count', { count: state.sharedChallenge })}</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" id="team-fill" style="width:${sharedPct}%"></div></div>
+                <button class="btn btn-secondary mt-3" id="add-team-find">
+                  ${state.sharedChallenge < 5 ? t('sammen.register') : t('sammen.met')}
+                </button>
+              </div>
+              <h2 class="section-label" style="margin-top:18px">${t('sammen.memories')}</h2>
+              <div class="trail-grid" style="grid-template-columns:repeat(3,1fr)">
+                <div class="card" style="text-align:center;padding:12px 6px">${icons.compass}<div class="xs mt-2"><b>${t('sammen.firstFind')}</b></div></div>
+                <div class="card" style="text-align:center;padding:12px 6px">${icons.mountain}<div class="xs mt-2"><b>${t('sammen.outHunting')}</b></div></div>
+                <div class="card" style="text-align:center;padding:12px 6px">${icons.users}<div class="xs mt-2"><b>${t('sammen.together')}</b></div></div>
+              </div>
+            </div>`;
+        }
+
+        case 'om': {
+          return `
+            <div class="nav-top">
+              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
+              <span>${t('about.title')}</span>
+              <span style="width:36px"></span>
+            </div>
+            <div class="pad" id="mer-about-view">
+              <h1 class="screen-title">${t('about.title')}</h1>
+              <p class="small muted mt-2">${t('mer.aboutSub')}</p>
+
+              <div class="card mt-4" id="about-jernhoder">
+                <b class="small">${t('about.jernhoderTitle')}</b>
+                <p class="xs muted mt-2">${t('about.jernhoderText')}</p>
+              </div>
+              <div class="card mt-3" id="about-hiddenheads">
+                <b class="small">${t('about.hiddenTitle')}</b>
+                <p class="xs muted mt-2">${t('about.hiddenText')}</p>
+              </div>
+
+              ${hiddenHeadsPassportHtml()}
+
+              <div class="card mt-3" id="about-sponsor" style="padding:18px">
+                <b class="small">${t('sponsor.title')}</b>
+                <p class="xs muted mt-2">${t('sponsor.sub')}</p>
+                <img src="./assets/flekkefjord-sparebank.svg" alt="Flekkefjord Sparebank" style="height:32px;display:block;margin-top:12px" onerror="this.style.display='none'">
+                <p class="small muted mt-3">${t('sponsor.text')}</p>
+              </div>
+
+              <button class="btn btn-secondary mt-3" id="about-replay" type="button" data-nav="velkommen">${icons.compass} ${t('about.replay')}</button>
+            </div>`;
+        }
+
+        case 'innstillinger': {
+          return `
+            <div class="nav-top">
+              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
+              <span>${t('settings.title')}</span>
+              <span style="width:36px"></span>
+            </div>
+            <div class="pad" id="mer-settings-view">
+              <h1 class="screen-title">${t('settings.title')}</h1>
+
+              ${installCtaHtml('settings')}
 
               ${featureEnabled('i18n') ? `<div class="card mt-3">
                 <div class="row between">
@@ -5193,61 +5485,7 @@
                 </div>
               </div>` : ''}
 
-              ${achievementsCardHtml()}
-
-              <div class="row between mt-4">
-                <h2 class="section-label tabular" style="margin:0">${t('profile.myRatings', { count: userReviews.length })}</h2>
-                <button class="xs" data-nav="detaljer" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">${t('profile.newRating')}</button>
-              </div>
-
-              ${userReviews.length === 0 ? `
-                <div class="card mt-2">
-                  <p class="xs muted">${t('profile.noRatings')}</p>
-                </div>
-              ` : `
-                <div class="mt-2">
-                  ${userReviews.map(ur => `
-                    <div class="card card-interactive mt-2" data-trail="${ur.trailId}">
-                      <div class="row between">
-                        <b class="xs">${ur.trailTitle}</b>
-                        <span class="pill-badge">${ur.surface}</span>
-                      </div>
-                      <p class="xs muted mt-2">${ur.note || t('profile.reviewFallback')}</p>
-                    </div>
-                  `).join('')}
-                </div>
-              `}
-
-              <h2 class="section-label">${t('profile.planTitle')}</h2>
-              <div class="card card-interactive" data-nav="bucketlist">
-                <div class="row between">
-                  <div class="row" style="gap:10px">${icons.bookmark}<div><b class="small">${t('profile.bucketTitle')}</b><p class="xs muted tabular">${t('profile.bucketCount', { count: state.bucketlist.filter(b => !b.done).length })}</p></div></div>
-                  ${icons.right}
-                </div>
-              </div>
-
-              <div class="card card-interactive mt-2" data-nav="sammen">
-                <div class="row between">
-                  <div class="row" style="gap:10px">${icons.users}<div><b class="small">${t('sammen.title')}</b><p class="xs muted">${t('profile.sammenSub')}</p></div></div>
-                  ${icons.right}
-                </div>
-              </div>
-
-              <div class="card card-interactive mt-2" data-nav="region">
-                <div class="row between">
-                  <div class="row" style="gap:10px">${icons.mountain}<div><b class="small">${t('region.title')}</b><p class="xs muted">${t('profile.regionSub')}</p></div></div>
-                  ${icons.right}
-                </div>
-              </div>
-
-              <div class="card card-interactive mt-2" data-nav="sponsor">
-                <div class="row between">
-                  <div class="row" style="gap:10px">${icons.heart}<div><b class="small">${t('sponsor.topTitle')}</b><p class="xs muted">Flekkefjord Sparebank</p></div></div>
-                  ${icons.right}
-                </div>
-              </div>
-
-              <h2 class="section-label">${t('profile.settingsTitle')}</h2>
+              <h2 class="section-label" style="margin-top:18px">${t('profile.settingsTitle')}</h2>
               <div class="card">
                 <div class="row between">
                   <div>
@@ -5279,6 +5517,9 @@
                 </div>
               </div>
 
+              <h2 class="section-label" style="margin-top:18px">${t('account.syncCard')}</h2>
+              ${accountSectionHtml()}
+
               <div class="card mt-3">
                 <div class="row between">
                   <b class="small">${t('profile.backupTitle')}</b>
@@ -5291,53 +5532,19 @@
                 </div>
               </div>
 
-              ${accountSectionHtml()}
+              <div class="card mt-3" id="gdpr-card">
+                <div class="row between">
+                  <b class="small">${t('account.dataTitle')}</b>
+                  <span class="pill-badge">GDPR</span>
+                </div>
+                <p class="xs muted mt-2">${t('account.dataText')}</p>
+                <div class="account-actions" style="margin-top:10px">
+                  <button class="btn btn-secondary" id="gdpr-export" type="button">${t('gdpr.export')}</button>
+                  ${state.account.loggedIn ? `<button class="btn btn-secondary" style="color:var(--accent)" id="gdpr-delete" type="button">${t('gdpr.delete')}</button>` : ''}
+                </div>
+              </div>
 
               <p class="xs muted mt-4 tabular" id="app-version" style="text-align:center;opacity:.6">${t('profile.version', { version: '…' })}</p>
-            </div>`;
-        }
-
-        case 'bucketlist': {
-          const doneCount = state.bucketlist.filter(b => b.done).length;
-          return `
-            <div class="nav-top">
-              <button class="icon-btn" data-back aria-label="${t('common.back')}">${icons.back}</button>
-              <span>${t('bucket.topTitle')}</span>
-              <button class="xs" id="export-bucket-btn" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer">${t('bucket.export')}</button>
-            </div>
-            <div class="pad">
-              <h1 class="screen-title">${t('bucket.screenTitle')}</h1>
-              <p class="small muted mt-2">${t('bucket.sub')}</p>
-
-              <div class="card mt-4">
-                <div class="row between">
-                  <b class="small">${t('bucket.doneTitle')}</b>
-                  <span class="pill-badge tabular" id="bucket-pill">${t('bucket.count', { done: doneCount, total: state.bucketlist.length })}</span>
-                </div>
-                <div class="progress-track">
-                  <div class="progress-fill" id="bucket-fill" style="width:${state.bucketlist.length ? Math.round((doneCount / state.bucketlist.length) * 100) : 0}%"></div>
-                </div>
-              </div>
-
-              <div class="search-box mt-4">
-                <input type="text" id="new-bucket-input" placeholder="${t('bucket.placeholder')}" aria-label="${t('bucket.addLabel')}">
-                <button class="icon-btn" id="add-bucket-btn" aria-label="${t('bucket.add')}" style="width:30px;height:30px;background:var(--forest);color:#fff">${icons.plus}</button>
-              </div>
-
-              <div class="mt-3" id="bucket-list" style="display:grid;gap:8px">
-                ${state.bucketlist.map(item => `
-                  <div class="bucket-item ${item.done ? 'done' : ''}">
-                    <button class="bucket-check" data-toggle-bucket="${item.id}" aria-label="${t('bucket.markDone')}">
-                      ${item.done ? icons.check : ''}
-                    </button>
-                    <div style="flex:1;min-width:0;cursor:pointer" ${item.trailId ? `data-trail="${item.trailId}"` : ''}>
-                      <b class="small" style="${item.done ? 'text-decoration:line-through' : ''}">${item.titleKey ? t(item.titleKey) : item.title}</b>
-                      <p class="xs muted">${item.metaKey ? t(item.metaKey) : item.meta}</p>
-                    </div>
-                    <button class="xs muted" data-del-bucket="${item.id}" style="border:0;background:none;cursor:pointer;padding:4px" aria-label="${t('bucket.remove')}">✕</button>
-                  </div>
-                `).join('')}
-              </div>
             </div>`;
         }
       }
@@ -5348,7 +5555,38 @@
     let verifiedHeads = [];
     // id del hode -> marcador dibujado, para poder abrir su ficha y pulsarlo.
     const headMarkers = new Map();
-    const HEAD_ZONES = ['Sentrum', 'Hidra & Andabeløy', 'Kyst & Brufjell', 'Sira & Fjell', 'Gyland'];
+    // F20: las zonas salen de los datos reales de la colección activa. Si la
+    // colección no tiene subzonas (HiddenHeads global, ciudad externa) o sólo
+    // hay una, la fila de chips desaparece; al volver a Jernhoder reaparecen.
+    function activeZoneList() {
+      const heads = (Array.isArray(verifiedHeads) ? verifiedHeads : []).filter(head =>
+        state.mapCollection === 'Alle' || headCollection(head) === state.mapCollection
+      );
+      const zones = [];
+      heads.forEach(head => {
+        const zone = head && head.zone ? String(head.zone).trim() : '';
+        if (zone && zones.indexOf(zone) === -1) zones.push(zone);
+      });
+      return zones;
+    }
+
+    function mapZoneChipsHtml() {
+      const zones = activeZoneList();
+      if (zones.length < 2) return '';
+      if (state.mapZone !== 'Alle' && zones.indexOf(state.mapZone) === -1) state.mapZone = 'Alle';
+      return ['Alle', ...zones].map(zone =>
+        `<button class="chip ${state.mapZone === zone ? 'active' : ''}" data-map-zone="${escapeHtml(zone)}">${escapeHtml(zone === 'Alle' ? t('filter.all') : zone)}</button>`
+      ).join('');
+    }
+
+    function syncMapZoneRow() {
+      const row = document.getElementById('map-zone-chips');
+      if (!row) return;
+      const zones = activeZoneList();
+      if (state.mapZone !== 'Alle' && zones.indexOf(state.mapZone) === -1) state.mapZone = 'Alle';
+      row.hidden = zones.length < 2;
+      row.innerHTML = zones.length >= 2 ? mapZoneChipsHtml() : '';
+    }
 
     // ---------- 103 verifiserte jernhoder (WGS84) ----------
     function escapeHtml(value) {
@@ -5862,10 +6100,8 @@
         return true;
       }
       // Sin cabezas en el lugar: contexto madre HiddenHeads (nunca quedarse en
-      // Jernhoder, que solo existe en Flekkefjord).
-      if (state.mapCollection !== 'Alle' && state.mapCollection !== 'hidden_head') {
-        state.mapCollection = 'hidden_head';
-      }
+      // Jernhoder ni en Alle mostrando zonas de Flekkefjord donde no aplican).
+      state.mapCollection = 'hidden_head';
       syncCollectionChips();
       applyChipStates();
       hideMapSearchPill();
@@ -6177,6 +6413,7 @@
         btn.classList.toggle('active', active);
         btn.setAttribute('aria-pressed', String(active));
       });
+      syncMapZoneRow();
     }
 
     // Oculta y reordena sin rehacer la pantalla: el scroll y la búsqueda se quedan.
@@ -7221,8 +7458,16 @@
         `https://cache.kartverket.no/v1/wmts/1.0.0/${state.mapStyle}/default/webmercator/{z}/{y}/{x}.png`,
         { maxZoom: 18 }
       ).addTo(leafletMap);
+      let pendingLodRedraw = false;
       leafletMap.on('zoomend', () => {
-        if (state.screen === 'kart') drawVerifiedHeads(false);
+        if (state.screen !== 'kart') return;
+        // Con una ficha abierta no se redibuja debajo: un zoomend tardío (flyTo
+        // + autoPan) podía cerrar el popup recién abierto. Se aplaza al cierre.
+        if (mapFichaOpen || (leafletMap && leafletMap._popup)) {
+          pendingLodRedraw = true;
+          return;
+        }
+        drawVerifiedHeads(false);
       });
       // v17c: abrir una ficha retira la hoja, la píldora, el banner y los
       // controles de posición, y deja la tarjeta sola sobre el pin. El tamaño
@@ -7238,6 +7483,10 @@
       leafletMap.on('popupclose', () => {
         setFichaChrome(false);
         if (!mapSearchActive) hideMapNearBanner();
+        if (pendingLodRedraw) {
+          pendingLodRedraw = false;
+          requestAnimationFrame(() => { if (leafletMap && state.screen === 'kart') drawVerifiedHeads(false); });
+        }
         requestAnimationFrame(() => {
           if (!leafletMap) return;
           try { leafletMap.invalidateSize({ animate: false, pan: false }); } catch {}
@@ -7640,7 +7889,7 @@
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v39';
+    const APP_VERSION_FALLBACK = 'jernhoder-v40';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
@@ -7739,7 +7988,7 @@
       updateWeatherUI();
 
       // La línea de versión se completa en async sobre el placeholder ya pintado.
-      if (meta.id === 'profil') syncAppVersion();
+      if (meta.id === 'profil' || meta.id === 'innstillinger') syncAppVersion();
 
       // GPS er globalt: en aktiv økt skal vises umiddelbart på den nye skjermen,
       // med siste kjente nøyaktighet og avstand.
@@ -7889,7 +8138,7 @@
         return;
       }
 
-      if (e.target.closest('#welcome-install') || e.target.closest('#profil-install')) {
+      if (e.target.closest('#welcome-install') || e.target.closest('#profil-install') || e.target.closest('#settings-install')) {
         installApp();
         return;
       }
@@ -8257,31 +8506,24 @@
         })();
         return;
       }
-      if (e.target.closest('#account-export')) {
-        (async () => {
-          try {
-            const response = await fetch(apiBase() + '/me/export', { credentials: 'same-origin' });
-            if (!response.ok) throw new Error('Kunne ikke eksportere');
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(await response.blob());
-            a.download = 'jernhoder-data.json';
-            a.click();
-            showToast('Data eksportert');
-          } catch (error) {
-            showToast(error.message || 'Kunne ikke eksportere');
-          }
-        })();
+      if (e.target.closest('#account-export') || e.target.closest('#gdpr-export')) {
+        void exportMyData();
         return;
       }
-      if (e.target.closest('#account-delete')) {
-        const confirmed = window.confirm('Slette kontoen din? Den lokale samlingen beholdes.');
-        if (!confirmed) return;
-        (async () => {
-          try { await apiRequest('DELETE', '/me'); } catch {}
-          resetAccount();
-          refreshFromScreen('#account-card');
-          showToast('Kontoen er slettet');
-        })();
+      if (e.target.closest('#account-delete') || e.target.closest('#gdpr-delete')) {
+        openAccountDeleteModal();
+        return;
+      }
+      if (e.target.closest('#gdpr-delete-cancel') || e.target.closest('#gdpr-delete-close')) {
+        closeAccountDeleteModal();
+        return;
+      }
+      if (e.target.closest('#gdpr-delete-confirm')) {
+        void confirmAccountDelete();
+        return;
+      }
+      if (e.target && e.target.id === 'gdpr-delete-modal') {
+        closeAccountDeleteModal();
         return;
       }
       if (e.target.closest('#transfer-create')) {

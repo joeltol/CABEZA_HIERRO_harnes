@@ -1111,6 +1111,106 @@ check('POST /api/telemetry aplica rate-limit por dispositivo (429 tras 40 pulsos
 const delStatsUser = await delReq(`/api/admin/users/${statsUser.id}`, adminCookie);
 check('limpieza: usuario de estadísticas borrado', delStatsUser.status === 200 && delStatsUser.json?.deleted === true, delStatsUser.status);
 
+// ---------------------------------------------------------------------------
+// F19-b · Autoservicio GDPR: exportar mis datos y cerrar cuenta
+// ---------------------------------------------------------------------------
+const gdprEmail = `f19b-gdpr-${runId}@example.com`;
+const gdprPass = 'f19b-pass-1234';
+const gdprCreate = await post('/api/admin/users', { name: 'F19b GDPR', email: gdprEmail, password: gdprPass, role: 'user' }, adminCookie);
+const gdprUserId = gdprCreate.json?.user?.id;
+check('F19b: alta de usuario para GDPR', gdprCreate.status === 201 && gdprUserId > 0, gdprCreate.status);
+const gdprLogin = await post('/api/auth/login', { email: gdprEmail, password: gdprPass });
+const gdprCookie = sessionCookie(gdprLogin.setCookie);
+check('F19b: login del usuario GDPR', gdprLogin.status === 200 && Boolean(gdprCookie), gdprLogin.status);
+await post('/api/sync', {
+  visits: [{ head_slug: 'red-001', source: 'manual', found_at: new Date().toISOString() }],
+  bucketlist: [{ client_id: `f19b-${runId}`, title: 'F19b ønskeliste', meta: 'test', done: false }],
+  user_settings: { auto_hints: true, gdpr: true }
+}, gdprCookie);
+const gdprReview = await request('POST', '/api/reviews', {
+  body: { head_slug: 'red-001', ratings: { area: 5, difficulty: 3, accessibility: 4, distance: 2 }, note: 'F19b note' },
+  headers: { 'X-Forwarded-For': `203.0.${ipSeed}.88` },
+  cookie: gdprCookie
+});
+const gdprReviewId = gdprReview.json?.review?.id;
+const gdprTransfer = await post('/api/transfer/create', { visits: [{ head_slug: 'red-001', found_at: new Date().toISOString() }] }, gdprCookie);
+const gdprCode = gdprTransfer.json?.code;
+const gdprDevice = randomUUID();
+const gdprPulse = await request('POST', '/api/telemetry', { body: { device_id: gdprDevice, mode: 'app', active_seconds: 30, installed: true }, cookie: gdprCookie });
+check('F19b: datos de prueba del usuario GDPR creados', gdprReview.status === 201 && gdprTransfer.status === 201 && gdprPulse.status === 200, { review: gdprReview.status, transfer: gdprTransfer.status, pulse: gdprPulse.status });
+
+// --- GET /api/account/export ---
+const exportNoAuth = await get('/api/account/export');
+check('GET /api/account/export sin sesión → 401', exportNoAuth.status === 401, exportNoAuth.status);
+const accountExport = await get('/api/account/export', gdprCookie);
+const exportDate = new Date().toISOString().slice(0, 10);
+check('GET /api/account/export descarga JSON con nombre jernhoder-data-YYYY-MM-DD.json', accountExport.status === 200
+  && /application\/json/.test(accountExport.type || '')
+  && (accountExport.disposition || '').includes(`attachment; filename="jernhoder-data-${exportDate}.json"`),
+  { status: accountExport.status, type: accountExport.type, disposition: accountExport.disposition });
+const exportJson = accountExport.json || {};
+check('export incluye perfil completo sin secretos', exportJson.user?.id === gdprUserId && exportJson.user?.email === gdprEmail
+  && exportJson.user?.name === 'F19b GDPR' && exportJson.user?.role === 'user'
+  && Boolean(exportJson.user?.created_at) && 'last_seen_at' in (exportJson.user || {}), exportJson.user);
+check('export no contiene hashes de contraseña, tokens ni hashes de IP', !/password_hash|passwordHash|validator_hash|session_selector|selector|ip_hash|token/i.test(accountExport.text || ''), (accountExport.text || '').slice(0, 160));
+check('export incluye hallazgos (visits)', Array.isArray(exportJson.visits) && exportJson.visits.some(v => v.head_slug === 'red-001' && v.source === 'manual' && Boolean(v.found_at)), exportJson.visits?.slice(0, 2));
+check('export incluye valoraciones (reviews) con ejes', Array.isArray(exportJson.reviews) && exportJson.reviews.some(r => r.id === gdprReviewId && r.head_slug === 'red-001' && r.ratings?.area === 5 && r.ratings?.distance === 2), exportJson.reviews?.slice(0, 2));
+check('export incluye lista de deseos (bucketlist)', Array.isArray(exportJson.bucketlist) && exportJson.bucketlist.some(b => b.title === 'F19b ønskeliste' && b.client_id === `f19b-${runId}`), exportJson.bucketlist);
+check('export incluye consentimientos', Array.isArray(exportJson.consents) && exportJson.consents.some(c => c.purpose === 'account' && c.granted === true), exportJson.consents);
+check('export incluye dispositivos vinculados', Array.isArray(exportJson.devices) && exportJson.devices.some(d => d.device_id === gdprDevice && d.mode === 'app'), exportJson.devices);
+
+// --- DELETE /api/account/delete: confirmación explícita ---
+const wrongDelete = await delBody('/api/account/delete', { password: 'incorrecta' }, gdprCookie);
+check('DELETE /api/account/delete con contraseña incorrecta → 403', wrongDelete.status === 403 && wrongDelete.json?.error?.code === 'invalid_confirmation', { status: wrongDelete.status, json: wrongDelete.json });
+const missingDelete = await delReq('/api/account/delete', gdprCookie);
+check('DELETE /api/account/delete sin confirmación → 403', missingDelete.status === 403, missingDelete.status);
+const stillAlive = await get('/api/auth/me', gdprCookie);
+check('tras confirmación fallida la cuenta sigue activa', stillAlive.status === 200 && stillAlive.json?.authenticated === true, stillAlive.status);
+
+// Último superadmin: bloqueo 409 (DELETE y POST) con la contraseña correcta.
+const adminSelfDelete = await delBody('/api/account/delete', { password: 'jernhoder-admin' }, adminCookie);
+check('DELETE /api/account/delete del último superadmin → 409 last_superadmin', adminSelfDelete.status === 409 && adminSelfDelete.json?.error?.code === 'last_superadmin', { status: adminSelfDelete.status, json: adminSelfDelete.json });
+const adminSelfDeletePost = await post('/api/account/delete', { password: 'jernhoder-admin' }, adminCookie);
+check('POST /api/account/delete del último superadmin → 409 last_superadmin', adminSelfDeletePost.status === 409 && adminSelfDeletePost.json?.error?.code === 'last_superadmin', adminSelfDeletePost.status);
+const adminStillAfter = await get('/api/auth/me', adminCookie);
+check('el último superadmin sigue existiendo tras el intento', adminStillAfter.json?.role === 'superadmin', adminStillAfter.json?.role);
+
+// --- Borrado real en cascada ---
+const gdprPublicBefore = await get('/api/heads/red-001/reviews');
+const deleteSelf = await delBody('/api/account/delete', { password: gdprPass }, gdprCookie);
+check('DELETE /api/account/delete con contraseña correcta → 200', deleteSelf.status === 200 && deleteSelf.json?.deleted === true, { status: deleteSelf.status, json: deleteSelf.json });
+const gdprCascade = deleteSelf.json?.cascaded || {};
+check('cascada GDPR: sesiones, hallazgos, valoraciones, bucketlist, ajustes, consentimientos y códigos FH', gdprCascade.sessions >= 1 && gdprCascade.visits >= 1 && gdprCascade.reviews >= 1
+  && gdprCascade.bucketlist >= 1 && gdprCascade.user_settings >= 1 && gdprCascade.consents >= 1 && gdprCascade.transfer_codes >= 1, gdprCascade);
+check('cascada GDPR: telemetría desvinculada y fotos anonimizadas', gdprCascade.telemetry_devices_unlinked >= 1 && gdprCascade.telemetry_usage_unlinked >= 1 && 'photos_anonymized' in gdprCascade, gdprCascade);
+const gdprAudit = await get('/api/admin/audit', adminCookie);
+const selfAudit = (gdprAudit.json?.entries || []).find(e => e.action === 'account.self_delete');
+check('auditoría: evento técnico anónimo account.self_delete sin actor ni id', Boolean(selfAudit) && selfAudit.actor_id === null && selfAudit.entity === 'account' && selfAudit.entity_id === null, selfAudit);
+check('auditoría: el evento anónimo no guarda nombre ni email', Boolean(selfAudit) && !/f19b-gdpr|F19b GDPR/i.test(JSON.stringify(selfAudit)), selfAudit);
+const gdprOldCookie = await get('/api/auth/me', gdprCookie);
+check('sesión del usuario GDPR borrado deja de valer', gdprOldCookie.status === 401 || gdprOldCookie.json?.authenticated === false, { status: gdprOldCookie.status, auth: gdprOldCookie.json?.authenticated });
+const gdprRelogin = await post('/api/auth/login', { email: gdprEmail, password: gdprPass });
+check('usuario GDPR borrado no puede volver a iniciar sesión (401)', gdprRelogin.status === 401, gdprRelogin.status);
+const gdprGoneExport = await get('/api/account/export', gdprCookie);
+check('export tras borrar la cuenta → 401', gdprGoneExport.status === 401, gdprGoneExport.status);
+const gdprClaimGone = await post('/api/transfer/claim', { code: gdprCode });
+check('código FH-XXXX del usuario GDPR ya no se puede canjear', gdprClaimGone.status === 404, gdprClaimGone.status);
+const gdprPublicAfter = await get('/api/heads/red-001/reviews');
+check('valoración GDPR eliminada y media pública recalculada', !(gdprPublicAfter.json?.reviews || []).some(r => r.id === gdprReviewId)
+  && (gdprPublicBefore.json?.count || 0) === (gdprPublicAfter.json?.count || 0) + 1, { before: gdprPublicBefore.json?.count, after: gdprPublicAfter.json?.count });
+const gdprPulseAfter = await request('POST', '/api/telemetry', { body: { device_id: gdprDevice, mode: 'app', active_seconds: 0 } });
+check('dispositivo GDPR desvinculado: pulso posterior sin user_linked', gdprPulseAfter.status === 200 && gdprPulseAfter.json?.recorded?.user_linked === false, gdprPulseAfter.json?.recorded);
+
+// Variante POST /api/account/delete con otro usuario.
+const gdpr2Email = `f19b-post-${runId}@example.com`;
+const gdpr2Create = await post('/api/admin/users', { name: 'F19b POST', email: gdpr2Email, password: 'f19b-pass-5678', role: 'pilot' }, adminCookie);
+const gdpr2Login = await post('/api/auth/login', { email: gdpr2Email, password: 'f19b-pass-5678' });
+const gdpr2Cookie = sessionCookie(gdpr2Login.setCookie);
+const gdpr2Delete = await post('/api/account/delete', { password: 'f19b-pass-5678' }, gdpr2Cookie);
+check('POST /api/account/delete funciona igual (cascada + ok)', gdpr2Delete.status === 200 && gdpr2Delete.json?.deleted === true && gdpr2Create.status === 201, { status: gdpr2Delete.status, json: gdpr2Delete.json });
+const gdpr2Relogin = await post('/api/auth/login', { email: gdpr2Email, password: 'f19b-pass-5678' });
+check('POST delete impide re-login', gdpr2Relogin.status === 401, gdpr2Relogin.status);
+
 // --- resumen ---
 if (failures > 0) {
   console.error('\n' + failures + ' fallo(s) de la API');

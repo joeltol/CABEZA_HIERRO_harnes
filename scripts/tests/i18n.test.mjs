@@ -31,6 +31,10 @@ const results = { app: APP };
     const initial = await browser.evaluate(`JSON.stringify({
       lang: document.documentElement.lang,
       title: (document.querySelector('.welcome-title')?.textContent || '').trim(),
+      steps: document.querySelectorAll('.welcome-step').length,
+      stepTitles: Array.from(document.querySelectorAll('.welcome-step b')).map(el => el.textContent.trim()),
+      startCta: (document.getElementById('welcome-start')?.textContent || '').trim(),
+      kicker: (document.querySelector('.welcome-kicker')?.textContent || '').trim(),
       hasSelector: !!document.querySelector('.welcome-top [data-set-lang="no"]') && !!document.querySelector('.welcome-top [data-set-lang="en"]'),
       install: !!document.getElementById('welcome-install'),
       account: !!document.getElementById('welcome-account'),
@@ -45,7 +49,11 @@ const results = { app: APP };
     })`).then(JSON.parse);
     results.initialNo = initial;
     expect(initial.lang === 'nb-NO', 'a Norwegian browser should start in NO, got ' + initial.lang);
-    expect(initial.title.length > 0 && /hodejakt/i.test(initial.title), 'welcome title should be Norwegian, got ' + initial.title);
+    expect(initial.title === 'Skjulte skulpturer i virkelige omgivelser', 'welcome title should be the F20 hook in Norwegian, got ' + initial.title);
+    expect(initial.steps === 3 && initial.stepTitles.join('|') === 'Utforsk kartet|Følg ledetrådene|Samle og del',
+      'welcome should show the 3 onboarding steps in Norwegian, got ' + JSON.stringify(initial.stepTitles));
+    expect(/Start jakten/.test(initial.startCta) && /Jernhoder/.test(initial.kicker) && /HiddenHeads/.test(initial.kicker),
+      'welcome should offer the direct «Start jakten» CTA and Jernhoder · HiddenHeads context, got ' + JSON.stringify({ start: initial.startCta, kicker: initial.kicker }));
     expect(initial.hasSelector, 'the NO | EN selector should be visible on the welcome screen');
     expect(initial.install, 'the welcome screen should offer the Add-to-Home-Screen CTA');
     expect(initial.account, 'the welcome screen should offer the account CTA');
@@ -85,6 +93,35 @@ const results = { app: APP };
       && /Sign in with account/.test(f19En.pilotSubmit) && /could not unlock the pilot/.test(f19En.pilotError)
       && !/Rolle|Feltmodus|Verktøy|Logg inn|Kunne ikke/.test(Object.values(f19En).join(' ')),
       'the new role/field/pilot strings must be English, got ' + JSON.stringify(f19En));
+    // F20: onboarding, Mer, GDPR y pictograma GPS en EN, sin noruego.
+    const f20En = await browser.evaluate(`JSON.stringify({
+      welcomeTitle: window.__HH_I18N_EN['welcome.title'],
+      step1: window.__HH_I18N_EN['welcome.step1Title'],
+      step2: window.__HH_I18N_EN['welcome.step2Title'],
+      step3: window.__HH_I18N_EN['welcome.step3Title'],
+      start: window.__HH_I18N_EN['welcome.start'],
+      mer: window.__HH_I18N_EN['mer.title'],
+      plan: window.__HH_I18N_EN['mer.planTitle'],
+      about: window.__HH_I18N_EN['mer.aboutTitle'],
+      settings: window.__HH_I18N_EN['mer.settingsTitle'],
+      gdprExport: window.__HH_I18N_EN['gdpr.export'],
+      gdprDelete: window.__HH_I18N_EN['gdpr.delete'],
+      gdprBody: window.__HH_I18N_EN['gdpr.deleteBody'],
+      gdprConfirm: window.__HH_I18N_EN['gdpr.deleteConfirm'],
+      gpsOff: window.__HH_I18N_EN['map.gpsAriaOff'],
+      gpsActive: window.__HH_I18N_EN['map.gpsAriaActive'],
+      gpsTurnOff: window.__HH_I18N_EN['map.gpsAriaTurnOff']
+    })`).then(JSON.parse);
+    results.f20En = f20En;
+    expect(f20En.welcomeTitle === 'Hidden sculptures in real places' && f20En.step1 === 'Explore the map'
+      && f20En.step2 === 'Follow the clues' && f20En.step3 === 'Collect and share' && f20En.start === 'Start exploring'
+      && f20En.mer === 'More' && f20En.plan === 'Planning & community' && f20En.about === 'About & region'
+      && f20En.settings === 'Settings, account & GDPR'
+      && /Download my data/.test(f20En.gdprExport) && /Close account and delete/.test(f20En.gdprDelete)
+      && /cannot be undone/i.test(f20En.gdprBody) && /Close account and delete everything/.test(f20En.gdprConfirm)
+      && /Turn on GPS/.test(f20En.gpsOff) && /tap to recenter/.test(f20En.gpsActive) && /Turn off GPS/.test(f20En.gpsTurnOff)
+      && !/Skjulte skulpturer|Utforsk kartet|Følg ledetrådene|Samle og del|Start jakten|Last ned|Lukk kontoen|Slå på GPS|Min posisjon/.test(Object.values(f20En).join(' ')),
+      'the new F20 strings must be fully English, got ' + JSON.stringify(f20En));
 
     // Cambiar a EN desde la bienvenida, sin recargar.
     await browser.evaluate(`document.querySelector('.welcome-top [data-set-lang="en"]').click()`);
@@ -93,15 +130,18 @@ const results = { app: APP };
       lang: document.documentElement.lang,
       stored: localStorage.getItem('jernhoder_lang'),
       title: (document.querySelector('.welcome-title')?.textContent || '').trim(),
+      stepsEn: Array.from(document.querySelectorAll('.welcome-step b')).map(el => el.textContent.trim()),
       start: document.body.textContent.includes('Start exploring'),
       install: document.body.textContent.includes('Add to Home Screen'),
       account: document.body.textContent.includes('Create account / Sign in'),
-      navNo: /Min samling|Min profil|Filtrer hoder|Milepæler|Hodejakt/.test(document.body.textContent)
+      navNo: /Min samling|Min profil|Filtrer hoder|Milepæler|Hodejakt|Skjulte skulpturer|Utforsk kartet|Følg ledetrådene|Samle og del|Start jakten/.test(document.body.textContent)
     })`).then(JSON.parse);
     results.welcomeEn = en;
     expect(en.lang === 'en', 'switching to EN should set document lang, got ' + en.lang);
     expect(en.stored === 'en', 'the manual language choice should persist, got ' + en.stored);
-    expect(/head hunt|discover the art/i.test(en.title), 'welcome title should be English, got ' + en.title);
+    expect(en.title === 'Hidden sculptures in real places', 'welcome title should be the F20 hook in English, got ' + en.title);
+    expect(en.stepsEn.join('|') === 'Explore the map|Follow the clues|Collect and share',
+      'welcome steps should be English, got ' + JSON.stringify(en.stepsEn));
     expect(en.start, 'welcome start should be English');
     expect(en.install, 'the install CTA should be English');
     expect(en.account, 'the account CTA should be English');
@@ -124,33 +164,32 @@ const results = { app: APP };
     expect(/Filter heads/.test(filters.title), 'filter title should be English, got ' + filters.title);
     expect(filters.body, 'filter sections should be English');
 
-    // Perfil en EN + CTA de instalar.
-    await browser.evaluate(`document.querySelector('[data-jump="profil"]').click()`);
+    // F20 · pestaña Mer → Min profil en EN.
+    await browser.evaluate(`document.querySelector('[data-jump="mer"]').click()`);
     await sleep(450);
+    const merEn = await browser.evaluate(`JSON.stringify({
+      title: (document.querySelector('.screen-title')?.textContent || '').trim(),
+      cards: Array.from(document.querySelectorAll('.mer-screen .card-interactive')).map(el => el.dataset.nav),
+      labels: Array.from(document.querySelectorAll('.mer-screen .card-interactive b')).map(el => el.textContent.trim())
+    })`).then(JSON.parse);
+    results.merEn = merEn;
+    expect(merEn.title === 'More' && merEn.cards.join(',') === 'profil,planlegging,om,innstillinger',
+      'the Mer menu should list the 4 sections in English, got ' + JSON.stringify(merEn));
+    await browser.evaluate(`document.getElementById('mer-profile').click()`);
+    await sleep(550);
     const profile = await browser.evaluate(`JSON.stringify({
       title: (document.querySelector('.screen-title')?.textContent || ''),
       milestones: document.body.textContent.includes('Milestones'),
       language: document.body.textContent.includes('Language'),
       install: !!document.getElementById('profil-install'),
+      back: !!document.querySelector('[data-back]'),
       navNo: (document.body.textContent.match(/Min profil|Mine vurderinger|Milepæler|Språk/g) || [])
     })`).then(JSON.parse);
     results.profile = profile;
-    expect(/My profile/.test(profile.title), 'profile title should be English, got ' + profile.title);
+    expect(/My profile/.test(profile.title) && profile.back, 'profile title should be English with a back button, got ' + JSON.stringify(profile));
     expect(profile.milestones, 'Milestones should be translated');
+    expect(!profile.language && !profile.install, 'language and install belong to Settings, not My profile, got ' + JSON.stringify(profile));
     expect(profile.navNo.length === 0, 'no key Norwegian strings should remain in the profile in EN, got ' + profile.navNo.join(', '));
-
-    // La guía de instalación abre con 2 pasos y se cierra limpiamente.
-    await browser.evaluate(`document.getElementById('profil-install').click()`);
-    const sheet = await browser.waitFor(`!!document.getElementById('install-sheet') && !document.getElementById('install-sheet').hidden`, 4000);
-    results.installSheet = await browser.evaluate(`JSON.stringify({
-      open: !document.getElementById('install-sheet')?.hidden,
-      steps: document.querySelectorAll('#install-sheet .install-steps li').length
-    })`).then(JSON.parse);
-    expect(sheet && results.installSheet.steps === 2,
-      'the install guide should open with 2 steps, got ' + JSON.stringify(results.installSheet));
-    await browser.evaluate(`document.getElementById('install-sheet-ok')?.click()`);
-    await sleep(200);
-    expect(await browser.evaluate(`document.getElementById('install-sheet').hidden`), 'the install guide should close cleanly');
 
     // F13 · Contadores coherentes: cabecera del perfil, badge de Samling y
     // progreso de Explorer (Milestones) muestran exactamente la misma cifra.
@@ -170,20 +209,31 @@ const results = { app: APP };
     expect(headerNum !== '' && headerNum === progressNum,
       'profile header and Explorer progress should match, got ' + JSON.stringify(counters));
 
-    // F13 · Sub-pantallas de planificación y comunidad sin fugas noruegas.
-    const leakRe = /Tilpasninger|Reiseplan|Reiseliste|reiseliste|turgåer|turvisning|Støttespillere|Oppdag sammen|Høyere|Varsler|Avbryt|Planer for neste|Fullført|Nullstill|Sikkerhetskopi|Bekreftet turforhold|Minner fra turene|Felles opplevelser|Sammen om lokale|Utforsker i Flekkefjord|Lokal hodejeger/;
-    for (const nav of ['bucketlist', 'sammen', 'region', 'sponsor']) {
-      await browser.evaluate(`document.querySelector('[data-nav="${nav}"]')?.click()`);
-      await sleep(450);
+    // F20 · Subvistas de Mer sin fugas noruegas + guía de instalación en Ajustes.
+    const leakRe = /Tilpasninger|Reiseplan|Reiseliste|reiseliste|turgåer|turvisning|Støttespillere|Oppdag sammen|Høyere|Varsler|Avbryt|Planer for neste|Fullført|Nullstill|Sikkerhetskopi|Bekreftet turforhold|Minner fra turene|Felles opplevelser|Sammen om lokale|Utforsker i Flekkefjord|Lokal hodejeger|Skjulte skulpturer|Utforsk kartet|Følg ledetrådene|Samle og del|Start jakten|Lukk kontoen|Last ned mine data|Ønskeliste|Planlegging & fellesskap|Om prosjektet|Innstillinger, konto/;
+    for (const nav of ['profil', 'planlegging', 'om', 'innstillinger']) {
+      await browser.evaluate(`document.querySelector('[data-jump="${nav}"]')?.click()`);
+      await sleep(500);
       const view = await browser.evaluate(`JSON.stringify({
         title: (document.querySelector('.screen-title')?.textContent || '').trim(),
+        back: !!document.querySelector('[data-back]'),
         leaks: (document.body.textContent.match(new RegExp(${JSON.stringify(leakRe.source)})) || [])
       })`).then(JSON.parse);
       results['view_' + nav] = view;
+      expect(view.title.length > 0 && view.back, 'Mer section «' + nav + '» should have a title and back button, got ' + JSON.stringify(view));
       expect(view.leaks.length === 0, 'no Norwegian UI leaks in «' + nav + '» in EN, got ' + JSON.stringify(view));
-      await browser.evaluate(`document.querySelector('[data-back]')?.click()`);
-      await sleep(350);
     }
+    // La guía de instalación abre con 2 pasos y se cierra limpiamente.
+    await browser.evaluate(`document.getElementById('settings-install').click()`);
+    const sheet = await browser.waitFor(`!!document.getElementById('install-sheet') && !document.getElementById('install-sheet').hidden`, 4000);
+    results.installSheet = await browser.evaluate(`JSON.stringify({
+      open: !document.getElementById('install-sheet')?.hidden,
+      steps: document.querySelectorAll('#install-sheet .install-steps li').length
+    })`).then(JSON.parse);
+    expect(sheet && results.installSheet.steps === 2,
+      'the install guide should open with 2 steps, got ' + JSON.stringify(results.installSheet));
+    await browser.evaluate(`document.getElementById('install-sheet-ok')?.click()`);
+    await sleep(200);
 
     // F14 · Barrido de UI en EN: ningún control visible con noruego.
     const scanUI = () => browser.evaluate(`(() => {
@@ -205,6 +255,14 @@ const results = { app: APP };
       expect(leaks.length === 0, 'no Norwegian UI controls in «' + name + '» in EN, got ' + JSON.stringify(leaks));
     };
 
+    // F20 · Barrido extra de las 4 secciones de Mer en EN.
+    for (const nav of ['profil', 'planlegging', 'om', 'innstillinger']) {
+      await browser.evaluate(`document.querySelector('[data-jump="${nav}"]')?.click()`);
+      await sleep(450);
+      await recordScreen('mer_' + nav);
+    }
+    await browser.evaluate(`document.querySelector('[data-jump="profil"]')?.click()`);
+    await sleep(400);
     await recordScreen('profil');
     await browser.evaluate(`document.querySelector('[data-jump="velkommen"]')?.click()`);
     await sleep(350);
@@ -378,9 +436,9 @@ const results = { app: APP };
     expect(passport.chapterIntro && passport.inProgress, 'passport intro/state must be English, got ' + JSON.stringify(passport));
     expect(passport.explore, 'passport action should be English (Explore collection / Coming soon), got ' + JSON.stringify(passport));
     expect(!passport.norwegian, 'passport must not leak Norwegian strings, got ' + JSON.stringify(passport));
-    // Modal de cuenta (registro) y su contenido.
-    await browser.evaluate(`document.querySelector('[data-jump="profil"]')?.click()`);
-    await sleep(400);
+    // Modal de cuenta (registro) y su contenido, dentro de Ajustes.
+    await browser.evaluate(`document.querySelector('[data-jump="innstillinger"]')?.click()`);
+    await sleep(450);
     await browser.evaluate(`document.getElementById('account-register-open')?.click()`);
     await sleep(400);
     await recordScreen('cuenta');
@@ -393,14 +451,14 @@ const results = { app: APP };
     const reloaded = await browser.evaluate(`JSON.stringify({
       lang: document.documentElement.lang,
       stored: localStorage.getItem('jernhoder_lang'),
-      english: document.body.textContent.includes('My profile') || document.body.textContent.includes('Collection')
+      english: document.body.textContent.includes('Hidden sculptures in real places') || document.body.textContent.includes('My profile') || document.body.textContent.includes('Collection')
     })`).then(JSON.parse);
     results.reloaded = reloaded;
     expect(reloaded.lang === 'en' && reloaded.stored === 'en', 'EN should persist after reload, got ' + JSON.stringify(reloaded));
     expect(reloaded.english, 'the welcome screen should stay English after reload');
 
-    // Volver a NO y comprobar que persiste.
-    await browser.evaluate(`document.querySelector('[data-jump="profil"]').click()`);
+    // Volver a NO y comprobar que persiste (selector en Ajustes).
+    await browser.evaluate(`document.querySelector('[data-jump="innstillinger"]').click()`);
     await sleep(450);
     await browser.evaluate(`document.querySelector('[data-set-lang="no"]').click()`);
     await sleep(450);
@@ -411,7 +469,7 @@ const results = { app: APP };
     })`).then(JSON.parse);
     results.backNo = back;
     expect(back.lang === 'nb-NO' && back.stored === 'no', 'switching back to NO should persist, got ' + JSON.stringify(back));
-    expect(/Min profil/.test(back.title), 'profile title should return to Norwegian, got ' + back.title);
+    expect(/Innstillinger, konto & GDPR/.test(back.title), 'settings title should return to Norwegian, got ' + back.title);
   } finally {
     browser.close();
   }
@@ -431,7 +489,7 @@ const results = { app: APP };
     })`).then(JSON.parse);
     results.autoEn = auto;
     expect(auto.lang === 'en', 'an en-US browser should auto-detect English, got ' + auto.lang);
-    expect(/head hunt|discover the art/i.test(auto.title), 'welcome should be English on auto-detect, got ' + auto.title);
+    expect(/Hidden sculptures in real places/i.test(auto.title), 'welcome should be English on auto-detect, got ' + auto.title);
     expect(auto.english, 'welcome CTAs should be English on auto-detect');
     expect(auto.stored === null || auto.stored === 'en', 'auto-detection must not fabricate a manual choice, got ' + auto.stored);
   } finally {

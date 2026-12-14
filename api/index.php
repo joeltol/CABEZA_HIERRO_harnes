@@ -42,6 +42,7 @@ require_once __DIR__ . '/lib/settings.php';
 require_once __DIR__ . '/lib/roles.php';
 require_once __DIR__ . '/lib/telemetry.php';
 require_once __DIR__ . '/lib/users_admin.php';
+require_once __DIR__ . '/lib/account_gdpr.php';
 
 send_security_headers();
 $config = app_config();
@@ -326,6 +327,25 @@ try {
             'capabilities' => role_capabilities($meRole),
             'pilot_unlocked' => pilot_unlocked(),
         ]);
+    }
+
+    // ---------- F19-b · Autoservicio GDPR: exportar mis datos ----------
+    if ($method === 'GET' && $path === '/account/export') {
+        $gdprUser = require_user();
+        $payload = account_export_payload((int) $gdprUser['id']);
+        http_response_code(200);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Content-Disposition: attachment; filename="jernhoder-data-' . gmdate('Y-m-d') . '.json"');
+        echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+        exit;
+    }
+
+    // ---------- F19-b · Autoservicio GDPR: cerrar cuenta y borrar mis datos ----------
+    if (($method === 'DELETE' || $method === 'POST') && $path === '/account/delete') {
+        $gdprUser = require_user();
+        $result = account_self_delete($gdprUser, json_input());
+        session_clear_cookie();
+        json_response($result);
     }
 
     // ---------- GET /me ----------
@@ -777,7 +797,7 @@ try {
     if ($method === 'GET' && $path === '/admin/audit') {
         require_role(['artist', 'superadmin']);
         $rows = db_all(
-            'SELECT a.id, a.action, a.entity, a.entity_id, a.created_at, u.email AS actor_email
+            'SELECT a.id, a.actor_id, a.action, a.entity, a.entity_id, a.created_at, u.email AS actor_email
                FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id
               ORDER BY a.id DESC LIMIT 200'
         );

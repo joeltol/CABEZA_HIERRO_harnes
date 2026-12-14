@@ -1,4 +1,4 @@
-﻿// F19 · Panel admin.html (KPIs, 14 días, gestión de usuarios) y PWA
+// F19 · Panel admin.html (KPIs, 14 días, gestión de usuarios) y PWA
 // (roles, puerta de piloto con login de cuenta y telemetría App vs HTML).
 // Requiere el entorno local (npm run test:api / local-env.ps1). Si la API no
 // está disponible, la suite se salta sin fallar para no atar test:app al backend.
@@ -239,12 +239,15 @@ try {
     })()`);
     await browser.evaluate(`location.reload(); true`);
     await sleep(2600);
-    await browser.evaluate(`(() => { const tab = document.querySelector('.tab-item[data-route="profil"]'); if (tab) tab.click(); return true; })()`);
-    await sleep(800);
+    // F20: la cuenta y los accesos viven en Mer → Min profil.
+    await browser.evaluate(`document.querySelector('.tab-item[data-route="mer"]')?.click(); true`);
+    await sleep(550);
+    await browser.evaluate(`document.getElementById('mer-profile')?.click(); true`);
+    await sleep(700);
     const links = await browser.evaluate(`(() => ({
       locked: !!document.querySelector('.pilot-lock'),
       route: document.getElementById('current-screen-label')?.textContent || '',
-      role: document.getElementById('account-role')?.getAttribute('data-role') || '',
+      role: document.getElementById('account-role')?.getAttribute('data-role') || document.getElementById('account-role')?.textContent?.trim() || '',
       field: !!document.getElementById('account-field-mode'),
       admin: !!document.getElementById('account-admin'),
       fieldHref: document.getElementById('account-field-mode')?.getAttribute('href') || '',

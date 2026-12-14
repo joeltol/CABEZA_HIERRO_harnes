@@ -240,22 +240,14 @@ function admin_user_set_role(int $userId, mixed $newRole, int $actorId): array
 }
 
 /**
- * Borrado atómico en cascada (RGPD): sesiones, hallazgos, valoraciones,
- * códigos FH-XXXX, bucketlist, ajustes, consentimientos, push, propuestas y
- * vínculos de telemetría. Bloquea borrar al último superadmin activo.
+ * Borrado en cascada compartido por el panel (superadmin) y el autoservicio
+ * GDPR. `$anonymousAudit` registra solo un evento técnico sin actor ni id
+ * (account.self_delete), sin nombre ni email.
  *
- * @return array<string, mixed>
+ * @return array{cascaded: array<string,int>, deleted: bool}
  */
-function admin_user_delete(int $userId, int $actorId): array
+function user_delete_cascade(int $userId, string $email, ?int $actorId, bool $anonymousAudit = false): array
 {
-    $user = db_one('SELECT id, email, role FROM users WHERE id = :id AND deleted_at IS NULL LIMIT 1', ['id' => $userId]);
-    if ($user === null) {
-        json_error(404, 'not_found', 'No existe ese usuario.');
-    }
-    if ((string) $user['role'] === ROLE_SUPERADMIN && admin_active_superadmin_count() <= 1) {
-        json_error(409, 'last_superadmin', 'No se puede borrar al último superadmin activo.');
-    }
-
     $pdo = db();
     $pdo->beginTransaction();
     try {
@@ -272,11 +264,12 @@ function admin_user_delete(int $userId, int $actorId): array
             'push_subscriptions' => db_exec('DELETE FROM push_subscriptions WHERE user_id = :id', ['id' => $userId]),
             'head_proposals' => db_exec('DELETE FROM head_proposals WHERE proposed_by = :id', ['id' => $userId]),
             'transfer_codes' => db_exec('DELETE FROM transfer_codes WHERE user_id = :id', ['id' => $userId]),
+            'photos_anonymized' => db_exec('UPDATE head_photos SET uploaded_by = NULL WHERE uploaded_by = :id', ['id' => $userId]),
             'telemetry_devices_unlinked' => db_exec('UPDATE client_devices SET user_id = NULL WHERE user_id = :id', ['id' => $userId]),
             'telemetry_usage_unlinked' => db_exec('UPDATE usage_daily SET user_id = NULL WHERE user_id = :id', ['id' => $userId]),
             'login_throttle' => db_exec(
                 'DELETE FROM login_throttle WHERE key_hash = :key',
-                ['key' => login_email_key((string) $user['email'])]
+                ['key' => login_email_key($email)]
             ),
         ];
         db_exec('UPDATE head_proposals SET reviewed_by = NULL WHERE reviewed_by = :id', ['id' => $userId]);
@@ -284,7 +277,11 @@ function admin_user_delete(int $userId, int $actorId): array
         db_exec('UPDATE audit_log SET actor_id = NULL WHERE actor_id = :id', ['id' => $userId]);
         // Auditoría antes de borrar la fila (si el superadmin se borra a sí mismo,
         // la FK ON DELETE SET NULL deja el actor en NULL sin romper la inserción).
-        audit($actorId, 'user.delete', 'user', $userId);
+        if ($anonymousAudit) {
+            audit(null, 'account.self_delete', 'account', null);
+        } else {
+            audit($actorId, 'user.delete', 'user', $userId);
+        }
         $deleted = db_exec('DELETE FROM users WHERE id = :id', ['id' => $userId]);
         foreach ($reviewHeads as $row) {
             review_recalc_agg((int) $row['head_id']);
@@ -297,5 +294,24 @@ function admin_user_delete(int $userId, int $actorId): array
         throw $error;
     }
 
-    return ['deleted' => $deleted > 0, 'ok' => true, 'user_id' => $userId, 'cascaded' => $cascaded];
+    return ['deleted' => $deleted > 0, 'cascaded' => $cascaded];
+}
+
+/**
+ * Borrado atómico en cascada desde el panel. Bloquea borrar al último
+ * superadmin activo.
+ *
+ * @return array<string, mixed>
+ */
+function admin_user_delete(int $userId, int $actorId): array
+{
+    $user = db_one('SELECT id, email, role FROM users WHERE id = :id AND deleted_at IS NULL LIMIT 1', ['id' => $userId]);
+    if ($user === null) {
+        json_error(404, 'not_found', 'No existe ese usuario.');
+    }
+    if ((string) $user['role'] === ROLE_SUPERADMIN && admin_active_superadmin_count() <= 1) {
+        json_error(409, 'last_superadmin', 'No se puede borrar al último superadmin activo.');
+    }
+    $result = user_delete_cascade($userId, (string) $user['email'], $actorId, false);
+    return ['deleted' => $result['deleted'], 'ok' => true, 'user_id' => $userId, 'cascaded' => $result['cascaded']];
 }
