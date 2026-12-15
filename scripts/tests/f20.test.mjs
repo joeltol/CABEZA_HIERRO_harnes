@@ -623,7 +623,7 @@ try {
     body: document.body.innerText
   }))()`);
   expect(results.profile.rows.join(',') === 'innstillinger,konto,om,personvern,profil-install'
-    && results.profile.guestCta && results.profile.version === 'Versjon: jernhoder-v43'
+    && results.profile.guestCta && results.profile.version === 'Versjon: jernhoder-v44'
     && results.profile.versionBottom <= results.profile.tabTop - 4 && results.profile.roleAccess === false
     && /Språk, ledetråder, kontrast og varsler/.test(results.profile.subs[0] || '')
     && !/pister|Sobri/i.test(results.profile.subs.join(' ') + ' ' + results.profile.body),

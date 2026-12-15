@@ -6788,6 +6788,7 @@ let leafletMap = null;
       const hidden = headCollection(head) === 'hidden_head';
       const found = isHeadFound(head);
       const coords = headCoordinates(head);
+      const hasCoords = isFiniteNumber(head.latitude) && isFiniteNumber(head.longitude);
       // v17d: tarjeta anclada al pin, compacta y sin huecos. Cabecera en dos
       // columnas (miniatura 52 px + título/meta), control «Mer info» arriba a la
       // derecha y una fila de dos acciones iguales al pie.
@@ -6795,17 +6796,17 @@ let leafletMap = null;
       const zoneText = escapeHtml(head.zone);
       const meta = `${zoneText}${distance ? `<span class="head-popup-distance tabular"> · ${escapeHtml(distance)}</span>` : ''}`;
       const directions = `<a class="btn btn-secondary popup-directions" href="${directionsUrl(head.latitude, head.longitude)}" target="_blank" rel="noopener noreferrer">${t('directions')}</a>`;
-      const primary = hidden
-        ? ''
-        : found
-          ? `<button class="btn btn-primary popup-primary" type="button" data-share-head="${escapeHtml(head.id)}">${t('shareFromHead')}</button>`
-          : `<button class="btn btn-primary popup-primary" type="button" data-hike-head="${escapeHtml(head.id)}">${t('letHer')}</button>`;
+      // F21-d: «Let her» también en cabezas HiddenHeads con coordenadas válidas
+      // (mismo flujo F18 de objetivo/proximidad que el resto de la colección).
+      const primary = found
+        ? `<button class="btn btn-primary popup-primary" type="button" data-share-head="${escapeHtml(head.id)}">${t('shareFromHead')}</button>`
+        : (hasCoords ? `<button class="btn btn-primary popup-primary" type="button" data-hike-head="${escapeHtml(head.id)}">${t('letHer')}</button>` : '');
       // F18: una pieza ya encontrada también puede volver a buscarse; así «Let
       // her» tiene un objetivo explícito también en esa ficha.
-      const foundHike = found && !hidden
+      const foundHike = found && hasCoords
         ? `<button class="btn popup-hike-secondary" type="button" data-hike-head="${escapeHtml(head.id)}">${t('letHer')}</button>`
         : '';
-      const actionsClass = found && !hidden ? 'head-popup-actions has-found-actions' : 'head-popup-actions';
+      const actionsClass = found ? 'head-popup-actions has-found-actions' : 'head-popup-actions';
       const saved = isHeadSaved(head);
       const saveLabel = saved ? t('collection.saved') : t('saved.add');
       const saveButton = `<button class="btn btn-secondary popup-save${saved ? ' is-saved' : ''}" type="button" data-save-head="${escapeHtml(String(head.id))}" aria-pressed="${saved}" aria-label="${escapeHtml(saved ? t('saved.remove') : t('saved.add'))}" title="${escapeHtml(saved ? t('saved.remove') : t('saved.add'))}">${icons.heart}<span data-save-label>${escapeHtml(saveLabel)}</span></button>`;
@@ -7870,7 +7871,7 @@ let leafletMap = null;
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v43';
+    const APP_VERSION_FALLBACK = 'jernhoder-v44';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {

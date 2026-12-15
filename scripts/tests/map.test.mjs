@@ -604,6 +604,135 @@ try {
     && results.letHerClosed.gpsW === 44 && results.letHerClosed.gpsH === 44 && results.letHerClosed.gpsBottom <= results.letHerClosed.tabTop - 8,
     'closing the warning should restore the 44×44 GPS/layers controls with 0 overlap, got ' + JSON.stringify(results.letHerClosed));
 
+  // --- 8. F21-d: «Let her» también en popups HiddenHeads (NO y EN), mismo flujo F18 ---
+  const openHiddenPopup = async () => {
+    await openTab('utforsk');
+    await browser.waitFor(`!!document.querySelector('#explore-filters-btn')`, 8000);
+    await sleep(450);
+    const panelHidden = await browser.evaluate(`(() => { const s = document.getElementById('filter-sheet'); return !s || s.hidden; })()`);
+    if (panelHidden) {
+      await browser.evaluate(`document.getElementById('explore-filters-btn').click(), true`);
+      await sleep(450);
+    }
+    await browser.evaluate(`document.querySelector('#filter-sheet [data-map-collection="hidden_head"]').click(), true`);
+    await sleep(450);
+    await browser.evaluate(`document.getElementById('filter-apply').click(), true`);
+    await browser.waitFor(`document.querySelectorAll('#head-grid [data-head]').length === ${previewCount}`, 9000);
+    await sleep(550);
+    const card = await browser.evaluate(`(() => { const c = document.querySelector('#head-grid [data-head]'); return { id: c?.dataset.head || '', name: c?.querySelector('.explore-name')?.textContent || '' }; })()`);
+    await browser.evaluate(`document.querySelector('#head-grid [data-head]').click(), true`);
+    await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-head-id][data-collection="hidden_head"]')`, 10000);
+    await sleep(750);
+    return card;
+  };
+  // 8a · NO: popup HiddenHeads con Let her visible y flujo de objetivo/proximidad sin solape.
+  const hiddenCard = await openHiddenPopup();
+  const hiddenTarget = allPoints.find(point => String(point.id) === hiddenCard.id) || previewPoints[0];
+  results.hiddenFicha = await browser.evaluate(`(() => {
+    const card = document.querySelector('.leaflet-popup-content [data-head-id]');
+    const btn = card?.querySelector('[data-hike-head]');
+    const r = btn?.getBoundingClientRect();
+    return {
+      collection: card?.dataset.collection || '',
+      name: card?.querySelector('.head-popup-name')?.textContent || '',
+      kicker: card?.querySelector('.head-popup-kicker')?.textContent || '',
+      hike: !!btn, text: (btn?.textContent || '').trim(),
+      visible: btn ? (btn.offsetParent !== null && r.width > 0 && r.height > 0) : false,
+      buttons: Array.from(card?.querySelectorAll('.head-popup-actions .btn') || []).map(el => el.textContent.trim())
+    };
+  })()`);
+  expect(hiddenCard.id && results.hiddenFicha.collection === 'hidden_head' && results.hiddenFicha.name === hiddenCard.name
+    && results.hiddenFicha.hike === true && results.hiddenFicha.text === 'Let her' && results.hiddenFicha.visible === true
+    && results.hiddenFicha.buttons.includes('Let her'),
+    'HiddenHeads popup must show a visible «Let her» button (NO), got ' + JSON.stringify({ card: hiddenCard, ficha: results.hiddenFicha }));
+  await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-hike-head]').click(), true`);
+  const hiddenSearchMode = await browser.waitFor(`!!document.querySelector('.map-screen.is-search-mode')`, 8000);
+  await sleep(750);
+  await fireFix({ latitude: metersNorth(hiddenTarget, 18).lat, longitude: metersNorth(hiddenTarget, 18).lng, accuracy: 4 }, 6);
+  await browser.waitFor(`!!document.querySelector('.map-screen.has-near-banner')`, 8000);
+  await sleep(900);
+  results.hiddenLetHer = await browser.evaluate(`(() => {
+    const banner = document.getElementById('map-near-banner');
+    const b = banner?.getBoundingClientRect();
+    const stack = document.querySelector('.map-fab-stack');
+    const sstyle = stack ? getComputedStyle(stack) : null;
+    return {
+      searchMode: !!document.querySelector('.map-screen.is-search-mode'),
+      popup: !!document.querySelector('.leaflet-popup-content [data-head-id]'),
+      bannerVisible: !!banner && !banner.hidden,
+      bannerText: (banner?.innerText || '').replace(/\\s+/g, ' ').trim(),
+      fabDisplay: sstyle ? sstyle.display : '',
+      gpsDisplay: getComputedStyle(document.querySelector('.map-gps-controls')).display,
+      overlap: b && sstyle && sstyle.display !== 'none' ? Math.round(Math.max(0, Math.min(b.right, stack.getBoundingClientRect().right) - Math.max(b.left, stack.getBoundingClientRect().left)) * Math.max(0, Math.min(b.bottom, stack.getBoundingClientRect().bottom) - Math.max(b.top, stack.getBoundingClientRect().top))) : 0
+    };
+  })()`);
+  expect(hiddenSearchMode && results.hiddenLetHer.searchMode && !results.hiddenLetHer.popup && results.hiddenLetHer.bannerVisible
+    && results.hiddenLetHer.bannerText.includes(hiddenTarget.name) && results.hiddenLetHer.fabDisplay === 'none'
+    && results.hiddenLetHer.gpsDisplay === 'none' && results.hiddenLetHer.overlap === 0,
+    '«Let her» on a HiddenHeads popup must pin the target, hide floating controls and keep 0 overlap, got ' + JSON.stringify({ target: hiddenTarget.name, letHer: results.hiddenLetHer }));
+  await browser.evaluate(`document.getElementById('map-near-close')?.click(); true`);
+  const hiddenLetHerClosed = await browser.waitFor(`!document.querySelector('.map-screen.has-near-banner')`, 8000);
+  await sleep(700);
+  results.hiddenLetHerClosed = await browser.evaluate(`(() => { const stack = document.querySelector('.map-fab-stack'); const g = document.getElementById('map-gps-btn')?.getBoundingClientRect(); return { bannerHidden: !document.querySelector('.map-screen.has-near-banner'), fabDisplay: stack ? getComputedStyle(stack).display : '', gpsDisplay: getComputedStyle(document.querySelector('.map-gps-controls')).display, gpsW: document.getElementById('map-gps-btn')?.offsetWidth || 0, gpsH: document.getElementById('map-gps-btn')?.offsetHeight || 0, gpsBottom: Math.round(g?.bottom || 0), tabTop: Math.round(document.getElementById('tab-bar')?.getBoundingClientRect().top || 0) }; })()`);
+  expect(hiddenLetHerClosed && results.hiddenLetHerClosed.fabDisplay !== 'none' && results.hiddenLetHerClosed.gpsDisplay !== 'none'
+    && results.hiddenLetHerClosed.gpsW === 44 && results.hiddenLetHerClosed.gpsH === 44 && results.hiddenLetHerClosed.gpsBottom <= results.hiddenLetHerClosed.tabTop - 8,
+    'closing the HiddenHeads «Let her» banner should restore the 44×44 GPS/layers controls, got ' + JSON.stringify(results.hiddenLetHerClosed));
+  // 8b · EN: el mismo popup HiddenHeads muestra «Search here» y el flujo también funciona.
+  await browser.evaluate(`document.querySelector('.tab-item[data-route="profil"]').click(), true`);
+  await sleep(650);
+  await browser.evaluate(`document.querySelector('.profile-row[data-nav="innstillinger"]')?.click(), true`);
+  await browser.waitFor(`!!document.querySelector('[data-set-lang="en"]')`, 8000);
+  await sleep(500);
+  await browser.evaluate(`document.querySelector('[data-set-lang="en"]').click(), true`);
+  await browser.waitFor(`document.documentElement.lang === 'en'`, 6000);
+  await sleep(750);
+  const hiddenCardEn = await openHiddenPopup();
+  const hiddenTargetEn = allPoints.find(point => String(point.id) === hiddenCardEn.id) || previewPoints[0];
+  results.hiddenFichaEn = await browser.evaluate(`(() => {
+    const card = document.querySelector('.leaflet-popup-content [data-head-id]');
+    const btn = card?.querySelector('[data-hike-head]');
+    const r = btn?.getBoundingClientRect();
+    return {
+      lang: document.documentElement.lang,
+      collection: card?.dataset.collection || '',
+      name: card?.querySelector('.head-popup-name')?.textContent || '',
+      hike: !!btn, text: (btn?.textContent || '').trim(),
+      visible: btn ? (btn.offsetParent !== null && r.width > 0 && r.height > 0) : false
+    };
+  })()`);
+  expect(results.hiddenFichaEn.lang === 'en' && results.hiddenFichaEn.collection === 'hidden_head'
+    && results.hiddenFichaEn.name === hiddenCardEn.name && results.hiddenFichaEn.hike === true
+    && results.hiddenFichaEn.text === 'Search here' && results.hiddenFichaEn.visible === true,
+    'HiddenHeads popup must show a visible «Search here» button in EN, got ' + JSON.stringify({ card: hiddenCardEn, ficha: results.hiddenFichaEn }));
+  await browser.evaluate(`document.querySelector('.leaflet-popup-content [data-hike-head]').click(), true`);
+  const hiddenSearchModeEn = await browser.waitFor(`!!document.querySelector('.map-screen.is-search-mode')`, 8000);
+  await sleep(750);
+  await fireFix({ latitude: metersNorth(hiddenTargetEn, 18).lat, longitude: metersNorth(hiddenTargetEn, 18).lng, accuracy: 4 }, 6);
+  await browser.waitFor(`!!document.querySelector('.map-screen.has-near-banner')`, 8000);
+  await sleep(900);
+  results.hiddenLetHerEn = await browser.evaluate(`(() => {
+    const banner = document.getElementById('map-near-banner');
+    const b = banner?.getBoundingClientRect();
+    const stack = document.querySelector('.map-fab-stack');
+    const sstyle = stack ? getComputedStyle(stack) : null;
+    return {
+      searchMode: !!document.querySelector('.map-screen.is-search-mode'),
+      popup: !!document.querySelector('.leaflet-popup-content [data-head-id]'),
+      bannerVisible: !!banner && !banner.hidden,
+      bannerText: (banner?.innerText || '').replace(/\\s+/g, ' ').trim(),
+      fabDisplay: sstyle ? sstyle.display : '',
+      gpsDisplay: getComputedStyle(document.querySelector('.map-gps-controls')).display,
+      overlap: b && sstyle && sstyle.display !== 'none' ? Math.round(Math.max(0, Math.min(b.right, stack.getBoundingClientRect().right) - Math.max(b.left, stack.getBoundingClientRect().left)) * Math.max(0, Math.min(b.bottom, stack.getBoundingClientRect().bottom) - Math.max(b.top, stack.getBoundingClientRect().top))) : 0
+    };
+  })()`);
+  expect(hiddenSearchModeEn && results.hiddenLetHerEn.searchMode && !results.hiddenLetHerEn.popup && results.hiddenLetHerEn.bannerVisible
+    && results.hiddenLetHerEn.bannerText.includes(hiddenTargetEn.name) && results.hiddenLetHerEn.fabDisplay === 'none'
+    && results.hiddenLetHerEn.gpsDisplay === 'none' && results.hiddenLetHerEn.overlap === 0,
+    'Search here on a HiddenHeads popup must pin the target, hide floating controls and keep 0 overlap (EN), got ' + JSON.stringify({ target: hiddenTargetEn.name, letHer: results.hiddenLetHerEn }));
+  await browser.evaluate(`document.getElementById('map-near-close')?.click(); true`);
+  await browser.waitFor(`!document.querySelector('.map-screen.has-near-banner')`, 8000);
+  await sleep(600);
+
   const exceptions = browser.events.filter(event => event.method === 'Runtime.exceptionThrown');
   results.exceptions = exceptions.length;
   expect(exceptions.length === 0, 'map.test.mjs lanzó ' + exceptions.length + ' excepción(es) JS: ' + exceptions.map(e => e.params?.exceptionDetails?.text || '').join(' | ').slice(0, 300));
