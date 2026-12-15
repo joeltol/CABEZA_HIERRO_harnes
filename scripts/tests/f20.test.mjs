@@ -69,10 +69,11 @@ try {
   await browser.evaluate(`document.getElementById('welcome-start').click(), true`);
   await browser.waitFor(`document.querySelectorAll('#head-grid [data-head]').length === 8`, 10000);
   await sleep(500);
-  results.tabs = await browser.evaluate(`Array.from(document.querySelectorAll('.tab-item')).map(t => ({ route: t.dataset.route, label: t.innerText.replace(/\\s+/g, ' ').trim() }))`);
+  results.tabs = await browser.evaluate(`Array.from(document.querySelectorAll('.tab-item')).map(t => ({ route: t.dataset.route, label: t.innerText.replace(/\\s+/g, ' ').trim(), lines: t.querySelectorAll('svg line').length, circles: t.querySelectorAll('svg circle').length }))`);
   expect(results.tabs.length === 4 && results.tabs.map(t => t.route).join(',') === 'utforsk,kart,samling,profil'
-    && results.tabs.map(t => t.label.replace(/\s*\d+$/, '')).join('|') === 'Utforsk|Kart|Samling|Profil',
-    'the bottom bar must have exactly Utforsk, Kart, Samling, Profil, got ' + JSON.stringify(results.tabs));
+    && results.tabs.map(t => t.label.replace(/\s*\d+$/, '')).join('|') === 'Utforsk|Kart|Samling|Mer'
+    && results.tabs[3].lines === 3 && results.tabs[3].circles === 0,
+    'the bottom bar must be exactly Utforsk, Kart, Samling, Mer (menu icon with 3 lines), got ' + JSON.stringify(results.tabs));
 
   // F21-b · Arranque limpio: nunca 0/0 sin explicación; × oculto con buscador vacío.
   results.cleanBoot = await browser.evaluate(`(() => {
@@ -623,11 +624,12 @@ try {
     body: document.body.innerText
   }))()`);
   expect(results.profile.rows.join(',') === 'innstillinger,konto,om,personvern,profil-install'
-    && results.profile.guestCta && results.profile.version === 'Versjon: jernhoder-v44'
+    && results.profile.guestCta && results.profile.version === 'Versjon: jernhoder-v45'
+    && results.profile.title === 'Mer' && /Mer/.test(results.profile.screen)
     && results.profile.versionBottom <= results.profile.tabTop - 4 && results.profile.roleAccess === false
     && /Språk, ledetråder, kontrast og varsler/.test(results.profile.subs[0] || '')
     && !/pister|Sobri/i.test(results.profile.subs.join(' ') + ' ' + results.profile.body),
-    'Profil must be a flat list (Innstillinger/Konto/Om/Personvern/Installer) with v42 footer, got ' + JSON.stringify(results.profile));
+    'Mer must keep the flat list (Innstillinger/Konto/Om/Personvern/Installer) with header Mer and v45 footer, got ' + JSON.stringify(results.profile));
   // Instalar: guía breve.
   await browser.evaluate(`document.getElementById('profil-install').click(), true`);
   await sleep(600);
@@ -650,9 +652,9 @@ try {
   await browser.evaluate(`document.querySelector('[data-set-lang="en"]').click(), true`);
   await sleep(550);
   results.en = await browser.evaluate(`({ tabs: Array.from(document.querySelectorAll('.tab-item')).map(t => t.innerText.replace(/\\s+/g, ' ').trim()), title: document.querySelector('.screen-title')?.textContent || '', lang: document.documentElement.lang })`);
-  expect(results.en.lang === 'en' && results.en.tabs.map(label => label.replace(/\s*\d+$/, '')).join('|') === 'Explore|Map|Collection|Profile'
+  expect(results.en.lang === 'en' && results.en.tabs.map(label => label.replace(/\s*\d+$/, '')).join('|') === 'Explore|Map|Collection|More'
     && results.en.title === 'Settings',
-    'switching to EN should translate tabs and Settings, got ' + JSON.stringify(results.en));
+    'switching to EN should translate tabs (More) and Settings, got ' + JSON.stringify(results.en));
   await browser.evaluate(`document.querySelector('[data-set-lang="no"]').click(), true`);
   await sleep(500);
   await browser.evaluate(`document.querySelector('[data-back]').click(), true`);

@@ -113,6 +113,18 @@ async function openMapScreen() {
   await openTab('kart');
   return browser.waitFor(`!!document.querySelector('#app-leaflet-map .leaflet-pane') && document.querySelectorAll('.search-zone-glyph').length === ${allHeads}`, 14000);
 }
+// F21-e: LOD = manchas orgánicas (zoom >= 15) además de los glifos; lejos sólo glifos.
+const readLod = () => browser.evaluate(`(() => {
+  const z = window.__testMap ? window.__testMap.getZoom() : null;
+  const g = document.querySelectorAll('.search-zone-glyph').length;
+  const b = document.querySelectorAll('.search-zone-blob').length;
+  return { zoom: z, glyphs: g, blobs: b, near: z != null && z >= 15, matches: z != null && g > 0 && (z >= 15 ? b === g : b === 0), popup: !!document.querySelector('.leaflet-popup-content [data-head-id]') };
+})()`);
+const waitLod = async () => {
+  await browser.waitFor(`(() => { const z = window.__testMap.getZoom(); const g = document.querySelectorAll('.search-zone-glyph').length; const b = document.querySelectorAll('.search-zone-blob').length; return g > 0 && (z >= 15 ? b === g : b === 0); })()`, 10000);
+  await sleep(350);
+  return readLod();
+};
 async function setMapZoom(zoom) {
   for (let attempt = 0; attempt < 20; attempt++) {
     const current = await browser.evaluate(`window.__testMap.getZoom()`);
@@ -243,8 +255,13 @@ try {
   expect(results.collectionFocus.glyphs === allHeads && results.collectionFocus.dimmed === previewCount && results.collectionFocus.pillHidden === true
     && results.collectionFocus.pill === '' && results.collectionFocus.filterChip === 'Filtre',
     'Jernhoder chip must dim the other collection with NO duplicate focus pill and NO Filtre (1), got ' + JSON.stringify(results.collectionFocus));
+  results.lodFilters = {};
+  results.lodFilters.jernhoder = await waitLod();
+  expect(results.lodFilters.jernhoder.matches, 'LOD must follow map.getZoom() after the Jernhoder chip fit, got ' + JSON.stringify(results.lodFilters.jernhoder));
   await browser.evaluate(`document.querySelector('.map-chips-row [data-map-collection="Alle"]').click(), true`);
   await sleep(800);
+  results.lodFilters.collectionAlle = await waitLod();
+  expect(results.lodFilters.collectionAlle.matches, 'LOD must stay consistent after returning the collection to Alle, got ' + JSON.stringify(results.lodFilters.collectionAlle));
   // «Ikke funnet» también es un chip visible: sin pastilla duplicada ni contador.
   await browser.evaluate(`document.querySelector('.map-chips-row [data-status="Ikke funnet"]').click(), true`);
   await sleep(1000);
@@ -252,6 +269,8 @@ try {
   expect(results.notFoundChip.chipActive && results.notFoundChip.focusHidden === true && results.notFoundChip.filterChip === 'Filtre'
     && results.notFoundChip.highlighted === allHeads,
     '«Ikke funnet» chip must filter without a duplicate pill or Filtre (1), got ' + JSON.stringify(results.notFoundChip));
+  results.lodFilters.notFound = await waitLod();
+  expect(results.lodFilters.notFound.matches, 'LOD must follow map.getZoom() after the «Ikke funnet» chip fit, got ' + JSON.stringify(results.lodFilters.notFound));
   await browser.evaluate(`document.querySelector('.map-chips-row [data-status="Ikke funnet"]').click(), true`);
   await sleep(800);
   // Panel de filtros bajo demanda: colección HiddenHeads oculta la fila de zonas (<2 zonas).
@@ -309,8 +328,17 @@ try {
   expect(gylandFramed && results.zoneFocus.glyphs === allHeads && results.zoneFocus.highlighted === gylandHeads.length
     && results.zoneFocus.pill.includes('Gyland'),
     'zone Gyland should frame its heads and highlight only them (F16), got ' + JSON.stringify(results.zoneFocus));
+  results.lodFilters.zone = await waitLod();
+  expect(results.lodFilters.zone.matches, 'LOD must follow map.getZoom() after applying the Gyland zone filter, got ' + JSON.stringify(results.lodFilters.zone));
+  // F21-e: con la zona activa, forzar zoom cercano debe pintar las manchas grandes.
+  await setMapZoom(16);
+  results.lodFilters.zoneNear = await waitLod();
+  expect(results.lodFilters.zoneNear.near === true && results.lodFilters.zoneNear.matches && results.lodFilters.zoneNear.blobs === allHeads,
+    'at zoom 16 with a zone filter the markers must use the near LOD (blobs = glyphs), got ' + JSON.stringify(results.lodFilters.zoneNear));
   await browser.evaluate(`document.getElementById('map-focus-clear').click(), true`);
   await sleep(800);
+  results.lodFilters.all = await waitLod();
+  expect(results.lodFilters.all.matches, 'after «Nullstill»/Alle the LOD must still follow the current zoom, got ' + JSON.stringify(results.lodFilters.all));
 
   // --- 4. GPS único: encender → centrar → apagar; mapa movido → recentrar → apagar ---
   await browser.evaluate(`window.__fix = { latitude: ${GPS_FIX.lat}, longitude: ${GPS_FIX.lng}, accuracy: 5 }; true`);
@@ -397,6 +425,30 @@ try {
     await browser.evaluate(`document.getElementById('map-gps-btn').click(), true`);
     await sleep(900);
   }
+
+  // F21-e (síntoma real): popup abierto en zoom lejano; al acercar el mapa con el popup
+  // abierto el LOD debe pasar a manchas grandes SIN cerrar la ficha ni pulsar Let her.
+  await setMapZoom(13.5);
+  await sleep(650);
+  await browser.evaluate(`(() => { const g = document.querySelector('.search-zone-glyph'); const r = g.getBoundingClientRect(); g.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); return true; })()`);
+  await browser.waitFor(`!!document.querySelector('.leaflet-popup-content [data-head-id]')`, 10000);
+  await sleep(900);
+  results.farPopupLod = await readLod();
+  expect(results.farPopupLod.popup === true && results.farPopupLod.near === false && results.farPopupLod.blobs === 0,
+    'the far-zoom popup should start in far LOD (no blobs) before zooming in, got ' + JSON.stringify(results.farPopupLod));
+  await setMapZoom(16);
+  await browser.waitFor(`(() => { const z = window.__testMap.getZoom(); const g = document.querySelectorAll('.search-zone-glyph').length; const b = document.querySelectorAll('.search-zone-blob').length; return z >= 15 && g > 0 && b === g; })()`, 10000);
+  await sleep(800);
+  results.popupZoomLod = await readLod();
+  expect(results.popupZoomLod.popup === true && results.popupZoomLod.near === true && results.popupZoomLod.matches === true
+    && results.popupZoomLod.blobs === results.popupZoomLod.glyphs && results.popupZoomLod.blobs > 0,
+    'zooming in with the popup open must update the markers to near LOD without closing the ficha, got ' + JSON.stringify(results.popupZoomLod));
+  await browser.evaluate(`document.querySelector('.leaflet-popup-close-button')?.click(); true`);
+  await sleep(900);
+  results.popupClosedLod = await readLod();
+  expect(results.popupClosedLod.popup === false && results.popupClosedLod.near === true && results.popupClosedLod.matches === true
+    && results.popupClosedLod.blobs === results.popupClosedLod.glyphs,
+    'closing the popup at near zoom must keep the near LOD (blobs = glyphs), got ' + JSON.stringify(results.popupClosedLod));
 
   // --- 5. Buscador siempre visible: local, extrajero (Stavanger) y volver ---
   await browser.evaluate(`(() => { const i = document.getElementById('map-search-input'); i.focus(); i.value = ${JSON.stringify(SEARCH_TERM)}; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); return true; })()`);
@@ -503,6 +555,9 @@ try {
       dimmed: document.querySelectorAll('.search-zone-glyph.is-dimmed').length,
       focusPillHidden: document.getElementById('map-focus-pill')?.hidden,
       glyphs: document.querySelectorAll('.search-zone-glyph').length,
+      blobs: document.querySelectorAll('.search-zone-blob').length,
+      zoom: window.__testMap ? window.__testMap.getZoom() : null,
+      popupOpen: !!document.querySelector('.leaflet-popup-content [data-head-id]'),
       mapCenter: window.__testMap ? [window.__testMap.getCenter().lat, window.__testMap.getCenter().lng] : null
     };
   })()`);
@@ -510,8 +565,9 @@ try {
   expect(popupReady && results.ficha.screen.startsWith('03') && results.ficha.headId === firstCard.id && results.ficha.photo
     && results.ficha.hike && results.ficha.save && results.ficha.close
     && results.ficha.fabDisplay === 'none' && results.ficha.overlap === 0
-    && results.ficha.dimmed === 0 && results.ficha.focusPillHidden === true && results.ficha.glyphs === allHeads,
-    'the on-demand ficha should open clean (photo/Let her/♡/×, no dimming, no FAB overlap), got ' + JSON.stringify(results.ficha));
+    && results.ficha.dimmed === 0 && results.ficha.focusPillHidden === true && results.ficha.glyphs === allHeads
+    && results.ficha.popupOpen === true && results.ficha.zoom >= 15 && results.ficha.blobs === results.ficha.glyphs && results.ficha.blobs > 0,
+    'the on-demand ficha should open clean with the near LOD (blobs = glyphs at zoom >= 15, popup open, no Let her needed), got ' + JSON.stringify(results.ficha));
   expect(expectedHead && results.ficha.mapCenter
     && Math.abs(results.ficha.mapCenter[0] - Number(expectedHead.latitude)) <= 0.01
     && Math.abs(results.ficha.mapCenter[1] - Number(expectedHead.longitude)) <= 0.01,
@@ -538,11 +594,15 @@ try {
       gpsBottom: Math.round(document.getElementById('map-gps-btn')?.getBoundingClientRect().bottom || 0),
       tabTop: Math.round(document.getElementById('tab-bar')?.getBoundingClientRect().top || 0),
       gpsW: document.getElementById('map-gps-btn')?.offsetWidth || 0,
-      gpsH: document.getElementById('map-gps-btn')?.offsetHeight || 0
+      gpsH: document.getElementById('map-gps-btn')?.offsetHeight || 0,
+      zoom: window.__testMap ? window.__testMap.getZoom() : null,
+      glyphs: document.querySelectorAll('.search-zone-glyph').length,
+      blobs: document.querySelectorAll('.search-zone-blob').length
     };
   })()`);
   expect(!results.fichaClosed.popup && results.fichaClosed.fabDisplay !== 'none' && results.fichaClosed.gpsBottom <= results.fichaClosed.tabTop - 8
-    && results.fichaClosed.gpsW === 44 && results.fichaClosed.gpsH === 44,
+    && results.fichaClosed.gpsW === 44 && results.fichaClosed.gpsH === 44
+    && (results.fichaClosed.zoom >= 15 ? results.fichaClosed.blobs === results.fichaClosed.glyphs : results.fichaClosed.blobs === 0),
     'closing the ficha should bring back the floating GPS/layers with clean margins, got ' + JSON.stringify(results.fichaClosed));
 
   // --- 7. F18: proximidad / Let her, 0 px de solape con la barra o la ficha ---

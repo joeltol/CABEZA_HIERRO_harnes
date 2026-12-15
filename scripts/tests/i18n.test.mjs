@@ -127,7 +127,7 @@ async function recordScreen(browser, name) {
       pilotTitle: window.__HH_I18N_EN['pilot.accountTitle']
     })`).then(JSON.parse);
     results.enKeys = enKeys;
-    expect(enKeys.tabProfil === 'Profile' && enKeys.welcomeTitle === 'Hidden sculptures in real places'
+    expect(enKeys.tabProfil === 'More' && enKeys.welcomeTitle === 'Hidden sculptures in real places'
       && enKeys.step1 === 'Explore the map' && enKeys.step2 === 'Follow the clues' && enKeys.step3 === 'Collect and share'
       && enKeys.start === 'Start exploring'
       && enKeys.filters === 'Filters' && enKeys.nearest === 'Nearest' && enKeys.mapCta === 'Map'
@@ -136,7 +136,7 @@ async function recordScreen(browser, name) {
       && enKeys.savedAdd === 'Save' && /Remove from Saved/.test(enKeys.savedRemove) && /Removed from Saved/.test(enKeys.savedRemoved)
       && enKeys.savedUndo === 'Undo' && /No saved heads yet/.test(enKeys.savedEmptyTitle) && /Tap ♡/.test(enKeys.savedEmptyText)
       && /Restored to Saved/.test(enKeys.savedRestored)
-      && enKeys.collectionTitle === 'Collection' && enKeys.collectionSaved === 'Saved' && enKeys.profileTitle === 'Profile'
+      && enKeys.collectionTitle === 'Collection' && enKeys.collectionSaved === 'Saved' && enKeys.profileTitle === 'More'
       && enKeys.rowSettings === 'Settings' && enKeys.rowAccount === 'Account & sync' && enKeys.rowAbout === 'About Jernhoder & HiddenHeads'
       && enKeys.rowPrivacy === 'Privacy & your data' && enKeys.rowInstall === 'Install the app' && /Sign in/.test(enKeys.guestCta)
       && enKeys.kontoTitle === 'Account & sync' && enKeys.privacyTitle === 'Privacy & your data'
@@ -174,7 +174,7 @@ async function recordScreen(browser, name) {
     // --- Utforsk EN ---
     const tabsEn = await browser.evaluate(`Array.from(document.querySelectorAll('.tab-item')).map(t => ({ route: t.dataset.route, label: t.innerText.replace(/\\s+/g, ' ').replace(/\\s*\\d+$/, '').trim() }))`);
     results.tabsEn = tabsEn;
-    expect(tabsEn.map(t => t.label).join('|') === 'Explore|Map|Collection|Profile', 'tabs must be EN, got ' + JSON.stringify(tabsEn));
+    expect(tabsEn.map(t => t.label).join('|') === 'Explore|Map|Collection|More', 'tabs must be EN (More), got ' + JSON.stringify(tabsEn));
     const exploreEn = await browser.evaluate(`(() => {
       const cards = Array.from(document.querySelectorAll('#head-grid [data-head]'));
       return {
@@ -283,7 +283,7 @@ async function recordScreen(browser, name) {
       guest: document.getElementById('profile-login')?.textContent.trim() || ''
     })`);
     results.profileEn = profileEn;
-    expect(profileEn.title === 'Profile' && profileEn.labels.join('|') === 'Settings|Account & sync|About Jernhoder & HiddenHeads|Privacy & your data|Install the app'
+    expect(profileEn.title === 'More' && profileEn.labels.join('|') === 'Settings|Account & sync|About Jernhoder & HiddenHeads|Privacy & your data|Install the app'
       && /^Version: jernhoder-v\d+$/.test(profileEn.version) && /Sign in \/ account/.test(profileEn.guest),
       'Profil EN should be a flat English list with version footer, got ' + JSON.stringify(profileEn));
     await recordScreen(browser, 'profil');
@@ -356,7 +356,7 @@ async function recordScreen(browser, name) {
     await sleep(550);
     const backNo = await browser.evaluate(`({ lang: document.documentElement.lang, stored: localStorage.getItem('jernhoder_lang'), title: document.querySelector('.screen-title')?.textContent || '', tab: document.querySelector('.tab-item.active')?.innerText.replace(/\\s+/g, ' ').trim() || '' })`);
     results.backNo = backNo;
-    expect(backNo.lang === 'nb-NO' && backNo.stored === 'no' && backNo.title === 'Innstillinger' && /Profil/.test(backNo.tab),
+    expect(backNo.lang === 'nb-NO' && backNo.stored === 'no' && backNo.title === 'Innstillinger' && /Mer/.test(backNo.tab),
       'switching back to NO should persist and translate the screen, got ' + JSON.stringify(backNo));
   } finally {
     browser.close();
@@ -383,7 +383,7 @@ async function recordScreen(browser, name) {
     await sleep(650);
     const tabsAuto = await browser.evaluate(`Array.from(document.querySelectorAll('.tab-item')).map(t => (t.innerText || '').replace(/\\s+/g, ' ').replace(/\\s*\\d+$/, '').trim())`);
     results.tabsAuto = tabsAuto;
-    expect(tabsAuto.join('|') === 'Explore|Map|Collection|Profile', 'auto-detected tabs should be English, got ' + JSON.stringify(tabsAuto));
+    expect(tabsAuto.join('|') === 'Explore|Map|Collection|More', 'auto-detected tabs should be English (More), got ' + JSON.stringify(tabsAuto));
   } finally {
     browser.close();
   }

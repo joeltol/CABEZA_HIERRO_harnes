@@ -237,7 +237,7 @@
         'nav.sammen': 'Oppdag sammen',
         'nav.region': 'Hodejakt i regionen',
         'nav.sponsor': 'Støttespillere',
-        'nav.profil': 'Profil',
+        'nav.profil': 'Mer',
         'nav.bucketlist': 'Ønskeliste',
         'filter.title': 'Filtrer hoder',
         'filter.area': 'Område',
@@ -304,7 +304,7 @@
         'tab.utforsk': 'Utforsk',
         'tab.kart': 'Kart',
         'tab.samling': 'Samling',
-        'tab.profil': 'Profil',
+        'tab.profil': 'Mer',
         'explore.filters': 'Filtre',
         'explore.nearest': 'Nærmest',
         'explore.nearNone': 'Ingen hoder i nærheten ennå · Utforsk Jernhoder i Flekkefjord',
@@ -661,7 +661,7 @@
         'collection.none': 'Ingen jernhoder i samlingen ennå — åpne kartet og følg en rød ring.',
         'collection.foundTag': 'Funnet',
         'collection.more': '+{count} flere i samlingen',
-        'profile.title': 'Profil',
+        'profile.title': 'Mer',
         'profile.private': 'Privat oversikt',
         'profile.ironHeads': 'Jernhoder',
         'profile.walking': 'Til fots',
@@ -5795,6 +5795,10 @@ let leafletMap = null;
     let verifiedHeads = [];
     // id del hode -> marcador dibujado, para poder abrir su ficha y pulsarlo.
     const headMarkers = new Map();
+    // F21-e: manchas LOD (zoom cercano) por cabeza, para poder añadirlas/quitarlas
+    // in situ cuando cambia el zoom con la ficha abierta sin cerrar el popup.
+    const headBlobs = new Map();
+    let mapRedrawInProgress = false;
     // F20: las zonas salen de los datos reales de la colección activa. Si la
     // colección no tiene subzonas (HiddenHeads global, ciudad externa) o sólo
     // hay una, la fila de chips desaparece; al volver a Jernhoder reaparecen.
@@ -7005,9 +7009,11 @@ let leafletMap = null;
       headMarkers.forEach((marker, id) => {
         if (marker && typeof marker.isPopupOpen === 'function' && marker.isPopupOpen()) openPopupId = id;
       });
+      mapRedrawInProgress = true;
       if (!headLayer) headLayer = L.layerGroup().addTo(leafletMap);
       headLayer.clearLayers();
       headMarkers.clear();
+      headBlobs.clear();
       const bounds = [];
       // Cerca: la mancha orgánica da el área de búsqueda y el glifo se dibuja
       // encima (legible y clicable). Lejos: sólo el glifo de tamaño fijo.
@@ -7032,6 +7038,7 @@ let leafletMap = null;
           }
           // Primero la mancha; el glifo va después y recibe el popup/aria.
           blob.addTo(headLayer);
+          headBlobs.set(id, blob);
         }
         const marker = searchGlyph(head, found, focusClass);
         // Si el marcador acaba de aparecer, conserva el pulso aunque se redibuje.
@@ -7062,7 +7069,55 @@ let leafletMap = null;
           requestAnimationFrame(() => { try { reopen.openPopup(); } catch {} });
         }
       }
+      mapRedrawInProgress = false;
       // La fila «Nærmeste» sigue al filtro activo (zona + colección).
+    }
+
+    // F21-e: sincroniza el LOD de los marcadores ya dibujados con el zoom real
+    // (manchas orgánicas a zoom cercano), sin recrear glifos ni cerrar el popup
+    // abierto. Un zoomend con ficha abierta ya no puede dejar el mapa atrapado
+    // en el LOD lejano (puntos pequeños) a zoom cercano.
+    function syncMarkerLod() {
+      if (!leafletMap || !window.L || !headLayer) return;
+      const zoom = leafletMap.getZoom();
+      const near = zoom >= LOD_BLOB_MIN_ZOOM;
+      const visible = new Set(visibleHeads().map(head => String(head.id)));
+      Array.from(headBlobs.keys()).forEach(id => {
+        if (visible.has(id)) return;
+        const layer = headBlobs.get(id);
+        try { if (layer && headLayer.hasLayer(layer)) headLayer.removeLayer(layer); } catch {}
+        headBlobs.delete(id);
+      });
+      const focusActive = hasActiveFocus();
+      visibleHeads().forEach(head => {
+        const id = String(head.id);
+        const found = isHeadFound(head);
+        const existing = headBlobs.get(id) || null;
+        if (!near) {
+          if (existing) {
+            try { if (headLayer.hasLayer(existing)) headLayer.removeLayer(existing); } catch {}
+            headBlobs.delete(id);
+          }
+          return;
+        }
+        const matches = !focusActive || headFocusMatch(head);
+        const focusClass = focusActive ? (matches ? ' is-highlighted' : ' is-dimmed') : '';
+        if (existing) {
+          if (typeof existing.setStyle === 'function') existing.setStyle({ weight: searchZoneWeight(zoom) });
+          const wanted = `search-zone-blob${found ? ' is-found' : ''}${headCollection(head) === 'hidden_head' ? ' is-hidden-head' : ''}${focusClass}`;
+          if (existing.options && existing.options.className !== wanted) {
+            try { if (headLayer.hasLayer(existing)) headLayer.removeLayer(existing); } catch {}
+            headBlobs.delete(id);
+          }
+        }
+        if (!headBlobs.get(id)) {
+          const blob = searchZoneBlob(head, found, focusClass);
+          if (newlyAddedHeadIds.has(id)) blob.options.className = `${blob.options.className || ''} is-newly-added`.trim();
+          blob.addTo(headLayer);
+          if (typeof blob.bringToBack === 'function') blob.bringToBack();
+          headBlobs.set(id, blob);
+        }
+      });
     }
 
     function syncVerifiedCount() {
@@ -7465,6 +7520,7 @@ let leafletMap = null;
     // «Vis på kartet»: vuelo suave (~1 s), ficha abierta y pulso en el marcador.
     function focusHeadOnMap(head, options) {
       if (!leafletMap || !head) return;
+      mapPendingUserCenter = false;
       const requestedZoom = options && Number(options.zoom) > 0 ? Number(options.zoom) : null;
       // v17b: la ficha manda, pero el mapa sigue siendo protagonista. La hoja
       // se pliega (nunca expandida) antes de volar, para que el autoPan mida la
@@ -7595,6 +7651,10 @@ let leafletMap = null;
       if (!mapPendingUserCenter) return;
       mapPendingUserCenter = false;
       if (!leafletMap || mapUserMoved) return;
+      // F21-e: un vuelo a una ficha, una búsqueda/filtro o un «Let her» mandan
+      // sobre el re-centrado diferido del arranque; si no, el mapa podía volver
+      // a zoom 13,5 y abrir la ficha en LOD lejano.
+      if (state.selectedHead || mapFichaOpen || mapSearchActive || hasActiveFocus()) return;
       leafletMap.setView([lat, lng], MAP_INITIAL_ZOOM, { animate: true });
     }
 
@@ -7622,10 +7682,12 @@ let leafletMap = null;
       let pendingLodRedraw = false;
       leafletMap.on('zoomend', () => {
         if (state.screen !== 'kart') return;
-        // Con una ficha abierta no se redibuja debajo: un zoomend tardío (flyTo
-        // + autoPan) podía cerrar el popup recién abierto. Se aplaza al cierre.
+        // F21-e: con ficha/popup abierto no se recrean marcadores (cerraría el
+        // popup), pero el LOD debe seguir al zoom real: se actualizan las
+        // manchas in situ. Así nunca se queda en puntos pequeños a zoom cercano.
         if (mapFichaOpen || (leafletMap && leafletMap._popup)) {
-          pendingLodRedraw = true;
+          syncMarkerLod();
+          pendingLodRedraw = false;
           return;
         }
         drawVerifiedHeads(false);
@@ -7635,6 +7697,9 @@ let leafletMap = null;
       // del mapa cambia: se re-mide y se recoloca antes de pintar.
       leafletMap.on('popupopen', () => {
         setFichaChrome(true);
+        // F21-e: la ficha puede abrirse tras un vuelo/encuadre; el LOD se
+        // reconcilia con el zoom real sin tocar el popup recién abierto.
+        syncMarkerLod();
         hideMapNearBanner();
         requestAnimationFrame(() => requestAnimationFrame(() => {
           if (!leafletMap) return;
@@ -7647,6 +7712,8 @@ let leafletMap = null;
         if (pendingLodRedraw) {
           pendingLodRedraw = false;
           requestAnimationFrame(() => { if (leafletMap && state.screen === 'kart') drawVerifiedHeads(false); });
+        } else if (!mapRedrawInProgress) {
+          syncMarkerLod();
         }
         requestAnimationFrame(() => {
           if (!leafletMap) return;
@@ -7871,7 +7938,7 @@ let leafletMap = null;
     // Versión visible en «Min profil»: se lee el nombre real del caché activo en
     // caches.keys() para no mostrar nunca una versión desfasada. render() es
     // síncrono, así que el <p> se pinta con un placeholder y esto lo completa después.
-    const APP_VERSION_FALLBACK = 'jernhoder-v44';
+    const APP_VERSION_FALLBACK = 'jernhoder-v45';
     async function syncAppVersion() {
       let label = APP_VERSION_FALLBACK;
       try {
